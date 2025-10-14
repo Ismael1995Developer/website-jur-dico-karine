@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import "./globals.css";
 import "../styles/fonts.css";
 import ConditionalLayout from "@/components/ConditionalLayout";
@@ -215,12 +216,33 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased">
+        {/* Google Analytics - Carrega sempre */}
+        <Script
+          strategy="afterInteractive"
+          src={`https://www.googletagmanager.com/gtag/js?id=${env.GA_ID}`}
+        />
+        <Script
+          id="google-analytics"
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.dataLayer = window.dataLayer || [];
+              function gtag(){dataLayer.push(arguments);}
+              gtag('js', new Date());
+              gtag('config', '${env.GA_ID}', {
+                page_path: window.location.pathname,
+                anonymize_ip: true,
+                cookie_flags: 'SameSite=None;Secure'
+              });
+            `,
+          }}
+        />
+
         <CriticalCSS />
         <ResourcePreloader />
         <AccessibilityAudit />
         <PerformanceOptimizer />
         <PerformanceMonitor />
-        <GoogleAnalytics gaId={env.GA_ID} />
         <ConditionalScripts />
         <ConditionalLayout>{children}</ConditionalLayout>
         <CookieBanner />
