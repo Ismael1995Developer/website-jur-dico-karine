@@ -13,51 +13,6 @@ Interface moderna e responsiva para o sistema de gestão jurídica.
 - **React Hot Toast** - Notificações
 - **Heroicons** - Biblioteca de ícones
 
-## 📦 Instalação
-
-```bash
-# Instalar dependências
-npm install
-
-# Copiar arquivo de ambiente
-cp env.example .env.local
-
-# Configurar variáveis de ambiente
-# Edite o arquivo .env.local com suas configurações
-```
-
-## 🔧 Configuração
-
-### Variáveis de Ambiente
-
-```env
-# API do backend
-NEXT_PUBLIC_API_URL=http://localhost:3001
-
-# Configurações da aplicação
-NEXT_PUBLIC_APP_NAME="ERP Jurídico"
-NEXT_PUBLIC_APP_VERSION="1.0.0"
-
-# Features opcionais
-NEXT_PUBLIC_ENABLE_DEBUG=false
-NEXT_PUBLIC_ENABLE_ANALYTICS=false
-```
-
-## 🏃‍♂️ Executar
-
-```bash
-# Desenvolvimento
-npm run dev
-
-# Build para produção
-npm run build
-
-# Executar produção
-npm start
-
-# Linting
-npm run lint
-```
 
 ## 📁 Estrutura do Projeto
 
@@ -235,7 +190,7 @@ npm run test:e2e
 
 ## 📄 Licença
 
-Este projeto está sob a licença ISC.
+Este projeto está sob a licença ALL.
 
 ## 👥 Equipe
 
