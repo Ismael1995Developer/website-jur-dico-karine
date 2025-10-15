@@ -61,6 +61,11 @@ module.exports = {
       priority = 1.0;
       changefreq = "daily";
     }
+    // Páginas de cidades - ALTA PRIORIDADE para SEO local
+    else if (path.startsWith("/atuacao/")) {
+      priority = 0.95; // Prioridade muito alta para SEO local
+      changefreq = "weekly";
+    }
     // Páginas de serviços - alta prioridade
     else if (path.startsWith("/servicos/")) {
       priority = 0.9;
@@ -79,7 +84,7 @@ module.exports = {
     // Políticas - menor prioridade
     else if (path.startsWith("/politicas/")) {
       priority = 0.4;
-      changefreq = "monthly";
+      changefreq: "monthly";
     }
 
     return {
@@ -88,64 +93,5 @@ module.exports = {
       priority,
       lastmod: new Date().toISOString(),
     };
-  },
-  additionalPaths: async (config) => {
-    const result = [];
-
-    // Adicionar páginas específicas de serviços
-    const servicePaths = [
-      // Direito do Trabalho
-      "/servicos/trabalho",
-      "/servicos/acidente-trabalho",
-      "/servicos/assedio",
-      "/servicos/assedio-moral-sexual",
-      "/servicos/consultoria-empresas",
-      "/servicos/contratos",
-      "/servicos/elaboracao-rescisao-contratual",
-      "/servicos/verbas-rescisorias",
-
-      // Direito de Família
-      "/servicos/familia",
-      "/servicos/divorcio",
-      "/servicos/guarda-convivencia",
-      "/servicos/regulamentacao-visitas",
-
-      // Direito Previdenciário
-      "/servicos/previdenciario",
-      "/servicos/aposentadorias",
-      "/servicos/auxilio-doenca",
-      "/servicos/bpc-loas",
-      "/servicos/acao-contra-inss",
-
-      // Direito Civil
-      "/servicos/civel",
-      "/servicos/cobranca-dividas",
-      "/servicos/indenizacao-danos",
-      "/servicos/negativacao-indevida",
-
-      // Direito Penal
-      "/servicos/penal",
-      "/servicos/defesa-criminal",
-      "/servicos/habeas-corpus",
-      "/servicos/execucao-penal",
-      "/servicos/medidas-protetivas",
-
-      // Direito Empresarial
-      "/servicos/empresarial",
-
-      // Direito Criminal
-      "/servicos/criminal",
-    ];
-
-    servicePaths.forEach((path) => {
-      result.push({
-        loc: path,
-        changefreq: "weekly",
-        priority: 0.9,
-        lastmod: new Date().toISOString(),
-      });
-    });
-
-    return result;
   },
 };

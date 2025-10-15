@@ -12,6 +12,7 @@ import {
   EtapasAtendimento,
   AtendimentoDigital,
 } from "@/components/sections";
+import CidadesAtuacao from "@/components/sections/CidadesAtuacao";
 import { generalFAQs } from "@/data/faqs";
 
 // Metadata para SEO e compartilhamento
@@ -81,35 +82,40 @@ export default function Home() {
       <StructuredData type="person" data={{}} />
       <StructuredData type="faq" data={{ faqs: generalFAQs }} />
 
-      {/* Hero Section */}
-      <Hero />
+      <main>
+        {/* Hero Section */}
+        <Hero />
 
-      {/* Services Section */}
-      <ServicesSection />
+        {/* Services Section */}
+        <ServicesSection />
 
-      {/* About Section */}
-      <AboutSection />
+        {/* About Section */}
+        <AboutSection />
 
-      {/* Stats Section */}
-      <StatsSection />
+        {/* Stats Section */}
+        <StatsSection />
 
-      {/* Specific Services Section */}
-      <SpecificServicesSection />
+        {/* Specific Services Section */}
+        <SpecificServicesSection />
 
-      {/* Calculadora de Verbas */}
-      <CalculadoraVerbas />
+        {/* Cidades de Atuação */}
+        <CidadesAtuacao />
 
-      {/* Etapas de Atendimento */}
-      <EtapasAtendimento />
+        {/* Calculadora de Verbas */}
+        <CalculadoraVerbas />
 
-      {/* Atendimento Digital */}
-      <AtendimentoDigital />
+        {/* Etapas de Atendimento */}
+        <EtapasAtendimento />
 
-      {/* FAQ Section */}
-      <FAQ faqs={generalFAQs} />
+        {/* Atendimento Digital */}
+        <AtendimentoDigital />
 
-      {/* CTA Section */}
-      <CTASection />
+        {/* FAQ Section */}
+        <FAQ faqs={generalFAQs} />
+
+        {/* CTA Section */}
+        <CTASection />
+      </main>
     </>
   );
 }

@@ -6,7 +6,9 @@ export default function DebugERPUrl() {
   const [erpUrl, setErpUrl] = useState<string>("");
 
   useEffect(() => {
-    const url = process.env.NEXT_PUBLIC_ERP_FRONTEND_URL || "https://erp-juridico.vercel.app";
+    const url =
+      process.env.NEXT_PUBLIC_ERP_FRONTEND_URL ||
+      "https://erp-juridico.vercel.app";
     setErpUrl(url);
   }, []);
 
@@ -17,7 +19,8 @@ export default function DebugERPUrl() {
 
   return (
     <div className="fixed bottom-4 right-4 bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-2 rounded-lg shadow-lg text-sm z-50">
-      <strong>Debug ERP URL:</strong><br />
+      <strong>Debug ERP URL:</strong>
+      <br />
       {erpUrl}
     </div>
   );

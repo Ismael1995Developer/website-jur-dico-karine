@@ -65,3 +65,33 @@
 .bg-blue-light-accessible {
   background-color: #f0f9ff; /* blue-50 com melhor contraste */
 }
+
+/* Garantir contraste em textos sobre fundos escuros */
+.text-white-accessible {
+  color: #ffffff; /* Branco puro para máximo contraste */
+}
+
+.bg-dark-accessible {
+  background-color: #1f2937; /* gray-800 - melhor que preto puro */
+}
+
+/* Texto em footer e áreas escuras */
+footer .text-white,
+footer .text-gray-100,
+footer .text-gray-200 {
+  color: #ffffff !important; /* Garantir branco puro em footer */
+}
+
+/* Melhorar contraste em badges */
+.bg-gray-800 {
+  background-color: #1f2937 !important; /* Usar gray-800 ao invés de preto */
+}
+
+/* Garantir contraste mínimo de 4.5:1 */
+.text-contrast-high {
+  color: #000000; /* Preto para máximo contraste em fundos claros */
+}
+
+.text-contrast-medium {
+  color: #1f2937; /* Gray-800 para bom contraste */
+}

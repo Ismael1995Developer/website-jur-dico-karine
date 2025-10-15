@@ -81,7 +81,7 @@ export default function Hero() {
                   className={
                     stat.component
                       ? ""
-                      : "text-center bg-black/40 backdrop-blur-sm rounded-lg p-3 sm:p-4 border border-white/10 flex items-center justify-center min-h-[75px] sm:min-h-[85px]"
+                      : "text-center bg-black/60 backdrop-blur-sm rounded-lg p-3 sm:p-4 border border-white/20 flex items-center justify-center min-h-[75px] sm:min-h-[85px]"
                   }
                   initial={{ opacity: 0, scale: 0.8 }}
                   animate={{ opacity: 1, scale: 1 }}

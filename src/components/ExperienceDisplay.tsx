@@ -42,7 +42,7 @@ export default function ExperienceDisplay({
           label:
             "text-[10px] leading-[1.3] sm:text-sm font-medium text-white px-1",
           container:
-            "text-center bg-black/40 backdrop-blur-sm rounded-lg p-3 sm:p-4 border border-white/10 flex flex-col items-center justify-center min-h-[75px] sm:min-h-[85px] w-full",
+            "text-center bg-black/60 backdrop-blur-sm rounded-lg p-3 sm:p-4 border border-white/20 flex flex-col items-center justify-center min-h-[75px] sm:min-h-[85px] w-full",
         };
       case "about":
         return {
