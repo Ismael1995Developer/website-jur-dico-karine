@@ -169,12 +169,16 @@ Data: ${new Date().toLocaleString("pt-BR")}
     // Enviar email
     await transporter.sendMail(mailOptions);
 
-    console.log("✅ Email enviado com sucesso para:", process.env.SMTP_TO_EMAIL);
+    console.log(
+      "✅ Email enviado com sucesso para:",
+      process.env.SMTP_TO_EMAIL,
+    );
 
     return NextResponse.json(
       {
         success: true,
-        message: "Mensagem enviada com sucesso! Entraremos em contato em breve.",
+        message:
+          "Mensagem enviada com sucesso! Entraremos em contato em breve.",
       },
       { status: 200 },
     );
@@ -185,8 +189,7 @@ Data: ${new Date().toLocaleString("pt-BR")}
       {
         success: false,
         message: "Erro ao enviar mensagem. Tente novamente mais tarde.",
-        error:
-          error instanceof Error ? error.message : "Erro desconhecido",
+        error: error instanceof Error ? error.message : "Erro desconhecido",
       },
       { status: 500 },
     );
