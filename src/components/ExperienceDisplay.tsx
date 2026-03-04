@@ -13,6 +13,21 @@ export default function ExperienceDisplay({
   showFounded = false,
   className = "",
 }: ExperienceDisplayProps) {
+  // #region agent log
+  try {
+    fetch("http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        location: "ExperienceDisplay.tsx:15",
+        message: "ExperienceDisplay render start",
+        data: { variant, showLabel, showFounded },
+        timestamp: Date.now(),
+        hypothesisId: "B7",
+      }),
+    }).catch(() => {});
+  } catch {}
+  // #endregion
   // Data de fundação do escritório
   const foundedDate = "janeiro de 2022";
   const foundedYear = 2022;

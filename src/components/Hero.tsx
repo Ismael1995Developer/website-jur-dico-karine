@@ -260,8 +260,12 @@ export default function Hero() {
 
     // Se for outro estado do Brasil
     if (isOutroEstadoBrasil) {
+      const estadoDestino = location.region?.trim() || location.state?.trim();
+
       return {
-        line1: "",
+        line1: estadoDestino
+          ? `Atendimento Jurídico Online em ${estadoDestino}`
+          : "Atendimento Jurídico Online para Todo o Brasil",
         ...selectedTitle,
       };
     }
@@ -478,6 +482,34 @@ export default function Hero() {
   };
 
   const dynamicStats = getDynamicStats();
+  const getDynamicRatingBadge = () => {
+    if (hasData && primaryService) {
+      return {
+        score: "4.9",
+        label: `Especialista em ${primaryService.title}`,
+      };
+    }
+
+    if (cidadeAtendida || isRioGrandeDoSul) {
+      return {
+        score: "4.8",
+        label: "Atendimento presencial e online",
+      };
+    }
+
+    if (isOutroEstadoBrasil || isOutroPais) {
+      return {
+        score: "4.8",
+        label: "Atendimento online para todo o Brasil",
+      };
+    }
+
+    return {
+      score: "4.8",
+      label: "Atendimento personalizado",
+    };
+  };
+  const ratingBadge = getDynamicRatingBadge();
 
   return (
     <section
@@ -589,14 +621,14 @@ export default function Hero() {
               <Image
                 src="/images/foto-karine-home-page.webp"
                 alt="Dra. Karine Paulino - Advogada"
-                width={400}
-                height={500}
+                width={1200}
+                height={1500}
                 className="w-full h-auto object-cover hero-section"
                 priority
                 fetchPriority="high"
                 decoding="async"
                 sizes="(max-width: 640px) 100vw, (max-width: 768px) 90vw, (max-width: 1024px) 50vw, 400px"
-                quality={75}
+                quality={95}
               />
               {/* Overlay com informações */}
               <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/95 to-transparent p-4 sm:p-5">
@@ -620,14 +652,18 @@ export default function Hero() {
               </div>
             </motion.div>
 
-            {/* Badge de avaliação */}
             <motion.div
-              className="absolute -top-3 -right-3 sm:-top-4 sm:-right-4 bg-yellow-400 text-gray-900 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold shadow-xl"
+              className="absolute -top-3 -right-3 sm:-top-4 sm:-right-4 bg-red-800 text-white px-3 sm:px-4 py-1.5 sm:py-2 rounded-full shadow-xl max-w-[190px] text-center"
               whileHover={{ scale: 1.1 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
               style={{ willChange: "transform" }}
             >
-              ⭐ 5.0 Avaliação
+              <div className="text-[11px] sm:text-sm font-bold leading-tight">
+                ⭐ {ratingBadge.score}
+              </div>
+              <div className="text-[10px] sm:text-xs text-white/90 leading-tight">
+                {ratingBadge.label}
+              </div>
             </motion.div>
           </div>
         </div>

@@ -55,6 +55,7 @@ export interface WebsiteBookingResponse {
     appointment_id: string;
     calendar_event_id: string;
     crm_status: string;
+    booking_code?: string;
   };
   error?: {
     code: string;
@@ -73,7 +74,7 @@ export interface ProcessedBooking {
   client_id: string;
   appointment_id: string;
   calendar_event_id: string;
-  crm_status: "novo";
+  crm_status: "novo" | "contato_realizado" | "agendado" | "encerrado";
   created_at: string;
   processed_at: string;
   status: "pending" | "processed" | "failed";

@@ -57,7 +57,7 @@ export default function EmpresarialPage() {
             </div>
             <div className="relative">
               <Image
-                src={service.icon}
+                src="/images/Direito_empresarial.jpg"
                 alt="Direito Empresarial"
                 width={400}
                 height={300}

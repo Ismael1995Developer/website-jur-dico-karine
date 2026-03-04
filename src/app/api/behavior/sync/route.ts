@@ -4,6 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { executeStatement, isMySqlConfigured } from "@/lib/db/mysql";
 
 interface BehaviorSyncRequest {
   userId: string;
@@ -40,6 +41,8 @@ interface BehaviorSyncResponse {
   success: boolean;
   message: string;
   erpId?: string; // ID retornado pelo ERP (futuro)
+  persisted?: boolean;
+  behaviorEventId?: number;
 }
 
 const RATE_LIMIT = new Map<string, number[]>();
@@ -80,8 +83,7 @@ function validateApiKey(request: NextRequest): boolean {
 export async function POST(request: NextRequest) {
   try {
     // Verificar se sync está habilitado
-    const syncEnabled =
-      process.env.BEHAVIOR_SYNC_ENABLED?.trim() === "true" || false;
+    const syncEnabled = process.env.BEHAVIOR_SYNC_ENABLED?.trim() !== "false";
 
     if (!syncEnabled) {
       return NextResponse.json(
@@ -161,6 +163,55 @@ export async function POST(request: NextRequest) {
       syncTimestamp: new Date().toISOString(),
     };
 
+    let behaviorEventId: number | undefined;
+    let persisted = false;
+
+    if (isMySqlConfigured()) {
+      try {
+        const result = await executeStatement(
+          `
+            INSERT INTO lead_behavior_events (
+              user_tracking_code,
+              classification,
+              score,
+              probability,
+              inferred_legal_type,
+              source,
+              event_payload
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+          `,
+          [
+            body.userId,
+            body.classification,
+            body.score,
+            Math.max(0, Math.min(100, body.score)),
+            body.inferredLegalType || null,
+            "behavior_sync_api",
+            JSON.stringify({
+              behaviorData: body.behaviorData,
+              classification: body.classification,
+              score: body.score,
+              inferredLegalType: body.inferredLegalType || null,
+              userId: body.userId,
+              syncedAt: new Date().toISOString(),
+            }),
+          ],
+        );
+        behaviorEventId = Number(result.insertId);
+        persisted = true;
+      } catch (dbError) {
+        console.error(
+          "Erro ao persistir evento comportamental no MySQL:",
+          dbError,
+        );
+      }
+    } else {
+      console.warn(
+        "MYSQL_URL não configurado: evento comportamental não foi persistido no SQL.",
+      );
+    }
+
     // TODO: Enviar para ERP quando API estiver disponível
     const erpApiUrl = process.env.ERP_API_URL?.trim();
     if (erpApiUrl) {
@@ -181,6 +232,8 @@ export async function POST(request: NextRequest) {
               success: true,
               message: "Dados sincronizados com ERP",
               erpId: erpResult.id,
+              persisted,
+              behaviorEventId,
             } as BehaviorSyncResponse,
             { status: 200 },
           );
@@ -203,7 +256,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: true,
-        message: "Dados recebidos (ERP não configurado ainda)",
+        message: persisted
+          ? "Dados recebidos e persistidos no MySQL."
+          : "Dados recebidos (persistência SQL indisponível neste ambiente).",
+        persisted,
+        behaviorEventId,
       } as BehaviorSyncResponse,
       { status: 200 },
     );

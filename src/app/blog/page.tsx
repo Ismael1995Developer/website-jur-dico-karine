@@ -1,7 +1,7 @@
 import { Metadata } from "next";
-import { getAllPosts } from "@/lib/mdx";
 import { generateSEOMetadata } from "@/components/SEO";
 import { blogCategories } from "@/data/blogCategories";
+import { getPublicBlogPosts } from "@/lib/blog/public-posts";
 import BlogClient from "./BlogClient";
 
 export const metadata: Metadata = generateSEOMetadata({
@@ -22,8 +22,8 @@ export const metadata: Metadata = generateSEOMetadata({
   canonical: "/blog",
 });
 
-export default function BlogPage() {
-  const allPosts = getAllPosts();
+export default async function BlogPage() {
+  const allPosts = await getPublicBlogPosts();
 
   return <BlogClient posts={allPosts} categories={blogCategories} />;
 }

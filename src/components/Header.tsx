@@ -3,18 +3,18 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import dynamic from "next/dynamic";
 import { User, MessageCircle } from "lucide-react";
 import MobileHeader from "./MobileHeader";
 import MobileMenu from "./MobileMenu";
+import MeidasSecurity from "./MeidasSecurity";
 import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
 
-const MeidasSecurity = dynamic(() => import("./MeidasSecurity"), {
-  ssr: false,
-  loading: () => null,
-});
-
 export default function Header() {
+  // #region agent log
+  try {
+    fetch('http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'Header.tsx:18',message:'Header render start',data:{},timestamp:Date.now(),hypothesisId:'B2'})}).catch(()=>{});
+  } catch(e) {}
+  // #endregion
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   // Fechar menu quando a tela for redimensionada para desktop

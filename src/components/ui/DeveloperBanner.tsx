@@ -1,6 +1,21 @@
 import Image from "next/image";
 
 export default function DeveloperBanner() {
+  // #region agent log
+  try {
+    fetch("http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        location: "DeveloperBanner.tsx:3",
+        message: "DeveloperBanner render start",
+        data: {},
+        timestamp: Date.now(),
+        hypothesisId: "B7",
+      }),
+    }).catch(() => {});
+  } catch {}
+  // #endregion
   return (
     <div className="bg-gradient-to-r from-gray-800 to-gray-900 py-3">
       <div className="max-w-6xl mx-auto px-6">

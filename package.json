@@ -47,7 +47,8 @@
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "db:import": "tsx prisma/import-real-data.ts",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "admin:bootstrap": "tsx src/lib/auth/bootstrap-admin.ts"
   },
   "dependencies": {
     "@axe-core/react": "^4.10.2",
@@ -85,7 +86,9 @@
     "jspdf": "^4.1.0",
     "lucide-react": "^0.544.0",
     "moment": "^2.30.1",
+    "mysql2": "^3.17.4",
     "next": "15.5.12",
+    "next-auth": "^4.24.13",
     "next-mdx-remote": "^5.0.0",
     "next-seo": "^6.8.0",
     "next-sitemap": "^4.2.3",

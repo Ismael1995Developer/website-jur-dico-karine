@@ -2,10 +2,13 @@ import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { getPostBySlug, getAllPosts } from "@/lib/mdx";
 import BlogSidebar from "@/components/BlogSidebar";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import { generateSEOMetadata } from "@/components/SEO";
+import {
+  getPublicBlogPostBySlug,
+  getPublicBlogPosts,
+} from "@/lib/blog/public-posts";
 
 interface BlogPostPageProps {
   params: Promise<{
@@ -14,7 +17,7 @@ interface BlogPostPageProps {
 }
 
 export async function generateStaticParams() {
-  const posts = getAllPosts();
+  const posts = await getPublicBlogPosts();
   return posts.map((post) => ({
     slug: post.slug,
   }));
@@ -24,7 +27,7 @@ export async function generateMetadata({
   params,
 }: BlogPostPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const post = getPostBySlug(slug);
+  const post = await getPublicBlogPostBySlug(slug);
 
   if (!post) {
     return {
@@ -46,7 +49,8 @@ export async function generateMetadata({
 
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const { slug } = await params;
-  const post = getPostBySlug(slug);
+  const post = await getPublicBlogPostBySlug(slug);
+  const allPosts = await getPublicBlogPosts();
 
   if (!post) {
     notFound();
@@ -172,7 +176,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             Artigos Relacionados
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {getAllPosts()
+            {allPosts
               .filter(
                 (p) => p.slug !== post.slug && p.category === post.category,
               )

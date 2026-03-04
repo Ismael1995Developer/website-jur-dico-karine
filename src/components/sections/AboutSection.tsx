@@ -3,11 +3,12 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Play } from "lucide-react";
+import { X } from "lucide-react";
 import ExperienceDisplay from "../ExperienceDisplay";
 import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
 
 export default function AboutSection() {
+  const ABOUT_VIDEO_SRC = "/videos/advogadaKarine.mp4";
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fullscreenVideoRef = useRef<HTMLVideoElement | null>(null);
   const [videoError, setVideoError] = useState(false);
@@ -256,34 +257,28 @@ export default function AboutSection() {
                   </div>
                 ) : (
                   <div className="relative rounded-2xl overflow-hidden shadow-2xl bg-black w-full">
-                    {/* Poster/Thumbnail do vídeo */}
                     <div
                       className="relative w-full aspect-video"
                       style={{ minHeight: "300px" }}
                     >
-                      <Image
-                        src="/images/hero.webp"
-                        alt="Dra. Karine Paulino - Vídeo"
-                        fill
-                        className="object-cover"
-                        sizes="(max-width: 768px) 100vw, 50vw"
-                        priority
-                      />
-                      {/* Overlay escuro */}
-                      <div className="absolute inset-0 bg-black/30 group-hover:bg-black/20 transition-colors" />
+                      <video
+                        ref={videoRef}
+                        data-src={ABOUT_VIDEO_SRC}
+                        muted
+                        loop
+                        autoPlay
+                        playsInline
+                        preload="none"
+                        className="w-full h-full object-cover"
+                        poster="/images/hero.webp"
+                        aria-label="Vídeo da Dra. Karine Paulino - apresentação"
+                        suppressHydrationWarning
+                        onError={() => setVideoError(true)}
+                      >
+                        Seu navegador não suporta o elemento de vídeo.
+                      </video>
+                      <div className="absolute inset-0 bg-black/30 group-hover:bg-black/20 transition-colors pointer-events-none" />
 
-                      {/* Botão de Play centralizado */}
-                      <div className="absolute inset-0 flex items-center justify-center z-10">
-                        <motion.div
-                          className="bg-primary/90 hover:bg-primary text-white rounded-full p-6 sm:p-8 shadow-2xl cursor-pointer"
-                          whileHover={{ scale: 1.1 }}
-                          whileTap={{ scale: 0.95 }}
-                        >
-                          <Play className="w-12 h-12 sm:w-16 sm:h-16 fill-white ml-1" />
-                        </motion.div>
-                      </div>
-
-                      {/* Texto overlay no canto inferior direito (similar à primeira imagem) */}
                       <div className="absolute bottom-4 right-4 bg-primary/90 text-white px-4 py-2 rounded-lg text-sm font-semibold z-10">
                         <ExperienceDisplay variant="about-home" />
                       </div>
@@ -346,9 +341,11 @@ export default function AboutSection() {
                   <div className="relative w-full h-full flex items-center justify-center">
                     <video
                       ref={fullscreenVideoRef}
-                      data-src="/videos/advogadakarineacumodetarefas.mp4"
+                      data-src={ABOUT_VIDEO_SRC}
                       controls
                       autoPlay
+                      playsInline
+                      preload="metadata"
                       className="w-full h-full object-contain"
                       poster="/images/hero.webp"
                       aria-label="Vídeo da Dra. Karine Paulino explicando sobre atendimento jurídico"

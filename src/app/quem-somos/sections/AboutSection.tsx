@@ -42,11 +42,11 @@ export default function AboutSection() {
                 <ExperienceDisplay variant="about" />
               </div>
               <div className="text-center">
-                <div className="text-3xl font-bold text-primary mb-2">60+</div>
+                <div className="text-3xl font-bold text-primary mb-2">70+</div>
                 <div className="text-sm text-gray-600">Casos Resolvidos</div>
               </div>
               <div className="text-center">
-                <div className="text-3xl font-bold text-primary mb-2">98%</div>
+                <div className="text-3xl font-bold text-primary mb-2">97%</div>
                 <div className="text-sm text-gray-600">Taxa de Sucesso</div>
               </div>
               <div className="text-center">
@@ -58,7 +58,7 @@ export default function AboutSection() {
             {/* Call-to-Action Buttons */}
             <div className="flex flex-col sm:flex-row gap-4 justify-center sm:justify-start">
               <AgendarConsultaButton variant="primary" />
-              <NossosServicosButton variant="outline" />
+              <NossosServicosButton variant="primary" />
             </div>
           </div>
           <div className="relative">

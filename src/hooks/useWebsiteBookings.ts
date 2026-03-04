@@ -8,51 +8,18 @@ export function useWebsiteBookings() {
   const [bookings, setBookings] = useState<ProcessedBooking[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [statistics, setStatistics] = useState({
+    total: 0,
+    processed: 0,
+    pending: 0,
+    failed: 0,
+    today: 0,
+    thisWeek: 0,
+    successRate: 0,
+  });
 
-  // Simular carregamento de agendamentos
   useEffect(() => {
-    const mockBookings: ProcessedBooking[] = [
-      {
-        id: "booking-1",
-        client_id: "client-1",
-        appointment_id: "appointment-1",
-        calendar_event_id: "event-1",
-        crm_status: "novo",
-        created_at: new Date(
-          Date.now() - 2 * 24 * 60 * 60 * 1000,
-        ).toISOString(), // 2 dias atrás
-        processed_at: new Date(
-          Date.now() - 2 * 24 * 60 * 60 * 1000,
-        ).toISOString(),
-        status: "processed",
-      },
-      {
-        id: "booking-2",
-        client_id: "client-2",
-        appointment_id: "appointment-2",
-        calendar_event_id: "event-2",
-        crm_status: "novo",
-        created_at: new Date(
-          Date.now() - 1 * 24 * 60 * 60 * 1000,
-        ).toISOString(), // 1 dia atrás
-        processed_at: new Date(
-          Date.now() - 1 * 24 * 60 * 60 * 1000,
-        ).toISOString(),
-        status: "processed",
-      },
-      {
-        id: "booking-3",
-        client_id: "client-3",
-        appointment_id: "appointment-3",
-        calendar_event_id: "event-3",
-        crm_status: "novo",
-        created_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(), // 3 horas atrás
-        processed_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
-        status: "processed",
-      },
-    ];
-
-    setBookings(mockBookings);
+    refreshBookings();
   }, []);
 
   const createBooking = async (
@@ -80,9 +47,8 @@ export function useWebsiteBookings() {
         throw new Error(result.message || "Falha ao processar agendamento");
       }
 
-      // Criar objeto ProcessedBooking
       const newBooking: ProcessedBooking = {
-        id: `booking-${Date.now()}`,
+        id: result.data.booking_code || `booking-${Date.now()}`,
         client_id: result.data.client_id,
         appointment_id: result.data.appointment_id,
         calendar_event_id: result.data.calendar_event_id,
@@ -92,9 +58,7 @@ export function useWebsiteBookings() {
         status: "processed",
       };
 
-      // Adicionar à lista local
-      setBookings((prev) => [newBooking, ...prev]);
-
+      await refreshBookings();
       return newBooking;
     } catch (error) {
       const errorMessage =
@@ -124,33 +88,7 @@ export function useWebsiteBookings() {
   };
 
   const getBookingStatistics = () => {
-    const total = bookings.length;
-    const processed = bookings.filter((b) => b.status === "processed").length;
-    const pending = bookings.filter((b) => b.status === "pending").length;
-    const failed = bookings.filter((b) => b.status === "failed").length;
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayBookings = bookings.filter(
-      (b) => new Date(b.created_at) >= today,
-    ).length;
-
-    const thisWeek = new Date();
-    thisWeek.setDate(thisWeek.getDate() - thisWeek.getDay());
-    thisWeek.setHours(0, 0, 0, 0);
-    const weekBookings = bookings.filter(
-      (b) => new Date(b.created_at) >= thisWeek,
-    ).length;
-
-    return {
-      total,
-      processed,
-      pending,
-      failed,
-      today: todayBookings,
-      thisWeek: weekBookings,
-      successRate: total > 0 ? (processed / total) * 100 : 0,
-    };
+    return statistics;
   };
 
   const refreshBookings = async () => {
@@ -158,13 +96,35 @@ export function useWebsiteBookings() {
     setError(null);
 
     try {
-      // Simular refresh - em produção, faria uma chamada para a API
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const response = await fetch("/api/website/bookings?limit=100", {
+        method: "GET",
+        cache: "no-store",
+      });
+      const result = await response.json();
 
-      // Aqui você faria uma chamada real para buscar os agendamentos
-      // const response = await fetch('/api/website/bookings');
-      // const data = await response.json();
-      // setBookings(data.bookings);
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Erro ao buscar agendamentos.");
+      }
+
+      const normalizedBookings = Array.isArray(result.data?.bookings)
+        ? (result.data.bookings as ProcessedBooking[])
+        : [];
+
+      setBookings(normalizedBookings);
+      setStatistics(
+        result.data?.statistics || {
+          total: normalizedBookings.length,
+          processed: normalizedBookings.filter((b) => b.status === "processed")
+            .length,
+          pending: normalizedBookings.filter((b) => b.status === "pending")
+            .length,
+          failed: normalizedBookings.filter((b) => b.status === "failed")
+            .length,
+          today: 0,
+          thisWeek: 0,
+          successRate: 0,
+        },
+      );
     } catch (error) {
       const errorMessage =
         error instanceof Error

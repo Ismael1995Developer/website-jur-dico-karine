@@ -268,14 +268,6 @@ const nextConfig: NextConfig = {
         ...config.resolve.fallback,
         fs: false,
       };
-
-      // Excluir polyfill requestidlecallback para evitar violações de setTimeout
-      // O polyfill é carregado por dependências transitivas mas não é necessário
-      config.resolve.alias = {
-        ...config.resolve.alias,
-        requestidlecallback: false,
-        "request-idle-callback": false,
-      };
     }
 
     if (dev) {

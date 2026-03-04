@@ -13,7 +13,7 @@ export default function WhyChooseUsSection() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           <div className="text-center">
-            <div className="bg-secondary text-primary-dark w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
+            <div className="bg-secondary text-red-500 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
               ✓
             </div>
             <h3 className="text-xl font-semibold mb-2">Consulta</h3>

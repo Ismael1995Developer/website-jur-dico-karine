@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import BlogSidebar from "@/components/BlogSidebar";
-import { blogCategories, type BlogCategory } from "@/data/blogCategories";
+import { type BlogCategory } from "@/data/blogCategories";
 import type { Post } from "@/lib/mdx";
 
 interface BlogClientProps {
@@ -12,7 +12,7 @@ interface BlogClientProps {
   categories: BlogCategory[];
 }
 
-export default function BlogClient({ posts }: BlogClientProps) {
+export default function BlogClient({ posts, categories }: BlogClientProps) {
   const [selectedCategory, setSelectedCategory] = useState("todos");
 
   // Mapear categorias antigas para novas
@@ -71,7 +71,7 @@ export default function BlogClient({ posts }: BlogClientProps) {
       <section className="py-8 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap gap-3 justify-center">
-            {blogCategories.map((category) => (
+            {categories.map((category) => (
               <button
                 key={category.id}
                 onClick={() => handleCategoryChange(category.id)}
@@ -89,93 +89,91 @@ export default function BlogClient({ posts }: BlogClientProps) {
         </div>
       </section>
 
-      {/* Featured Posts */}
-      {featuredPosts.length > 0 && (
-        <section className="py-16 bg-neutral-cream">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl sm:text-4xl font-bold text-primary-dark mb-4">
-                Artigos em Destaque
-              </h2>
-              <p className="text-lg text-gray-600">
-                Conteúdo especializado e atualizado para você
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              {featuredPosts.map((post) => (
-                <article
-                  key={post.slug}
-                  className="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300"
-                >
-                  <div className="relative h-64">
-                    <Image
-                      src={post.image}
-                      alt={post.title}
-                      fill
-                      className="object-cover"
-                    />
-                    <div className="absolute top-4 left-4">
-                      <span className="bg-primary text-white px-3 py-1 rounded-full text-sm font-semibold">
-                        {post.category}
-                      </span>
-                    </div>
-                    <div className="absolute bottom-4 left-4">
-                      <span className="bg-black/50 text-white px-3 py-1 rounded-full text-sm">
-                        {post.readTime}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="p-6">
-                    <div className="flex items-center text-sm text-gray-500 mb-3">
-                      <span>{post.date}</span>
-                      <span className="mx-2">•</span>
-                      <span>{post.author}</span>
-                    </div>
-                    <h3 className="text-xl font-bold text-primary-dark mb-3 line-clamp-2">
-                      {post.title}
-                    </h3>
-                    <p className="text-gray-600 mb-4 line-clamp-3">
-                      {post.excerpt}
-                    </p>
-                    <Link
-                      href={`/blog/${post.slug}`}
-                      className="inline-flex items-center text-primary font-semibold hover:text-primary-dark transition-colors duration-200"
-                    >
-                      Ler mais
-                      <svg
-                        className="ml-2 w-4 h-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M9 5l7 7-7 7"
-                        />
-                      </svg>
-                    </Link>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Regular Posts */}
       <section className="py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+          <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
             {/* Main Content */}
-            <div className="lg:col-span-3">
+            <div className="lg:col-span-3 space-y-16">
+              {/* Featured Posts */}
+              {featuredPosts.length > 0 && (
+                <section className="bg-neutral-cream rounded-2xl p-6 sm:p-8">
+                  <div className="text-center mb-12">
+                    <h2 className="text-3xl sm:text-4xl font-bold text-primary-dark mb-4">
+                      Artigos em Destaque
+                    </h2>
+                    <p className="text-lg text-gray-600">
+                      Conteúdo especializado e atualizado para você
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    {featuredPosts.map((post) => (
+                      <article
+                        key={post.slug}
+                        className="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300"
+                      >
+                        <div className="relative h-64">
+                          <Image
+                            src={post.image}
+                            alt={post.title}
+                            fill
+                            className="object-cover"
+                          />
+                          <div className="absolute top-4 left-4">
+                            <span className="bg-primary text-white px-3 py-1 rounded-full text-sm font-semibold">
+                              {post.category}
+                            </span>
+                          </div>
+                          <div className="absolute bottom-4 left-4">
+                            <span className="bg-black/50 text-white px-3 py-1 rounded-full text-sm">
+                              {post.readTime}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="p-6">
+                          <div className="flex items-center text-sm text-gray-500 mb-3">
+                            <span>{post.date}</span>
+                            <span className="mx-2">•</span>
+                            <span>{post.author}</span>
+                          </div>
+                          <h3 className="text-xl font-bold text-primary-dark mb-3 line-clamp-2">
+                            {post.title}
+                          </h3>
+                          <p className="text-gray-600 mb-4 line-clamp-3">
+                            {post.excerpt}
+                          </p>
+                          <Link
+                            href={`/blog/${post.slug}`}
+                            className="inline-flex items-center text-primary font-semibold hover:text-primary-dark transition-colors duration-200"
+                          >
+                            Ler mais
+                            <svg
+                              className="ml-2 w-4 h-4"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M9 5l7 7-7 7"
+                              />
+                            </svg>
+                          </Link>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Regular Posts */}
               <div className="text-center mb-12">
                 <h2 className="text-3xl sm:text-4xl font-bold text-primary-dark mb-4">
                   {selectedCategory === "todos"
                     ? "Todos os Artigos"
-                    : `${blogCategories.find((c) => c.id === selectedCategory)?.name}`}
+                    : `${categories.find((c) => c.id === selectedCategory)?.name}`}
                 </h2>
                 <p className="text-lg text-gray-600">
                   Conteúdo jurídico especializado e atualizado
@@ -246,10 +244,11 @@ export default function BlogClient({ posts }: BlogClientProps) {
               )}
             </div>
 
-            {/* Sidebar */}
-            <div className="lg:col-span-1">
-              <BlogSidebar />
-            </div>
+            <aside className="lg:col-span-1">
+              <div className="lg:sticky lg:top-24">
+                <BlogSidebar />
+              </div>
+            </aside>
           </div>
         </div>
       </section>

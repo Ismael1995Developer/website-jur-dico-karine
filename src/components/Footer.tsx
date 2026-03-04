@@ -7,6 +7,11 @@ import ExperienceDisplay from "./ExperienceDisplay";
 import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
 
 export default function Footer() {
+  // #region agent log
+  try {
+    fetch('http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'Footer.tsx:10',message:'Footer render start',data:{hasExperienceDisplay:typeof ExperienceDisplay,hasCookieManager:typeof CookieManager,hasDeveloperBanner:typeof DeveloperBanner},timestamp:Date.now(),hypothesisId:'B3'})}).catch(()=>{});
+  } catch(e) {}
+  // #endregion
   const currentYear = new Date().getFullYear();
 
   const policies = [
@@ -54,6 +59,14 @@ export default function Footer() {
             </h3>
             <p className="text-white mb-4 leading-relaxed text-sm">
               Advogada especializada com mais de{" "}
+              {/* #region agent log */}
+              {(() => {
+                try {
+                  fetch('http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'Footer.tsx:57',message:'Before ExperienceDisplay',data:{},timestamp:Date.now(),hypothesisId:'B3'})}).catch(()=>{});
+                } catch(e) {}
+                return null;
+              })()}
+              {/* #endregion */}
               <ExperienceDisplay
                 variant="inline"
                 key="experience"
@@ -337,11 +350,27 @@ export default function Footer() {
               <p className="text-white text-xs font-semibold">OAB/RS 137.760</p>
               <p className="text-white text-xs">Caxias do Sul - RS</p>
             </div>
+            {/* #region agent log */}
+            {(() => {
+              try {
+                fetch('http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'Footer.tsx:340',message:'Before CookieManager',data:{},timestamp:Date.now(),hypothesisId:'B3'})}).catch(()=>{});
+              } catch(e) {}
+              return null;
+            })()}
+            {/* #endregion */}
             <CookieManager />
           </div>
         </div>
       </div>
       {/* Developer Banner */}
+      {/* #region agent log */}
+      {(() => {
+        try {
+          fetch('http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'Footer.tsx:345',message:'Before DeveloperBanner',data:{},timestamp:Date.now(),hypothesisId:'B3'})}).catch(()=>{});
+        } catch(e) {}
+        return null;
+      })()}
+      {/* #endregion */}
       <DeveloperBanner />
     </footer>
   );

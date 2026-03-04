@@ -250,6 +250,22 @@ export default function BlogSidebar() {
         </button>
       </div>
 
+      {/* Acesso interno (posicionado após ferramentas) */}
+      <div className="bg-white border border-gray-200 rounded-lg p-6">
+        <h2 className="text-lg font-bold text-primary-dark mb-3">
+          Blog Oficial do Escritório
+        </h2>
+        <p className="text-sm text-gray-600 mb-4">
+          Acesse o painel de gestão
+        </p>
+        <a
+          href="/login"
+          className="block w-full text-center bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark transition-colors duration-200"
+        >
+          Login Blog
+        </a>
+      </div>
+
       {/* Links Úteis */}
       <div className="bg-white border border-gray-200 rounded-lg p-6">
         <h2 className="text-lg font-bold text-primary-dark mb-4">

@@ -5,6 +5,21 @@ import { useCookieConsent } from "@/hooks/useCookieConsent";
 import Link from "next/link";
 
 export default function CookieManager() {
+  // #region agent log
+  try {
+    fetch("http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        location: "CookieManager.tsx:8",
+        message: "CookieManager render start",
+        data: {},
+        timestamp: Date.now(),
+        hypothesisId: "B7",
+      }),
+    }).catch(() => {});
+  } catch {}
+  // #endregion
   const { preferences, resetConsent } = useCookieConsent();
   const [showManager, setShowManager] = useState(false);
 

@@ -34,6 +34,8 @@ export default function SpecializationsSection() {
             <p className="text-gray-600 mb-4">
               Atuante em questões trabalhistas, rescisões, acidentes de trabalho
               e direitos do trabalhador.
+              <br />
+              <br />
             </p>
             <AgendarConsultaButton
               variant="primary"

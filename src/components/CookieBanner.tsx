@@ -12,6 +12,21 @@ interface CookiePreferences {
 }
 
 export default function CookieBanner() {
+  // #region agent log
+  try {
+    fetch("http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        location: "CookieBanner.tsx:14",
+        message: "CookieBanner render start",
+        data: {},
+        timestamp: Date.now(),
+        hypothesisId: "B8",
+      }),
+    }).catch(() => {});
+  } catch {}
+  // #endregion
   const [showBanner, setShowBanner] = useState(false);
   const [showPreferences, setShowPreferences] = useState(false);
   const [preferences, setPreferences] = useState<CookiePreferences>({

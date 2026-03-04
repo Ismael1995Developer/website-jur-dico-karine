@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "../styles/fonts.css";
-import ConditionalLayout from "@/components/ConditionalLayout";
 import PerformanceOptimizer from "@/components/PerformanceOptimizer";
+
+import ConditionalLayoutWrapper from "@/components/ConditionalLayoutWrapper";
 import PerformanceMonitor from "@/components/PerformanceMonitor";
 import CookieBanner from "@/components/CookieBanner";
 import ConditionalScripts from "@/components/ConditionalScripts";
@@ -298,11 +299,137 @@ export default function RootLayout({
           <GoogleBusinessProfile />
           <OrganizationSchema />
           <ConditionalScripts />
-          <ConditionalLayout>{children}</ConditionalLayout>
+          {/* #region agent log */}
+          {(() => {
+            try {
+              fetch(
+                "http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44",
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    location: "layout.tsx:302",
+                    message: "Before ConditionalLayoutWrapper",
+                    data: {},
+                    timestamp: Date.now(),
+                    hypothesisId: "B6",
+                  }),
+                },
+              ).catch(() => {});
+            } catch {}
+            return null;
+          })()}
+          {/* #endregion */}
+          <ConditionalLayoutWrapper>{children}</ConditionalLayoutWrapper>
+          {/* #region agent log */}
+          {(() => {
+            try {
+              fetch(
+                "http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44",
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    location: "layout.tsx:304",
+                    message: "After ConditionalLayoutWrapper",
+                    data: {},
+                    timestamp: Date.now(),
+                    hypothesisId: "B6",
+                  }),
+                },
+              ).catch(() => {});
+            } catch {}
+            return null;
+          })()}
+          {/* #endregion */}
           <CookieBanner />
+          {/* #region agent log */}
+          {(() => {
+            try {
+              fetch(
+                "http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44",
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    location: "layout.tsx:306",
+                    message: "After CookieBanner",
+                    data: {},
+                    timestamp: Date.now(),
+                    hypothesisId: "B6",
+                  }),
+                },
+              ).catch(() => {});
+            } catch {}
+            return null;
+          })()}
+          {/* #endregion */}
           <VirtualSecretaryClient />
+          {/* #region agent log */}
+          {(() => {
+            try {
+              fetch(
+                "http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44",
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    location: "layout.tsx:308",
+                    message: "After VirtualSecretaryClient",
+                    data: {},
+                    timestamp: Date.now(),
+                    hypothesisId: "B6",
+                  }),
+                },
+              ).catch(() => {});
+            } catch {}
+            return null;
+          })()}
+          {/* #endregion */}
           <PageViewTrackerClient />
+          {/* #region agent log */}
+          {(() => {
+            try {
+              fetch(
+                "http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44",
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    location: "layout.tsx:310",
+                    message: "After PageViewTrackerClient",
+                    data: {},
+                    timestamp: Date.now(),
+                    hypothesisId: "B6",
+                  }),
+                },
+              ).catch(() => {});
+            } catch {}
+            return null;
+          })()}
+          {/* #endregion */}
           <BehaviorTrackerClient />
+          {/* #region agent log */}
+          {(() => {
+            try {
+              fetch(
+                "http://127.0.0.1:7242/ingest/fc9872cf-f5d8-422e-aef8-5b694b8abf44",
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    location: "layout.tsx:312",
+                    message: "After BehaviorTrackerClient",
+                    data: {},
+                    timestamp: Date.now(),
+                    hypothesisId: "B6",
+                  }),
+                },
+              ).catch(() => {});
+            } catch {}
+            return null;
+          })()}
+          {/* #endregion */}
           {process.env.NODE_ENV === "development" && <DebugERPUrl />}
         </BehaviorIntelligenceProvider>
       </body>
