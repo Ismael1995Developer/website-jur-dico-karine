@@ -2,9 +2,7 @@ name: CI - Build, Format, Typecheck & Lint
 
 on:
   push:
-    branches: ["**"]
-  pull_request:
-    branches: ["**"]
+    branches: ["main"]
 
 jobs:
   ci:
