@@ -1,8 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, FileUp, Loader2 } from "lucide-react";
-import { BATCH_STATUS_LABELS, ENTITY_LABELS, type EntityKind } from "@/lib/dados/types";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileUp,
+  Loader2,
+} from "lucide-react";
+import {
+  BATCH_STATUS_LABELS,
+  ENTITY_LABELS,
+  type EntityKind,
+} from "@/lib/dados/types";
 
 interface HistoryEntry {
   id: number;
@@ -22,7 +32,9 @@ export default function HistoryTable() {
   const pageSize = 20;
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/painel/dados/historico?page=${page}`, { cache: "no-store" });
+    const res = await fetch(`/api/painel/dados/historico?page=${page}`, {
+      cache: "no-store",
+    });
     if (res.ok) {
       const data = await res.json();
       setItems(data.items ?? []);
@@ -54,14 +66,20 @@ export default function HistoryTable() {
           <tbody className="divide-y divide-gray-100">
             {items === null && (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-gray-400">
+                <td
+                  colSpan={7}
+                  className="px-4 py-10 text-center text-gray-400"
+                >
                   <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                 </td>
               </tr>
             )}
             {items?.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-gray-400">
+                <td
+                  colSpan={7}
+                  className="px-4 py-10 text-center text-gray-400"
+                >
                   Nenhuma importação ou exportação ainda.
                 </td>
               </tr>
@@ -79,21 +97,28 @@ export default function HistoryTable() {
                   </span>
                 </td>
                 <td className="px-4 py-3 text-gray-600">
-                  {ENTITY_LABELS[item.entityType as EntityKind] ?? item.entityType}
+                  {ENTITY_LABELS[item.entityType as EntityKind] ??
+                    item.entityType}
                 </td>
                 <td className="px-4 py-3 text-gray-600">{item.fileName}</td>
                 <td className="px-4 py-3">
                   {item.status ? (
                     <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
-                      {BATCH_STATUS_LABELS[item.status as keyof typeof BATCH_STATUS_LABELS] ?? item.status}
+                      {BATCH_STATUS_LABELS[
+                        item.status as keyof typeof BATCH_STATUS_LABELS
+                      ] ?? item.status}
                     </span>
                   ) : (
                     "—"
                   )}
                 </td>
                 <td className="px-4 py-3 text-gray-600">{item.rowCount}</td>
-                <td className="px-4 py-3 text-gray-600">{item.userName ?? "—"}</td>
-                <td className="px-4 py-3 text-gray-500">{new Date(item.createdAt).toLocaleString("pt-BR")}</td>
+                <td className="px-4 py-3 text-gray-600">
+                  {item.userName ?? "—"}
+                </td>
+                <td className="px-4 py-3 text-gray-500">
+                  {new Date(item.createdAt).toLocaleString("pt-BR")}
+                </td>
               </tr>
             ))}
           </tbody>

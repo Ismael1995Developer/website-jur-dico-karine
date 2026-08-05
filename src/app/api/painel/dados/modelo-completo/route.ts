@@ -2,7 +2,10 @@ import { NextRequest } from "next/server";
 import { requireImportAccess } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import { ALL_ADAPTERS } from "@/lib/dados/adapters";
-import { buildFullTemplateWorkbook, workbookToBuffer } from "@/lib/dados/workbook";
+import {
+  buildFullTemplateWorkbook,
+  workbookToBuffer,
+} from "@/lib/dados/workbook";
 import { xlsxResponse } from "@/lib/dados/route-helpers";
 
 export const runtime = "nodejs";

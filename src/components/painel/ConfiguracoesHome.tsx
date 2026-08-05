@@ -177,9 +177,12 @@ function ImportacaoExportacaoCard() {
         <FileSpreadsheet className="h-5 w-5" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="font-medium text-gray-900">Importação e exportação de dados</p>
+        <p className="font-medium text-gray-900">
+          Importação e exportação de dados
+        </p>
         <p className="text-xs text-gray-500">
-          Importe, atualize e exporte clientes, processos e acordos em massa utilizando arquivos Excel.
+          Importe, atualize e exporte clientes, processos e acordos em massa
+          utilizando arquivos Excel.
         </p>
       </div>
       <ChevronRight className="h-5 w-5 shrink-0 text-gray-400" />

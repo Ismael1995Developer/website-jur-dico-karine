@@ -18,7 +18,10 @@ export async function GET(_req: NextRequest, { params }: Params) {
     const adapter = getAdapter(entityType);
     const workbook = await buildTemplateWorkbook(adapter);
     const buffer = await workbookToBuffer(workbook);
-    return xlsxResponse(buffer, `modelo-${adapter.sheetName.toLowerCase()}.xlsx`);
+    return xlsxResponse(
+      buffer,
+      `modelo-${adapter.sheetName.toLowerCase()}.xlsx`,
+    );
   } catch (error) {
     return handleApiError(error);
   }

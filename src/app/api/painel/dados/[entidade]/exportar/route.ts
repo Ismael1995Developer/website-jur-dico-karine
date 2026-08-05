@@ -3,7 +3,11 @@ import { requireExportAccess } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import { getAdapter } from "@/lib/dados/adapters";
 import { buildExportWorkbook, workbookToBuffer } from "@/lib/dados/workbook";
-import { findAgreementIdsForExport, findClientIdsForExport, findProcessIdsForExport } from "@/lib/dados/export-queries";
+import {
+  findAgreementIdsForExport,
+  findClientIdsForExport,
+  findProcessIdsForExport,
+} from "@/lib/dados/export-queries";
 import { recordExportBatch } from "@/lib/dados/repository";
 import { resolveEntityFromSlug, xlsxResponse } from "@/lib/dados/route-helpers";
 import { exportarBodySchema } from "@/lib/dados/validation";
@@ -24,7 +28,9 @@ const FINDERS: Record<EntityKind, typeof findClientIdsForExport> = {
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const user = await requireExportAccess();
-    const entityType = resolveEntityFromSlug((await params).entidade) as EntityKind;
+    const entityType = resolveEntityFromSlug(
+      (await params).entidade,
+    ) as EntityKind;
     const adapter = getAdapter(entityType);
 
     const raw = await req.json().catch(() => ({}));
@@ -32,16 +38,24 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const ids = await FINDERS[entityType](filters);
     if (ids.length === 0) {
-      return NextResponse.json({ error: "Nenhum registro encontrado com esses filtros." }, { status: 404 });
+      return NextResponse.json(
+        { error: "Nenhum registro encontrado com esses filtros." },
+        { status: 404 },
+      );
     }
 
-    const records = (await Promise.all(ids.map((id) => adapter.getById(id)))).filter(
-      (r): r is NonNullable<typeof r> => r != null,
-    );
+    const records = (
+      await Promise.all(ids.map((id) => adapter.getById(id)))
+    ).filter((r): r is NonNullable<typeof r> => r != null);
     const rows = records.map((r) => adapter.toExportRow(r));
 
     const exportAdapter = filters.columns?.length
-      ? { ...adapter, columns: adapter.columns.filter((c) => filters.columns!.includes(c.key)) }
+      ? {
+          ...adapter,
+          columns: adapter.columns.filter((c) =>
+            filters.columns!.includes(c.key),
+          ),
+        }
       : adapter;
 
     const workbook = await buildExportWorkbook(exportAdapter, rows);

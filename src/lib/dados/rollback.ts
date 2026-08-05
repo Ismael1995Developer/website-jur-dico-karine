@@ -9,7 +9,10 @@ import { recordAudit } from "@/lib/audit";
 import { getAdapter } from "./adapters";
 import type { EntityKind } from "./types";
 
-export type RollbackRowStatus = "REVERTED" | "SKIPPED_HAS_DEPENDENTS" | "SKIPPED_ERROR";
+export type RollbackRowStatus =
+  | "REVERTED"
+  | "SKIPPED_HAS_DEPENDENTS"
+  | "SKIPPED_ERROR";
 
 export interface RollbackRowResult {
   rowNumber: number;
@@ -18,8 +21,13 @@ export interface RollbackRowResult {
   reason?: string;
 }
 
-export async function rollbackBatch(batchId: number, actorId: number): Promise<RollbackRowResult[]> {
-  const batch = await prisma.dataImportBatch.findUniqueOrThrow({ where: { id: batchId } });
+export async function rollbackBatch(
+  batchId: number,
+  actorId: number,
+): Promise<RollbackRowResult[]> {
+  const batch = await prisma.dataImportBatch.findUniqueOrThrow({
+    where: { id: batchId },
+  });
   const adapter = getAdapter(batch.entityType as EntityKind);
 
   // Do fim para o começo: mitigação simples para o caso raro de uma linha
@@ -32,7 +40,11 @@ export async function rollbackBatch(batchId: number, actorId: number): Promise<R
   const results: RollbackRowResult[] = [];
   for (const row of rows) {
     if (!row.entityId) {
-      results.push({ rowNumber: row.rowNumber, entityId: null, status: "SKIPPED_ERROR" });
+      results.push({
+        rowNumber: row.rowNumber,
+        entityId: null,
+        status: "SKIPPED_ERROR",
+      });
       continue;
     }
     try {
@@ -54,13 +66,20 @@ export async function rollbackBatch(batchId: number, actorId: number): Promise<R
         entityId: row.entityId,
         changes: { batchId, sourceRow: row.rowNumber },
       });
-      results.push({ rowNumber: row.rowNumber, entityId: row.entityId, status: "REVERTED" });
+      results.push({
+        rowNumber: row.rowNumber,
+        entityId: row.entityId,
+        status: "REVERTED",
+      });
     } catch (error) {
       results.push({
         rowNumber: row.rowNumber,
         entityId: row.entityId,
         status: "SKIPPED_HAS_DEPENDENTS",
-        reason: error instanceof Error ? error.message : "Não foi possível reverter esta linha.",
+        reason:
+          error instanceof Error
+            ? error.message
+            : "Não foi possível reverter esta linha.",
       });
     }
   }

@@ -19,7 +19,11 @@ function toJsonSafe(value: unknown): Prisma.InputJsonValue {
   return JSON.parse(JSON.stringify(value ?? null)) as Prisma.InputJsonValue;
 }
 
-function errorResult(rowNumber: number, row: MappedRow, message: string): ProcessRowResult {
+function errorResult(
+  rowNumber: number,
+  row: MappedRow,
+  message: string,
+): ProcessRowResult {
   return {
     rowNumber,
     status: "ERROR",
@@ -65,20 +69,35 @@ function rowMatchesPending(row: MappedRow, pending?: Set<string>): boolean {
  * reaproveitado — ex.: "processo não pertence ao cliente" do `createAgreement`
  * — etc.) escapar e derrubar o lote inteiro: vira ERROR só nesta linha.
  */
-export async function processRow(params: ProcessRowParams): Promise<ProcessRowResult> {
+export async function processRow(
+  params: ProcessRowParams,
+): Promise<ProcessRowResult> {
   try {
     return await processRowUnsafe(params);
   } catch (error) {
     return errorResult(
       params.rowNumber,
       params.row,
-      error instanceof Error ? error.message : "Falha inesperada ao processar esta linha.",
+      error instanceof Error
+        ? error.message
+        : "Falha inesperada ao processar esta linha.",
     );
   }
 }
 
-async function processRowUnsafe(params: ProcessRowParams): Promise<ProcessRowResult> {
-  const { adapter, row, rowNumber, mode, emptyCellPolicy, actorId, batchId, pendingIdentities } = params;
+async function processRowUnsafe(
+  params: ProcessRowParams,
+): Promise<ProcessRowResult> {
+  const {
+    adapter,
+    row,
+    rowNumber,
+    mode,
+    emptyCellPolicy,
+    actorId,
+    batchId,
+    pendingIdentities,
+  } = params;
   // VALIDATE_ONLY nunca grava, mesmo se chamado por engano com dryRun=false.
   const dryRun = params.dryRun || mode === "VALIDATE_ONLY";
 
@@ -102,7 +121,11 @@ async function processRowUnsafe(params: ProcessRowParams): Promise<ProcessRowRes
 
   if (identity.status === "not_found") {
     if (mode === "UPDATE_ONLY") {
-      return errorResult(rowNumber, row, "Registro não encontrado para atualização.");
+      return errorResult(
+        rowNumber,
+        row,
+        "Registro não encontrado para atualização.",
+      );
     }
 
     const validated = await adapter.buildCreateInput(row);
@@ -110,9 +133,15 @@ async function processRowUnsafe(params: ProcessRowParams): Promise<ProcessRowRes
       const onlyPendingRelationship =
         validated.errors.length > 0 &&
         validated.errors.every(
-          (e) => RELATIONSHIP_FIELDS.includes(e.field) && /não encontrad/i.test(e.message),
+          (e) =>
+            RELATIONSHIP_FIELDS.includes(e.field) &&
+            /não encontrad/i.test(e.message),
         );
-      if (dryRun && onlyPendingRelationship && rowMatchesPending(row, pendingIdentities)) {
+      if (
+        dryRun &&
+        onlyPendingRelationship &&
+        rowMatchesPending(row, pendingIdentities)
+      ) {
         return {
           rowNumber,
           status: "WARNING",
@@ -150,7 +179,11 @@ async function processRowUnsafe(params: ProcessRowParams): Promise<ProcessRowRes
       action: "IMPORT_CREATE",
       entityType: adapter.kind,
       entityId: createdId,
-      changes: toJsonSafe({ batchId, sourceRow: rowNumber, input: validated.data }),
+      changes: toJsonSafe({
+        batchId,
+        sourceRow: rowNumber,
+        input: validated.data,
+      }),
     });
     return {
       rowNumber,
@@ -185,7 +218,11 @@ async function processRowUnsafe(params: ProcessRowParams): Promise<ProcessRowRes
     );
   }
 
-  const validated = await adapter.buildUpdateInput(row, existing, emptyCellPolicy);
+  const validated = await adapter.buildUpdateInput(
+    row,
+    existing,
+    emptyCellPolicy,
+  );
   if (!validated.success) {
     return errorResult(
       rowNumber,

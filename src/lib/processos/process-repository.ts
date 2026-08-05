@@ -7,7 +7,13 @@
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { saoPauloDateRange } from "@/lib/dashboard/date";
-import type { Deadline, Hearing, Prisma, PrismaClient, Process } from "@prisma/client";
+import type {
+  Deadline,
+  Hearing,
+  Prisma,
+  PrismaClient,
+  Process,
+} from "@prisma/client";
 import { computeDeadlineStatus } from "./deadline-status";
 import type {
   DeadlineDTO,
@@ -241,14 +247,18 @@ export async function updateProcess(
   input: ProcessUpdateInput | Prisma.ProcessUncheckedUpdateInput,
   db: ProcessDb = prisma,
 ): Promise<ProcessDTO> {
-  const { adversePartyIds, ...data } =
-    input as ProcessUpdateInput & Prisma.ProcessUncheckedUpdateInput;
+  const { adversePartyIds, ...data } = input as ProcessUpdateInput &
+    Prisma.ProcessUncheckedUpdateInput;
   const p = await db.process.update({
     where: { id },
     data: {
       ...data,
       ...(adversePartyIds !== undefined
-        ? { adverseParties: { set: (adversePartyIds as number[]).map((pid) => ({ id: pid })) } }
+        ? {
+            adverseParties: {
+              set: (adversePartyIds as number[]).map((pid) => ({ id: pid })),
+            },
+          }
         : {}),
     },
     include: {
@@ -284,11 +294,20 @@ export async function countProcessDependents(id: number): Promise<number> {
     },
   });
   if (!process) return 0;
-  return Object.values(process._count).reduce((total, count) => total + count, 0);
+  return Object.values(process._count).reduce(
+    (total, count) => total + count,
+    0,
+  );
 }
 
-export async function deleteProcess(id: number, actorId?: number): Promise<void> {
-  const process = await prisma.process.findUnique({ where: { id }, select: { processNumber: true } });
+export async function deleteProcess(
+  id: number,
+  actorId?: number,
+): Promise<void> {
+  const process = await prisma.process.findUnique({
+    where: { id },
+    select: { processNumber: true },
+  });
   if (!process) throw new NotFoundError("Processo não encontrado");
 
   const linked = await countProcessDependents(id);

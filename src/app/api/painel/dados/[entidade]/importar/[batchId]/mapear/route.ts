@@ -3,7 +3,11 @@ import { requireImportAccess } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import { runValidation } from "@/lib/dados/batch-runner";
 import { getImportBatch } from "@/lib/dados/repository";
-import { parseBatchId, requireBatchForEntity, resolveEntityFromSlug } from "@/lib/dados/route-helpers";
+import {
+  parseBatchId,
+  requireBatchForEntity,
+  resolveEntityFromSlug,
+} from "@/lib/dados/route-helpers";
 import { mapearBodySchema } from "@/lib/dados/validation";
 import { SYNC_ROW_LIMIT } from "@/lib/dados/limits";
 import { prisma } from "@/lib/prisma";
@@ -29,7 +33,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     const batch = await requireBatchForEntity(batchId, entityType);
 
     const body = mapearBodySchema.parse(await req.json());
-    if (body.emptyCellPolicy === "CLEAR" && body.confirmClearEmptyFields !== true) {
+    if (
+      body.emptyCellPolicy === "CLEAR" &&
+      body.confirmClearEmptyFields !== true
+    ) {
       return NextResponse.json(
         {
           error:
@@ -41,14 +48,22 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     await prisma.dataImportBatch.update({
       where: { id: batchId },
-      data: { columnMapping: body.mapping, mode: body.mode, emptyCellPolicy: body.emptyCellPolicy },
+      data: {
+        columnMapping: body.mapping,
+        mode: body.mode,
+        emptyCellPolicy: body.emptyCellPolicy,
+      },
     });
 
-    const runsSync = batch.totalRows <= SYNC_ROW_LIMIT[entityType as EntityKind];
+    const runsSync =
+      batch.totalRows <= SYNC_ROW_LIMIT[entityType as EntityKind];
     if (runsSync) {
       await runValidation(batchId);
     } else {
-      await prisma.dataImportBatch.update({ where: { id: batchId }, data: { status: "VALIDATING" } });
+      await prisma.dataImportBatch.update({
+        where: { id: batchId },
+        data: { status: "VALIDATING" },
+      });
       after(() => runValidation(batchId));
     }
 

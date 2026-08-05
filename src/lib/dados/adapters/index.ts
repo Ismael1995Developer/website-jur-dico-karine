@@ -9,13 +9,24 @@ import { agreementAdapter } from "./agreement-adapter";
 // cada chamada; `never` bloquearia até isso.
 const registry: Record<EntityKind, EntityAdapter<unknown, unknown, unknown>> = {
   Client: clientAdapter as unknown as EntityAdapter<unknown, unknown, unknown>,
-  Process: processAdapter as unknown as EntityAdapter<unknown, unknown, unknown>,
-  Agreement: agreementAdapter as unknown as EntityAdapter<unknown, unknown, unknown>,
+  Process: processAdapter as unknown as EntityAdapter<
+    unknown,
+    unknown,
+    unknown
+  >,
+  Agreement: agreementAdapter as unknown as EntityAdapter<
+    unknown,
+    unknown,
+    unknown
+  >,
 };
 
-export function getAdapter(kind: EntityKind): EntityAdapter<unknown, unknown, unknown> {
+export function getAdapter(
+  kind: EntityKind,
+): EntityAdapter<unknown, unknown, unknown> {
   const adapter = registry[kind];
-  if (!adapter) throw new Error(`Adapter desconhecido para a entidade "${kind}".`);
+  if (!adapter)
+    throw new Error(`Adapter desconhecido para a entidade "${kind}".`);
   return adapter;
 }
 

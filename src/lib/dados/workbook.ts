@@ -11,7 +11,13 @@ import { prisma } from "@/lib/prisma";
 import { listOptions } from "@/lib/config/options-repository";
 import { OPTION_KIND_LABELS, isOptionKind } from "@/lib/config/options";
 import { normalizeForMatch } from "./br-format";
-import type { ColumnDef, ColumnListSource, EntityAdapter, InstructionBlock, MappedRow } from "./types";
+import type {
+  ColumnDef,
+  ColumnListSource,
+  EntityAdapter,
+  InstructionBlock,
+  MappedRow,
+} from "./types";
 
 const HEADER_FILL = "FF1E3A5F";
 const HEADER_FONT = "FFFFFFFF";
@@ -33,12 +39,15 @@ function columnLetter(n: number): string {
 
 function newWorkbook(): ExcelJS.Workbook {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "Sistema Karine Paulino — Importação e exportação de dados";
+  workbook.creator =
+    "Sistema Karine Paulino — Importação e exportação de dados";
   workbook.created = new Date();
   return workbook;
 }
 
-export async function workbookToBuffer(workbook: ExcelJS.Workbook): Promise<Buffer> {
+export async function workbookToBuffer(
+  workbook: ExcelJS.Workbook,
+): Promise<Buffer> {
   const data = await workbook.xlsx.writeBuffer();
   return Buffer.from(data as unknown as Uint8Array);
 }
@@ -65,7 +74,9 @@ function listSourceKey(source: ColumnListSource): string {
 }
 
 /** Resolve, para o conjunto de colunas dado, cada lista auxiliar referenciada (sem repetir). */
-export async function buildAuxiliaryLists(allColumns: ColumnDef[]): Promise<AuxList[]> {
+export async function buildAuxiliaryLists(
+  allColumns: ColumnDef[],
+): Promise<AuxList[]> {
   const seen = new Map<string, AuxList>();
 
   for (const col of allColumns) {
@@ -85,7 +96,10 @@ export async function buildAuxiliaryLists(allColumns: ColumnDef[]): Promise<AuxL
         : col.header;
       seen.set(key, { key, title, options });
     } else if (source.kind === "enum") {
-      const options = source.values.map((v) => ({ value: v, label: source.labels?.[v] ?? v }));
+      const options = source.values.map((v) => ({
+        value: v,
+        label: source.labels?.[v] ?? v,
+      }));
       seen.set(key, { key, title: col.header, options });
     } else if (source.kind === "userLookup") {
       const users = await prisma.user.findMany({
@@ -93,7 +107,10 @@ export async function buildAuxiliaryLists(allColumns: ColumnDef[]): Promise<AuxL
         select: { id: true, name: true },
         orderBy: { name: "asc" },
       });
-      const options = users.map((u) => ({ value: String(u.id), label: u.name }));
+      const options = users.map((u) => ({
+        value: String(u.id),
+        label: u.name,
+      }));
       seen.set(key, { key, title: "Responsáveis (usuários ativos)", options });
     }
   }
@@ -120,15 +137,24 @@ export function writeAuxiliarySheet(
     const header = sheet.getCell(1, col);
     header.value = list.title;
     header.font = { bold: true, color: { argb: HEADER_FONT } };
-    header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HEADER_FILL } };
+    header.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: HEADER_FILL },
+    };
 
     list.options.forEach((opt, rowIdx) => {
       sheet.getCell(rowIdx + 2, col).value = opt.label;
     });
 
-    sheet.getColumn(col).width = Math.min(42, Math.max(20, list.title.length + 4));
+    sheet.getColumn(col).width = Math.min(
+      42,
+      Math.max(20, list.title.length + 4),
+    );
     const lastRow = Math.max(2, list.options.length + 1);
-    ranges.set(list.key, { formula: `'Listas auxiliares'!$${letter}$2:$${letter}$${lastRow}` });
+    ranges.set(list.key, {
+      formula: `'Listas auxiliares'!$${letter}$2:$${letter}$${lastRow}`,
+    });
   });
 
   sheet.views = [{ state: "frozen", ySplit: 1 }];
@@ -167,7 +193,11 @@ export function writeInstructionsSheet(
     sheet.mergeCells(row, 1, row, 2);
     cell.value = text;
     cell.font = { bold: true, size: 13, color: { argb: HEADER_FONT } };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: TITLE_FILL } };
+    cell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: TITLE_FILL },
+    };
     cell.alignment = { vertical: "middle" };
     sheet.getRow(row).height = 22;
     row += 1;
@@ -193,7 +223,7 @@ export function writeInstructionsSheet(
   title("Importação e exportação de dados — Instruções");
   line(
     "Este arquivo segue o modelo oficial do sistema. Preencha as planilhas de dados " +
-      "abaixo; a aba \"Listas auxiliares\" traz os valores aceitos pelas colunas com " +
+      'abaixo; a aba "Listas auxiliares" traz os valores aceitos pelas colunas com ' +
       "dropdown (não edite essa aba).",
   );
   line(
@@ -201,13 +231,13 @@ export function writeInstructionsSheet(
       "vírgula decimal (ex.: 1.234,56), CPF/CNPJ com ou sem pontuação.",
   );
   line(
-    "Para ATUALIZAR um registro existente, preencha a coluna \"ID do sistema\" " +
+    'Para ATUALIZAR um registro existente, preencha a coluna "ID do sistema" ' +
       "(veja como exportar e reimportar mais abaixo) ou um identificador seguro " +
       "(Código externo, CPF/CNPJ, número do processo/acordo). Nunca altere o ID.",
   );
   line(
     "Células em branco NÃO apagam dados existentes por padrão. Para limpar um campo " +
-      "de propósito, é preciso marcar a opção \"Limpar campos vazios\" no assistente " +
+      'de propósito, é preciso marcar a opção "Limpar campos vazios" no assistente ' +
       "de importação, que pede uma confirmação extra antes de aplicar.",
   );
   line(
@@ -315,7 +345,11 @@ export function writeEntitySheet(
 
   const headerRow = sheet.getRow(1);
   headerRow.font = { bold: true, color: { argb: HEADER_FONT } };
-  headerRow.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HEADER_FILL } };
+  headerRow.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: HEADER_FILL },
+  };
   headerRow.alignment = { vertical: "middle" };
   adapter.columns.forEach((col, index) => {
     if (col.required) {
@@ -365,7 +399,9 @@ export function writeEntitySheet(
 
 /* --------------------------------- Templates --------------------------------- */
 
-export async function buildTemplateWorkbook(adapter: EntityAdapter): Promise<ExcelJS.Workbook> {
+export async function buildTemplateWorkbook(
+  adapter: EntityAdapter,
+): Promise<ExcelJS.Workbook> {
   const workbook = newWorkbook();
   writeInstructionsSheet(workbook, [adapter]);
   const auxLists = await buildAuxiliaryLists(adapter.columns);
@@ -421,7 +457,9 @@ export async function buildFullExportWorkbook(
 
 /* ---------------------------------- Leitura ---------------------------------- */
 
-export async function loadWorkbookFromBuffer(buffer: Buffer): Promise<ExcelJS.Workbook> {
+export async function loadWorkbookFromBuffer(
+  buffer: Buffer,
+): Promise<ExcelJS.Workbook> {
   const workbook = new ExcelJS.Workbook();
   // O tipo `Buffer` do exceljs (bundlado com o pacote) não bate 1:1 com a
   // versão de @types/node deste projeto (campos novos como `resizable`) —
@@ -434,7 +472,11 @@ function normalizeCellValue(raw: ExcelJS.CellValue): unknown {
   if (raw == null) return null;
   if (raw instanceof Date) return raw;
   if (typeof raw === "object") {
-    const withExtras = raw as { result?: unknown; text?: unknown; richText?: { text: string }[] };
+    const withExtras = raw as {
+      result?: unknown;
+      text?: unknown;
+      richText?: { text: string }[];
+    };
     if (Array.isArray(withExtras.richText)) {
       return withExtras.richText.map((t) => t.text).join("");
     }
@@ -477,11 +519,22 @@ export function parseSheet(sheet: ExcelJS.Worksheet): ParsedSheet {
     if (hasAny) rows.push({ rowNumber, cells });
   });
 
-  return { sheetName: sheet.name, headers: Array.from(headersByCol.values()), rows };
+  return {
+    sheetName: sheet.name,
+    headers: Array.from(headersByCol.values()),
+    rows,
+  };
 }
 
-export function findSheet(workbook: ExcelJS.Workbook, sheetName: string): ExcelJS.Worksheet | null {
-  return workbook.worksheets.find((s) => normalizeForMatch(s.name) === normalizeForMatch(sheetName)) ?? null;
+export function findSheet(
+  workbook: ExcelJS.Workbook,
+  sheetName: string,
+): ExcelJS.Worksheet | null {
+  return (
+    workbook.worksheets.find(
+      (s) => normalizeForMatch(s.name) === normalizeForMatch(sheetName),
+    ) ?? null
+  );
 }
 
 /** Cabeçalho do Excel -> chave do sistema (ou `null` quando não bate com nenhuma coluna do modelo). */
@@ -489,7 +542,9 @@ export function autoMapHeaders(
   headers: string[],
   columns: ColumnDef[],
 ): Record<string, string | null> {
-  const byHeader = new Map(columns.map((c) => [normalizeForMatch(c.header), c.key]));
+  const byHeader = new Map(
+    columns.map((c) => [normalizeForMatch(c.header), c.key]),
+  );
   const result: Record<string, string | null> = {};
   for (const header of headers) {
     result[header] = byHeader.get(normalizeForMatch(header)) ?? null;

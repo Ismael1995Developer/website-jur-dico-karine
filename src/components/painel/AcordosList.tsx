@@ -156,7 +156,11 @@ export default function AcordosList({ clientId }: { clientId?: number }) {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="secondary" onClick={handleExport} loading={exporting}>
+            <Button
+              variant="secondary"
+              onClick={handleExport}
+              loading={exporting}
+            >
               <Download className="h-4 w-4" /> Exportar Excel
             </Button>
             <Link

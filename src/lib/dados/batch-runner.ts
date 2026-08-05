@@ -10,8 +10,20 @@ import { getAdapter } from "./adapters";
 import { PROGRESS_CHUNK_SIZE } from "./limits";
 import { processRow } from "./row-processor";
 import { readImportFile } from "./storage";
-import type { EmptyCellPolicy, EntityKind, ImportMode, MappedRow, RowStatus } from "./types";
-import { autoMapHeaders, findSheet, loadWorkbookFromBuffer, mapParsedRow, parseSheet } from "./workbook";
+import type {
+  EmptyCellPolicy,
+  EntityKind,
+  ImportMode,
+  MappedRow,
+  RowStatus,
+} from "./types";
+import {
+  autoMapHeaders,
+  findSheet,
+  loadWorkbookFromBuffer,
+  mapParsedRow,
+  parseSheet,
+} from "./workbook";
 
 interface PreviewCounts {
   total: number;
@@ -39,27 +51,43 @@ function tallyPreview(counts: PreviewCounts, status: RowStatus): void {
 function tallyExecution(counts: ExecutionCounts, status: RowStatus): void {
   if (status === "CREATED") counts.created += 1;
   else if (status === "UPDATED") counts.updated += 1;
-  else if (status === "SKIPPED_NO_CHANGE" || status === "SKIPPED_EXISTING") counts.skipped += 1;
+  else if (status === "SKIPPED_NO_CHANGE" || status === "SKIPPED_EXISTING")
+    counts.skipped += 1;
   else if (status === "ERROR") counts.error += 1;
 }
 
 /** Etapa 3-5 do assistente: lê o arquivo, aplica o mapeamento e roda cada linha em dry-run. */
-export async function runValidation(batchId: number, pendingIdentities?: Set<string>): Promise<void> {
+export async function runValidation(
+  batchId: number,
+  pendingIdentities?: Set<string>,
+): Promise<void> {
   await prisma.dataImportBatch.update({
     where: { id: batchId },
-    data: { status: "VALIDATING", startedAt: new Date(), finishedAt: null, errorMessage: null },
+    data: {
+      status: "VALIDATING",
+      startedAt: new Date(),
+      finishedAt: null,
+      errorMessage: null,
+    },
   });
 
-  const batch = await prisma.dataImportBatch.findUniqueOrThrow({ where: { id: batchId } });
+  const batch = await prisma.dataImportBatch.findUniqueOrThrow({
+    where: { id: batchId },
+  });
   try {
     const entityType = batch.entityType as EntityKind;
     const adapter = getAdapter(entityType);
-    const mapping = (batch.columnMapping as Record<string, string | null> | null) ?? {};
+    const mapping =
+      (batch.columnMapping as Record<string, string | null> | null) ?? {};
 
     const buffer = await readImportFile(batch.storagePath!);
     const workbook = await loadWorkbookFromBuffer(buffer);
-    const sheet = findSheet(workbook, adapter.sheetName) ?? workbook.worksheets[0];
-    if (!sheet) throw new Error(`Planilha "${adapter.sheetName}" não encontrada no arquivo.`);
+    const sheet =
+      findSheet(workbook, adapter.sheetName) ?? workbook.worksheets[0];
+    if (!sheet)
+      throw new Error(
+        `Planilha "${adapter.sheetName}" não encontrada no arquivo.`,
+      );
     const parsed = parseSheet(sheet);
 
     await prisma.dataImportRow.deleteMany({ where: { batchId } });
@@ -89,7 +117,9 @@ export async function runValidation(batchId: number, pendingIdentities?: Set<str
         entityId: result.entityId,
         matchedBy: result.matchedBy,
         errorMessage: result.errorMessage,
-        fieldChanges: (result.fieldChanges ?? undefined) as Prisma.InputJsonValue | undefined,
+        fieldChanges: (result.fieldChanges ?? undefined) as
+          | Prisma.InputJsonValue
+          | undefined,
         rawData: result.rawData as Prisma.InputJsonValue,
       });
 
@@ -98,11 +128,17 @@ export async function runValidation(batchId: number, pendingIdentities?: Set<str
         buffer_ = [];
         await prisma.dataImportBatch.update({
           where: { id: batchId },
-          data: { totalRows: counts.total, validRows: counts.valid, errorRows: counts.error, warningRows: counts.warning },
+          data: {
+            totalRows: counts.total,
+            validRows: counts.valid,
+            errorRows: counts.error,
+            warningRows: counts.warning,
+          },
         });
       }
     }
-    if (buffer_.length > 0) await prisma.dataImportRow.createMany({ data: buffer_ });
+    if (buffer_.length > 0)
+      await prisma.dataImportRow.createMany({ data: buffer_ });
 
     await prisma.dataImportBatch.update({
       where: { id: batchId },
@@ -120,7 +156,10 @@ export async function runValidation(batchId: number, pendingIdentities?: Set<str
       where: { id: batchId },
       data: {
         status: "FAILED",
-        errorMessage: error instanceof Error ? error.message : "Falha ao validar o arquivo.",
+        errorMessage:
+          error instanceof Error
+            ? error.message
+            : "Falha ao validar o arquivo.",
         finishedAt: new Date(),
       },
     });
@@ -137,8 +176,13 @@ async function isCanceled(batchId: number): Promise<boolean> {
 }
 
 /** Etapa 6-7 do assistente: reprocessa cada `DataImportRow` já validado, agora gravando de verdade. */
-export async function runExecution(batchId: number, actorId: number): Promise<void> {
-  const batch = await prisma.dataImportBatch.findUniqueOrThrow({ where: { id: batchId } });
+export async function runExecution(
+  batchId: number,
+  actorId: number,
+): Promise<void> {
+  const batch = await prisma.dataImportBatch.findUniqueOrThrow({
+    where: { id: batchId },
+  });
   const entityType = batch.entityType as EntityKind;
   const adapter = getAdapter(entityType);
 
@@ -147,8 +191,16 @@ export async function runExecution(batchId: number, actorId: number): Promise<vo
     data: { status: "PROCESSING", startedAt: new Date(), finishedAt: null },
   });
 
-  const rows = await prisma.dataImportRow.findMany({ where: { batchId }, orderBy: { rowNumber: "asc" } });
-  const counts: ExecutionCounts = { created: 0, updated: 0, skipped: 0, error: 0 };
+  const rows = await prisma.dataImportRow.findMany({
+    where: { batchId },
+    orderBy: { rowNumber: "asc" },
+  });
+  const counts: ExecutionCounts = {
+    created: 0,
+    updated: 0,
+    skipped: 0,
+    error: 0,
+  };
   const chunkSize = PROGRESS_CHUNK_SIZE[entityType];
   let sinceFlush = 0;
 
@@ -205,7 +257,9 @@ export async function runExecution(batchId: number, actorId: number): Promise<vo
         entityId: result.entityId,
         matchedBy: result.matchedBy,
         errorMessage: result.errorMessage,
-        fieldChanges: (result.fieldChanges ?? undefined) as Prisma.InputJsonValue | undefined,
+        fieldChanges: (result.fieldChanges ?? undefined) as
+          | Prisma.InputJsonValue
+          | undefined,
       },
     });
   }

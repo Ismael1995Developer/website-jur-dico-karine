@@ -126,7 +126,10 @@ export async function countClientDependents(id: number): Promise<number> {
     },
   });
   if (!client) return 0;
-  return Object.values(client._count).reduce((total, count) => total + count, 0);
+  return Object.values(client._count).reduce(
+    (total, count) => total + count,
+    0,
+  );
 }
 
 export async function deleteClient(

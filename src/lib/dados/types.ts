@@ -27,7 +27,9 @@ export const SLUG_TO_ENTITY: Record<string, EntityKind> = {
   acordos: "Agreement",
 };
 
-export function isEntitySlug(value: string): value is keyof typeof SLUG_TO_ENTITY {
+export function isEntitySlug(
+  value: string,
+): value is keyof typeof SLUG_TO_ENTITY {
   return value in SLUG_TO_ENTITY;
 }
 
@@ -109,7 +111,13 @@ export const ROW_STATUS_LABELS: Record<RowStatus, string> = {
   ERROR: "Erro",
 };
 
-export const MATCHED_BY = ["ID", "EXTERNAL_CODE", "DOCUMENT", "NUMBER", "NONE"] as const;
+export const MATCHED_BY = [
+  "ID",
+  "EXTERNAL_CODE",
+  "DOCUMENT",
+  "NUMBER",
+  "NONE",
+] as const;
 export type MatchedBy = (typeof MATCHED_BY)[number];
 
 export const MATCHED_BY_LABELS: Record<MatchedBy, string> = {
@@ -198,7 +206,11 @@ export interface InstructionBlock {
   lines: string[];
 }
 
-export interface EntityAdapter<TRecord = unknown, TCreate = unknown, TUpdate = unknown> {
+export interface EntityAdapter<
+  TRecord = unknown,
+  TCreate = unknown,
+  TUpdate = unknown,
+> {
   kind: EntityKind;
   label: string;
   sheetName: string;
@@ -228,7 +240,11 @@ export interface EntityAdapter<TRecord = unknown, TCreate = unknown, TUpdate = u
   toExportRow(record: TRecord): Record<string, unknown>;
 }
 
-export interface ProcessRowParams<TRecord = unknown, TCreate = unknown, TUpdate = unknown> {
+export interface ProcessRowParams<
+  TRecord = unknown,
+  TCreate = unknown,
+  TUpdate = unknown,
+> {
   adapter: EntityAdapter<TRecord, TCreate, TUpdate>;
   row: MappedRow;
   rowNumber: number;

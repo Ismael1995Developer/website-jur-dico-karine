@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireImportAccess } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import { rollbackBatch } from "@/lib/dados/rollback";
-import { parseBatchId, requireBatchForEntity, resolveEntityFromSlug } from "@/lib/dados/route-helpers";
+import {
+  parseBatchId,
+  requireBatchForEntity,
+  resolveEntityFromSlug,
+} from "@/lib/dados/route-helpers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

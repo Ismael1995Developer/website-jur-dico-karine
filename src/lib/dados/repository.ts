@@ -5,7 +5,13 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { deleteImportFile } from "./storage";
-import type { BatchStatus, EmptyCellPolicy, EntityKind, ImportMode, RowStatus } from "./types";
+import type {
+  BatchStatus,
+  EmptyCellPolicy,
+  EntityKind,
+  ImportMode,
+  RowStatus,
+} from "./types";
 
 const HISTORY_PAGE_SIZE = 20;
 
@@ -53,9 +59,16 @@ export async function getImportBatch(batchId: number) {
   });
 }
 
-export async function findRecentImportByHash(entityType: EntityKind, fileHash: string) {
+export async function findRecentImportByHash(
+  entityType: EntityKind,
+  fileHash: string,
+) {
   return prisma.dataImportBatch.findFirst({
-    where: { entityType, fileHash, status: { in: ["COMPLETED", "COMPLETED_WITH_ERRORS"] } },
+    where: {
+      entityType,
+      fileHash,
+      status: { in: ["COMPLETED", "COMPLETED_WITH_ERRORS"] },
+    },
     orderBy: { createdAt: "desc" },
     select: { id: true, createdAt: true, createdRows: true, updatedRows: true },
   });
@@ -87,7 +100,10 @@ export async function setBatchStatus(
   status: BatchStatus,
   extra: Prisma.DataImportBatchUpdateInput = {},
 ) {
-  return prisma.dataImportBatch.update({ where: { id: batchId }, data: { status, ...extra } });
+  return prisma.dataImportBatch.update({
+    where: { id: batchId },
+    data: { status, ...extra },
+  });
 }
 
 export async function recordExportBatch(input: {
@@ -126,7 +142,12 @@ export interface HistoryEntry {
  */
 export async function listHistory(
   opts: { page?: number; pageSize?: number } = {},
-): Promise<{ items: HistoryEntry[]; total: number; page: number; pageSize: number }> {
+): Promise<{
+  items: HistoryEntry[];
+  total: number;
+  page: number;
+  pageSize: number;
+}> {
   const page = Math.max(1, opts.page ?? 1);
   const pageSize = opts.pageSize ?? HISTORY_PAGE_SIZE;
   const take = page * pageSize;
@@ -180,29 +201,55 @@ export async function listHistory(
  * processo (deploy do Watchtower, OOM) — marca como FAILED em vez de deixar
  * "processando" para sempre sem ninguém retomando o trabalho.
  */
-export async function reconcileStuckBatches(staleMinutes: number): Promise<number> {
+export async function reconcileStuckBatches(
+  staleMinutes: number,
+): Promise<number> {
   const staleBefore = new Date(Date.now() - staleMinutes * 60_000);
   const result = await prisma.dataImportBatch.updateMany({
-    where: { status: { in: ["PROCESSING", "VALIDATING"] }, updatedAt: { lt: staleBefore } },
-    data: { status: "FAILED", errorMessage: "Interrompido por reinício do servidor.", finishedAt: new Date() },
+    where: {
+      status: { in: ["PROCESSING", "VALIDATING"] },
+      updatedAt: { lt: staleBefore },
+    },
+    data: {
+      status: "FAILED",
+      errorMessage: "Interrompido por reinício do servidor.",
+      finishedAt: new Date(),
+    },
   });
   return result.count;
 }
 
 /** Apaga do disco os arquivos originais de lotes já terminais há mais de `retentionHours` — os metadados continuam no histórico. */
-export async function cleanupOldImportFiles(retentionHours: number): Promise<number> {
+export async function cleanupOldImportFiles(
+  retentionHours: number,
+): Promise<number> {
   const cutoff = new Date(Date.now() - retentionHours * 60 * 60_000);
   const batches = await prisma.dataImportBatch.findMany({
     where: {
       storagePath: { not: null },
-      status: { in: ["COMPLETED", "COMPLETED_WITH_ERRORS", "CANCELED", "FAILED", "ROLLED_BACK", "VALIDATED"] },
-      OR: [{ finishedAt: { lt: cutoff } }, { finishedAt: null, updatedAt: { lt: cutoff } }],
+      status: {
+        in: [
+          "COMPLETED",
+          "COMPLETED_WITH_ERRORS",
+          "CANCELED",
+          "FAILED",
+          "ROLLED_BACK",
+          "VALIDATED",
+        ],
+      },
+      OR: [
+        { finishedAt: { lt: cutoff } },
+        { finishedAt: null, updatedAt: { lt: cutoff } },
+      ],
     },
     select: { id: true, storagePath: true },
   });
   for (const batch of batches) {
     await deleteImportFile(batch.storagePath);
-    await prisma.dataImportBatch.update({ where: { id: batch.id }, data: { storagePath: null } });
+    await prisma.dataImportBatch.update({
+      where: { id: batch.id },
+      data: { storagePath: null },
+    });
   }
   return batches.length;
 }

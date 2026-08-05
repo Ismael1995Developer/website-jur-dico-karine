@@ -23,7 +23,9 @@ export interface ExportFilters {
   ids?: number[];
 }
 
-export async function findClientIdsForExport(filters: ExportFilters): Promise<number[]> {
+export async function findClientIdsForExport(
+  filters: ExportFilters,
+): Promise<number[]> {
   if (filters.ids?.length) return filters.ids;
 
   const where: Prisma.ClientWhereInput = {};
@@ -38,7 +40,9 @@ export async function findClientIdsForExport(filters: ExportFilters): Promise<nu
     where.OR = [
       { name: { contains: filters.q, mode: "insensitive" } },
       { email: { contains: filters.q, mode: "insensitive" } },
-      ...(digits ? [{ cpf: { contains: digits } }, { cnpj: { contains: digits } }] : []),
+      ...(digits
+        ? [{ cpf: { contains: digits } }, { cnpj: { contains: digits } }]
+        : []),
     ];
   }
 
@@ -51,7 +55,9 @@ export async function findClientIdsForExport(filters: ExportFilters): Promise<nu
   return rows.map((r) => r.id);
 }
 
-export async function findProcessIdsForExport(filters: ExportFilters): Promise<number[]> {
+export async function findProcessIdsForExport(
+  filters: ExportFilters,
+): Promise<number[]> {
   if (filters.ids?.length) return filters.ids;
 
   const where: Prisma.ProcessWhereInput = {};
@@ -79,11 +85,14 @@ export async function findProcessIdsForExport(filters: ExportFilters): Promise<n
   return rows.map((r) => r.id);
 }
 
-export async function findAgreementIdsForExport(filters: ExportFilters): Promise<number[]> {
+export async function findAgreementIdsForExport(
+  filters: ExportFilters,
+): Promise<number[]> {
   if (filters.ids?.length) return filters.ids;
 
   const where: Prisma.AgreementWhereInput = {};
-  if (filters.type === "receita" || filters.type === "despesa") where.type = filters.type;
+  if (filters.type === "receita" || filters.type === "despesa")
+    where.type = filters.type;
   if (filters.clientId) where.clientId = filters.clientId;
   if (filters.responsibleId) where.responsibleId = filters.responsibleId;
   if (filters.createdFrom || filters.createdTo) {
