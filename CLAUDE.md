@@ -44,7 +44,7 @@ Rodam o `qwen2.5-coder:7b` em CPU: **~60–90s por arquivo** com modelo quente,
 
 `local_search` é quase sempre vantajoso — rápido e grátis. Já as ferramentas de
 geração (7b) só compensam quando substituem a leitura de bastante código; abaixo
-de ~5k tokens, ler direto é mais rápido *e* mais confiável.
+de ~5k tokens, ler direto é mais rápido _e_ mais confiável.
 
 ## Manutenção do índice
 
