@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  Download,
   HandCoins,
   Loader2,
   Plus,
@@ -16,9 +17,11 @@ import {
 import { EntityCombobox, type ComboboxOption } from "./agenda/EntityCombobox";
 import { fetchClientOptions } from "./agenda/pickers";
 import { Select } from "@/components/ui/Select";
+import { Button } from "@/components/ui/button";
 import type { AgreementListResult } from "@/lib/acordos/types";
 import type { AgreementStatus } from "@/lib/acordos/status";
 import { formatBRL } from "@/lib/financeiro/labels";
+import { downloadExport } from "@/components/painel/dados/download-export";
 
 const STATUS: Record<AgreementStatus, { label: string; className: string }> = {
   previsto: { label: "Previsto", className: "bg-blue-50 text-blue-700" },
@@ -55,6 +58,7 @@ export default function AcordosList({ clientId }: { clientId?: number }) {
   );
   const [page, setPage] = useState(1);
   const [users, setUsers] = useState<{ id: number; name: string }[]>([]);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -91,6 +95,23 @@ export default function AcordosList({ clientId }: { clientId?: number }) {
     to,
     type,
   ]);
+
+  async function handleExport() {
+    setExporting(true);
+    try {
+      const filters: Record<string, unknown> = {};
+      if (q.trim()) filters.q = q.trim();
+      if (type) filters.type = type;
+      if (responsibleId) filters.responsibleId = Number(responsibleId);
+      if (effectiveClientId) filters.clientId = Number(effectiveClientId);
+      if (createdFrom) filters.createdFrom = createdFrom;
+      if (createdTo) filters.createdTo = createdTo;
+      const errorMsg = await downloadExport("acordos", filters);
+      if (errorMsg) alert(errorMsg);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -134,12 +155,17 @@ export default function AcordosList({ clientId }: { clientId?: number }) {
               Parcelas a receber e a pagar integradas ao Financeiro.
             </p>
           </div>
-          <Link
-            href={newHref}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark"
-          >
-            <Plus className="h-4 w-4" /> Novo acordo
-          </Link>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" onClick={handleExport} loading={exporting}>
+              <Download className="h-4 w-4" /> Exportar Excel
+            </Button>
+            <Link
+              href={newHref}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark"
+            >
+              <Plus className="h-4 w-4" /> Novo acordo
+            </Link>
+          </div>
         </div>
       )}
 

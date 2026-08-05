@@ -115,6 +115,21 @@ export async function requireStaff() {
   return user;
 }
 
+/**
+ * Importação em massa (Configurações — Importação e exportação de dados):
+ * restrita a ADMIN, como o resto da página de Configurações. Não existe
+ * tabela de permissões granulares no sistema — isolado numa função nomeada
+ * para poder afrouxar para `requireStaff` no futuro com uma linha só.
+ */
+export async function requireImportAccess() {
+  return requireAdmin();
+}
+
+/** Exportação: ADMIN e LAWYER — mesmo grupo que já acessa Clientes/Processos/Acordos. */
+export async function requireExportAccess() {
+  return requireStaff();
+}
+
 export class AuthError extends Error {
   status: number;
   constructor(message: string, status = 401) {

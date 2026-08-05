@@ -63,6 +63,10 @@ model User {
   createdActions        LegalAction[] @relation("LegalActionCreatedBy")
   actionStageChanges    LegalActionStageHistory[] @relation("LegalActionStageChangedBy")
   auditLogs             AuditLog[] @relation("AuditLogActor")
+
+  // ERP — importação e exportação de dados em massa (Configurações)
+  dataImportBatches DataImportBatch[] @relation("DataImportBatchUser")
+  dataExportBatches DataExportBatch[] @relation("DataExportBatchUser")
 }
 
 /// Artigos do blog. `content` é Markdown; `tags` é JSON string (array).
@@ -237,6 +241,10 @@ model Client {
   id   Int    @id @default(autoincrement())
   type String @default("PF") // PF | PJ
 
+  // Identificador de importação/exportação em massa (Configurações). Nunca
+  // editado pelos formulários normais — só pelo assistente de dados.
+  externalCode String? @unique
+
   // Identificação
   name String // nome completo (PF) ou razão social (PJ)
   cpf  String? // PF
@@ -320,6 +328,10 @@ model Process {
   id             Int     @id @default(autoincrement())
   processNumber  String // número do processo (CNJ) — armazenado em dígitos
   internalNumber String?
+
+  // Identificador de importação/exportação em massa (Configurações). Nunca
+  // editado pelos formulários normais — só pelo assistente de dados.
+  externalCode String? @unique
 
   clientId Int
   client   Client @relation(fields: [clientId], references: [id], onDelete: Restrict)
@@ -713,6 +725,10 @@ model Agreement {
   type            String  // receita | despesa
   notes           String?
 
+  // Identificador de importação/exportação em massa (Configurações). Nunca
+  // editado pelos formulários normais — só pelo assistente de dados.
+  externalCode String? @unique
+
   clientId Int
   client   Client @relation(fields: [clientId], references: [id], onDelete: Restrict)
 
@@ -853,4 +869,95 @@ model AuditLog {
 
   @@index([entityType, entityId, createdAt])
   @@index([actorId, createdAt])
+}
+
+/// Lote de importação em massa por Excel (Configurações — Importação e
+/// exportação de dados). Um arquivo .xlsx enviado vira um lote por entidade;
+/// a "importação completa" é 3 lotes (Client, Process, Agreement) processados
+/// em sequência e ligados por `groupId`. Cada linha processada (inclusive
+/// puladas/erro) vira um `DataImportRow`; cada criação/atualização real
+/// também gera um `AuditLog` (ação `IMPORT_CREATE`/`IMPORT_UPDATE`).
+model DataImportBatch {
+  id      Int     @id @default(autoincrement())
+  groupId String? // liga os sub-lotes de uma "importação completa"
+
+  entityType String // Client | Process | Agreement
+  mode       String // CREATE_ONLY | UPDATE_ONLY | UPSERT | VALIDATE_ONLY
+  emptyCellPolicy String @default("IGNORE") // IGNORE | CLEAR
+  status     String @default("PENDING")
+  // PENDING | VALIDATING | VALIDATED | PROCESSING | COMPLETED |
+  // COMPLETED_WITH_ERRORS | CANCELED | FAILED | ROLLED_BACK
+
+  fileName    String
+  fileHash    String
+  storagePath String? // caminho em var/imports/; null depois da limpeza (~24h)
+
+  totalRows   Int @default(0)
+  validRows   Int @default(0)
+  createdRows Int @default(0)
+  updatedRows Int @default(0)
+  skippedRows Int @default(0)
+  errorRows   Int @default(0)
+  warningRows Int @default(0)
+
+  columnMapping Json? // cabeçalho do Excel -> campo do sistema, já resolvido
+  errorMessage  String? // erro fatal do lote (ex.: arquivo corrompido)
+  canceledAt    DateTime?
+
+  userId Int?
+  user   User? @relation("DataImportBatchUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  rows DataImportRow[]
+
+  startedAt  DateTime?
+  finishedAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([entityType, status])
+  @@index([groupId])
+  @@index([userId, createdAt])
+  @@index([fileHash])
+}
+
+/// Uma linha (registro) processada dentro de um `DataImportBatch` — inclusive
+/// linhas puladas ou com erro, para alimentar a pré-visualização e o
+/// relatório de erros para download.
+model DataImportRow {
+  id      Int             @id @default(autoincrement())
+  batchId Int
+  batch   DataImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  rowNumber Int
+  status    String
+  // VALID | CREATED | UPDATED | SKIPPED_NO_CHANGE | SKIPPED_EXISTING | WARNING | ERROR
+  entityId  Int? // id do Client/Process/Agreement afetado
+  matchedBy String? // ID | EXTERNAL_CODE | DOCUMENT | NUMBER | NONE
+
+  errorMessage String?
+  fieldChanges Json? // { campo: { antes, depois } } — só as mudanças reais
+  rawData      Json // linha original (mapeada), para o relatório de erros
+
+  createdAt DateTime @default(now())
+
+  @@index([batchId, rowNumber])
+  @@index([batchId, status])
+}
+
+/// Registro de uma exportação em Excel realizada (aparece no Histórico junto
+/// dos lotes de importação).
+model DataExportBatch {
+  id         Int    @id @default(autoincrement())
+  entityType String // Client | Process | Agreement | Full
+  fileName   String
+  filters    Json?
+  rowCount   Int    @default(0)
+
+  userId Int?
+  user   User? @relation("DataExportBatchUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([entityType, createdAt])
+  @@index([userId, createdAt])
 }

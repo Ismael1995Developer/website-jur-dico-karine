@@ -117,6 +117,58 @@ export const updateHearingSchema = createHearingSchema.partial();
 
 export type ProcessCreateInput = z.infer<typeof createProcessSchema>;
 export type ProcessUpdateInput = z.infer<typeof updateProcessSchema>;
+
+/**
+ * Variante do update que distingue "não mexer" (`undefined`) de "limpar o
+ * campo" (`null`) — usada só pelo assistente de importação em massa
+ * (Configurações), quando o usuário escolhe a política "limpar células
+ * vazias". `processNumber`, `clientId` e `area` são obrigatórios e por isso
+ * não têm variante limpável — célula vazia neles é sempre ignorada.
+ */
+function emptyToNull(v: unknown): unknown {
+  if (v === undefined) return undefined;
+  if (v === null) return null;
+  if (typeof v === "string" && v.trim() === "") return null;
+  return v;
+}
+
+const nullableStr = (max = 255) =>
+  z.preprocess(emptyToNull, z.string().trim().max(max).nullable().optional());
+
+const nullableNumber = z.preprocess((v) => {
+  const pre = emptyToNull(v);
+  if (pre === undefined || pre === null) return pre;
+  return typeof pre === "string" ? parseMoneyInput(pre) : pre;
+}, z.number().nonnegative("Valor inválido").nullable().optional());
+
+const nullableId = z.preprocess((v) => {
+  const pre = emptyToNull(v);
+  if (pre === undefined || pre === null) return pre;
+  return Number(pre);
+}, z.number().int().positive().nullable().optional());
+
+const processNullableObject = z.object({
+  // Obrigatórios: podem ser CORRIGIDOS via importação (reaproveitam a
+  // validação exata do create), mas célula vazia nunca os limpa — por isso
+  // ficam `undefined`-só (sem `.nullable()`), nunca `null`.
+  processNumber: processBase.shape.processNumber.optional(),
+  clientId: processBase.shape.clientId.optional(),
+  area: processBase.shape.area.optional(),
+  internalNumber: nullableStr(60),
+  court: nullableStr(180),
+  district: nullableStr(120),
+  status: z.enum(PROCESS_STATUSES).optional(),
+  priority: z.enum(PROCESS_PRIORITIES).optional(),
+  claimValue: nullableNumber,
+  opposingParty: nullableStr(180),
+  responsibleLawyerId: nullableId,
+  description: nullableStr(5000),
+  notes: nullableStr(5000),
+});
+
+export const updateProcessNullableSchema = processNullableObject.partial();
+
+export type ProcessUpdateNullableInput = z.infer<typeof updateProcessNullableSchema>;
 export type DeadlineCreateInput = z.infer<typeof createDeadlineSchema>;
 export type DeadlineUpdateInput = z.infer<typeof updateDeadlineSchema>;
 export type HearingCreateInput = z.infer<typeof createHearingSchema>;

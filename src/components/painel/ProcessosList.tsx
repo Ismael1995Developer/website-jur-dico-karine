@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Search, Plus, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, Plus, ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { formatCnj } from "@/lib/processos/cnj";
 import {
   AREA_LABELS,
@@ -18,6 +18,7 @@ import {
 } from "@/lib/processos/types";
 import { Button } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/Select";
+import { downloadExport } from "@/components/painel/dados/download-export";
 
 export default function ProcessosList() {
   const [data, setData] = useState<ProcessListResult | null>(null);
@@ -28,6 +29,23 @@ export default function ProcessosList() {
   const [createdFrom, setCreatedFrom] = useState("");
   const [createdTo, setCreatedTo] = useState("");
   const [page, setPage] = useState(1);
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExport() {
+    setExporting(true);
+    try {
+      const filters: Record<string, unknown> = {};
+      if (area) filters.area = area;
+      if (status) filters.status = status;
+      if (q.trim()) filters.q = q.trim();
+      if (createdFrom) filters.createdFrom = createdFrom;
+      if (createdTo) filters.createdTo = createdTo;
+      const error = await downloadExport("processos", filters);
+      if (error) alert(error);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -82,11 +100,16 @@ export default function ProcessosList() {
             Processos jurídicos do escritório, vinculados aos clientes.
           </p>
         </div>
-        <Button asChild>
-          <Link href="/painel/processos/novo">
-            <Plus className="w-4 h-4" /> Novo processo
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" onClick={handleExport} loading={exporting}>
+            <Download className="w-4 h-4" /> Exportar Excel
+          </Button>
+          <Button asChild>
+            <Link href="/painel/processos/novo">
+              <Plus className="w-4 h-4" /> Novo processo
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {data && (

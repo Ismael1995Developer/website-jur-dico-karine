@@ -56,9 +56,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 /** DELETE /api/painel/processos/[id] — exclusão definitiva (restrita a admin). */
 export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
-    await requireAdmin();
+    const user = await requireAdmin();
     const { id } = await params;
-    await deleteProcess(Number(id));
+    await deleteProcess(Number(id), user.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error);

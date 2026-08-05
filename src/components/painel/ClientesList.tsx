@@ -9,11 +9,13 @@ import {
   Plus,
   ChevronLeft,
   ChevronRight,
+  Download,
 } from "lucide-react";
 import { formatCpfCnpj } from "@/lib/clientes/cpf-cnpj";
 import type { ClientDTO, ClientListResult } from "@/lib/clientes/types";
 import { Button } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/Select";
+import { downloadExport } from "@/components/painel/dados/download-export";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", { dateStyle: "short" });
@@ -37,6 +39,23 @@ export default function ClientesList() {
   const [createdFrom, setCreatedFrom] = useState("");
   const [createdTo, setCreatedTo] = useState("");
   const [page, setPage] = useState(1);
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExport() {
+    setExporting(true);
+    try {
+      const filters: Record<string, unknown> = {};
+      if (type) filters.type = type;
+      if (statusFilter) filters.status = statusFilter;
+      if (q.trim()) filters.q = q.trim();
+      if (createdFrom) filters.createdFrom = createdFrom;
+      if (createdTo) filters.createdTo = createdTo;
+      const error = await downloadExport("clientes", filters);
+      if (error) alert(error);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -87,11 +106,16 @@ export default function ClientesList() {
             Cadastro de clientes do escritório — pessoas físicas e jurídicas.
           </p>
         </div>
-        <Button asChild>
-          <Link href="/painel/clientes/novo">
-            <Plus className="w-4 h-4" /> Novo cliente
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" onClick={handleExport} loading={exporting}>
+            <Download className="w-4 h-4" /> Exportar Excel
+          </Button>
+          <Button asChild>
+            <Link href="/painel/clientes/novo">
+              <Plus className="w-4 h-4" /> Novo cliente
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {/* Estatísticas */}

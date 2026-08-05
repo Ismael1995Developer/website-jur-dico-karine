@@ -85,6 +85,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "coffee-script": "^1.12.7",
+    "exceljs": "^4.4.0",
     "framer-motion": "^12.23.22",
     "gray-matter": "^2.0.1",
     "gtag": "^1.0.1",

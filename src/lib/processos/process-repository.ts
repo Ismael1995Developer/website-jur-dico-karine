@@ -5,8 +5,9 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import { recordAudit } from "@/lib/audit";
 import { saoPauloDateRange } from "@/lib/dashboard/date";
-import type { Deadline, Hearing, Prisma, Process } from "@prisma/client";
+import type { Deadline, Hearing, Prisma, PrismaClient, Process } from "@prisma/client";
 import { computeDeadlineStatus } from "./deadline-status";
 import type {
   DeadlineDTO,
@@ -27,12 +28,19 @@ import type {
 
 const PAGE_SIZE = 20;
 
+type ProcessDb = PrismaClient | Prisma.TransactionClient;
+
 /** Erro de recurso inexistente — `handleApiError` o mapeia para HTTP 404. */
 export class NotFoundError extends Error {
   status = 404;
   constructor(message = "Recurso não encontrado") {
     super(message);
   }
+}
+
+/** Vínculo existente impede a exclusão — mesmo espírito de `ClientConflictError`. */
+export class ProcessConflictError extends Error {
+  status = 409;
 }
 
 export interface AdversePartyRef {
@@ -208,9 +216,10 @@ export async function getProcessDetail(
 export async function createProcess(
   input: ProcessCreateInput,
   userId?: number,
+  db: ProcessDb = prisma,
 ): Promise<ProcessDTO> {
   const { adversePartyIds, ...data } = input;
-  const p = await prisma.process.create({
+  const p = await db.process.create({
     data: {
       ...data,
       createdById: userId ?? null,
@@ -229,15 +238,17 @@ export async function createProcess(
 
 export async function updateProcess(
   id: number,
-  input: ProcessUpdateInput,
+  input: ProcessUpdateInput | Prisma.ProcessUncheckedUpdateInput,
+  db: ProcessDb = prisma,
 ): Promise<ProcessDTO> {
-  const { adversePartyIds, ...data } = input;
-  const p = await prisma.process.update({
+  const { adversePartyIds, ...data } =
+    input as ProcessUpdateInput & Prisma.ProcessUncheckedUpdateInput;
+  const p = await db.process.update({
     where: { id },
     data: {
       ...data,
       ...(adversePartyIds !== undefined
-        ? { adverseParties: { set: adversePartyIds.map((id) => ({ id })) } }
+        ? { adverseParties: { set: (adversePartyIds as number[]).map((pid) => ({ id: pid })) } }
         : {}),
     },
     include: {
@@ -249,8 +260,59 @@ export async function updateProcess(
   return toProcessDTO(p);
 }
 
-export async function deleteProcess(id: number): Promise<void> {
-  await prisma.process.delete({ where: { id } });
+/** Exclusão bloqueada se houver qualquer vínculo — mesmo padrão de `deleteClient`.
+ * Antes desta função o `deleteProcess` não tinha essa guarda (confiava só no
+ * `onDelete` do banco); a rota manual de exclusão nunca chamou esse caminho
+ * sem confirmação, mas a reversão de importação em massa precisa da checagem
+ * explícita para nunca apagar um processo que já ganhou vínculos. */
+export async function countProcessDependents(id: number): Promise<number> {
+  const process = await prisma.process.findUnique({
+    where: { id },
+    select: {
+      _count: {
+        select: {
+          deadlines: true,
+          hearings: true,
+          financialEntries: true,
+          generatedDocuments: true,
+          attendances: true,
+          agendaEvents: true,
+          agreements: true,
+          legalActions: true,
+        },
+      },
+    },
+  });
+  if (!process) return 0;
+  return Object.values(process._count).reduce((total, count) => total + count, 0);
+}
+
+export async function deleteProcess(id: number, actorId?: number): Promise<void> {
+  const process = await prisma.process.findUnique({ where: { id }, select: { processNumber: true } });
+  if (!process) throw new NotFoundError("Processo não encontrado");
+
+  const linked = await countProcessDependents(id);
+  if (linked > 0) {
+    throw new ProcessConflictError(
+      "O processo possui vínculos (prazos, audiências, financeiro, documentos, acordos, etc.). Não é possível excluir.",
+    );
+  }
+
+  await prisma.$transaction(async (tx) => {
+    if (actorId) {
+      await recordAudit(
+        {
+          actorId,
+          action: "DELETE",
+          entityType: "Process",
+          entityId: id,
+          changes: { processNumber: process.processNumber },
+        },
+        tx,
+      );
+    }
+    await tx.process.delete({ where: { id } });
+  });
 }
 
 /* ------------------------------- Prazos ------------------------------ */

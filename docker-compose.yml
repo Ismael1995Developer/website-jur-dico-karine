@@ -53,6 +53,10 @@ services:
       BLOG_ADMIN_PASSWORD: "${BLOG_ADMIN_PASSWORD}"
       # Pasta de uploads (dentro do volume montado em /app/public/uploads)
       BLOG_UPLOAD_DIR: "public/uploads"
+      # Pasta PRIVADA dos arquivos .xlsx da importação em massa (Configurações
+      # > Importação e exportação) — separada de public/uploads porque esses
+      # arquivos têm CPF/CNPJ e não podem ficar num caminho público.
+      IMPORT_STORAGE_DIR: "var/imports"
 
       # === Cloudflare (purge automático do cache a cada deploy) ===
       # Defina os dois no .env da VPS. Vazios = purge desativado (o site sobe
@@ -63,6 +67,7 @@ services:
     # Volumes persistentes (sobrevivem a deploys/rebuilds)
     volumes:
       - karine_blog_uploads:/app/public/uploads
+      - karine_import_files:/app/var/imports
 
     # Limites de recursos
     mem_limit: 512m
@@ -112,3 +117,4 @@ networks:
 volumes:
   karine_pg_data:
   karine_blog_uploads:
+  karine_import_files:

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Loader2,
   Plus,
@@ -10,6 +11,8 @@ import {
   CheckCircle2,
   CalendarClock,
   Scale,
+  FileSpreadsheet,
+  ChevronRight,
 } from "lucide-react";
 import {
   OPTION_KINDS,
@@ -27,6 +30,8 @@ export default function ConfiguracoesHome() {
           Personalize as listas do sistema e as integrações.
         </p>
       </div>
+
+      <ImportacaoExportacaoCard />
 
       <Integracoes />
 
@@ -157,6 +162,28 @@ function ActionStageSettings() {
         </button>
       </div>
     </section>
+  );
+}
+
+/* ------------------------ Importação e exportação de dados ------------------------ */
+
+function ImportacaoExportacaoCard() {
+  return (
+    <Link
+      href="/painel/configuracoes/importacao-exportacao"
+      className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-primary hover:bg-primary/5"
+    >
+      <span className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary">
+        <FileSpreadsheet className="h-5 w-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-medium text-gray-900">Importação e exportação de dados</p>
+        <p className="text-xs text-gray-500">
+          Importe, atualize e exporte clientes, processos e acordos em massa utilizando arquivos Excel.
+        </p>
+      </div>
+      <ChevronRight className="h-5 w-5 shrink-0 text-gray-400" />
+    </Link>
   );
 }
 

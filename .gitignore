@@ -120,6 +120,11 @@ logs
 uploads/
 temp/
 
+# Arquivos privados da importação/exportação em massa (Configurações) — têm
+# CPF/CNPJ, nunca versionados. Em produção fica num volume Docker próprio
+# (ver docker-compose.yml, IMPORT_STORAGE_DIR).
+/var/imports/
+
 # OS generated files
 .DS_Store
 .DS_Store?

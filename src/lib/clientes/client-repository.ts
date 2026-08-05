@@ -4,7 +4,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
-import type { Client, Prisma } from "@prisma/client";
+import type { Client, Prisma, PrismaClient } from "@prisma/client";
 import type { ClientDTO, ClientListFilters, ClientListResult } from "./types";
 import type { ClientCreateInput, ClientUpdateInput } from "./validation";
 import { bookingToClientInput, leadToClientInput } from "./mappers";
@@ -12,6 +12,8 @@ import { recordAudit } from "@/lib/audit";
 import { saoPauloDateRange } from "@/lib/dashboard/date";
 
 const PAGE_SIZE = 20;
+
+type ClientDb = PrismaClient | Prisma.TransactionClient;
 
 /** Erro de recurso inexistente — `handleApiError` o mapeia para HTTP 404. */
 export class NotFoundError extends Error {
@@ -90,8 +92,9 @@ export async function getClient(id: number): Promise<ClientDTO | null> {
 export async function createClient(
   input: ClientCreateInput,
   userId?: number,
+  db: ClientDb = prisma,
 ): Promise<ClientDTO> {
-  const c = await prisma.client.create({
+  const c = await db.client.create({
     data: { ...input, createdById: userId ?? null },
   });
   return toClientDTO(c);
@@ -99,20 +102,17 @@ export async function createClient(
 
 export async function updateClient(
   id: number,
-  input: ClientUpdateInput,
+  input: ClientUpdateInput | Prisma.ClientUncheckedUpdateInput,
+  db: ClientDb = prisma,
 ): Promise<ClientDTO> {
-  const c = await prisma.client.update({ where: { id }, data: input });
+  const c = await db.client.update({ where: { id }, data: input });
   return toClientDTO(c);
 }
 
-export async function deleteClient(
-  id: number,
-  actorId?: number,
-): Promise<void> {
+export async function countClientDependents(id: number): Promise<number> {
   const client = await prisma.client.findUnique({
     where: { id },
     select: {
-      name: true,
       _count: {
         select: {
           processes: true,
@@ -125,11 +125,20 @@ export async function deleteClient(
       },
     },
   });
+  if (!client) return 0;
+  return Object.values(client._count).reduce((total, count) => total + count, 0);
+}
+
+export async function deleteClient(
+  id: number,
+  actorId?: number,
+): Promise<void> {
+  const client = await prisma.client.findUnique({
+    where: { id },
+    select: { name: true },
+  });
   if (!client) throw new NotFoundError("Cliente não encontrado");
-  const linked = Object.values(client._count).reduce(
-    (total, count) => total + count,
-    0,
-  );
+  const linked = await countClientDependents(id);
   if (linked > 0) {
     throw new ClientConflictError(
       "O cliente possui vínculos jurídicos ou financeiros. Inative o cadastro em vez de excluí-lo.",
