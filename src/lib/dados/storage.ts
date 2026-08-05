@@ -36,7 +36,9 @@ export async function readImportFile(storagePath: string): Promise<Buffer> {
   return fs.readFile(storagePath);
 }
 
-export async function deleteImportFile(storagePath: string | null | undefined): Promise<void> {
+export async function deleteImportFile(
+  storagePath: string | null | undefined,
+): Promise<void> {
   if (!storagePath) return;
   await fs.rm(storagePath, { force: true }).catch(() => {});
 }

@@ -16,11 +16,17 @@ export async function POST(_req: NextRequest, { params }: Params) {
     const { groupId } = await params;
     const batches = await getGroupBatches(groupId);
     if (batches.length === 0) {
-      return NextResponse.json({ error: "Importação completa não encontrada." }, { status: 404 });
+      return NextResponse.json(
+        { error: "Importação completa não encontrada." },
+        { status: 404 },
+      );
     }
 
     await prisma.dataImportBatch.updateMany({
-      where: { groupId, status: { in: ["PENDING", "VALIDATING", "PROCESSING"] } },
+      where: {
+        groupId,
+        status: { in: ["PENDING", "VALIDATING", "PROCESSING"] },
+      },
       data: { status: "CANCELED", finishedAt: new Date() },
     });
 

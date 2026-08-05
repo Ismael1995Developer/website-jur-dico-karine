@@ -30,7 +30,11 @@ export function parseBrDateCell(value: unknown): Date | null {
     // exceljs entrega células de data como Date construído em UTC (Excel não
     // tem fuso horário) — usar os getters locais aqui deslocaria o dia em
     // qualquer servidor com fuso atrás de UTC (ex.: America/Sao_Paulo).
-    return dateOnlyUTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate());
+    return dateOnlyUTC(
+      value.getUTCFullYear(),
+      value.getUTCMonth(),
+      value.getUTCDate(),
+    );
   }
 
   if (typeof value === "number" && Number.isFinite(value)) {
@@ -147,7 +151,9 @@ export function resolveLabeledCell(
   if (text === undefined) return undefined;
   const norm = normalizeForMatch(text);
   const hit = options.find(
-    (o) => normalizeForMatch(o.value) === norm || normalizeForMatch(o.label) === norm,
+    (o) =>
+      normalizeForMatch(o.value) === norm ||
+      normalizeForMatch(o.label) === norm,
   );
   return hit?.value;
 }

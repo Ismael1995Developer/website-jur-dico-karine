@@ -65,41 +65,257 @@ const YES_NO_OPTIONS = [
 ];
 
 export const CLIENT_COLUMNS: ColumnDef[] = [
-  { key: "id", header: "ID do sistema", description: "Identificador único do cliente no sistema. Preencha ao atualizar; nunca altere o valor exportado.", valueType: "int", readOnly: true, identifier: true },
-  { key: "externalCode", header: "Código externo", description: "Identificador de outro sistema (opcional). Depois de definido, pode ser usado para localizar o cliente em vez do ID.", valueType: "string", identifier: true, example: "CLI-0001" },
-  { key: "type", header: "Tipo de pessoa", description: "Pessoa física ou jurídica.", valueType: "enum", required: true, listSource: { kind: "enum", values: TYPE_OPTIONS.map((o) => o.value), labels: Object.fromEntries(TYPE_OPTIONS.map((o) => [o.value, o.label])) }, example: "Pessoa Física" },
-  { key: "name", header: "Nome completo / Razão social", description: "Nome completo (pessoa física) ou razão social (pessoa jurídica).", valueType: "string", required: true, example: "Maria da Silva" },
-  { key: "cpf", header: "CPF", description: "Somente para pessoa física. Com ou sem pontuação.", valueType: "string", identifier: true, example: "123.456.789-00" },
-  { key: "cnpj", header: "CNPJ", description: "Obrigatório para pessoa jurídica. Com ou sem pontuação.", requiredNote: "Obrigatório para Pessoa Jurídica", valueType: "string", identifier: true, example: "11.222.333/0001-81" },
-  { key: "rg", header: "RG", description: "Documento de identidade (pessoa física).", valueType: "string" },
-  { key: "email", header: "E-mail", description: "E-mail de contato.", valueType: "string", example: "maria@email.com" },
-  { key: "phone", header: "Telefone", description: "Telefone fixo, com DDD.", valueType: "string", example: "(54) 3000-0000" },
-  { key: "cellphone", header: "Celular", description: "Celular, com DDD.", valueType: "string", example: "(54) 99999-0000" },
-  { key: "whatsapp", header: "WhatsApp", description: "Número de WhatsApp, com DDD.", valueType: "string" },
-  { key: "zipCode", header: "CEP", description: "CEP do endereço.", valueType: "string", example: "95000-000" },
-  { key: "address", header: "Logradouro", description: "Rua/avenida do endereço.", valueType: "string" },
-  { key: "number", header: "Número", description: "Número do endereço.", valueType: "string" },
-  { key: "complement", header: "Complemento", description: "Complemento do endereço.", valueType: "string" },
-  { key: "neighborhood", header: "Bairro", description: "Bairro do endereço.", valueType: "string" },
-  { key: "city", header: "Cidade", description: "Cidade do endereço.", valueType: "string" },
-  { key: "state", header: "Estado", description: "UF do endereço (ex.: RS).", valueType: "string", example: "RS" },
-  { key: "country", header: "País", description: "País do endereço.", valueType: "string", example: "Brasil" },
-  { key: "birthDate", header: "Data de nascimento", description: "Data de nascimento (pessoa física).", valueType: "date", example: "05/08/1990" },
-  { key: "gender", header: "Sexo", description: "Sexo (pessoa física).", valueType: "enum", listSource: { kind: "enum", values: GENDER_OPTIONS.map((o) => o.value), labels: Object.fromEntries(GENDER_OPTIONS.map((o) => [o.value, o.label])) } },
-  { key: "maritalStatus", header: "Estado civil", description: "Estado civil (pessoa física).", valueType: "enum", listSource: { kind: "enum", values: MARITAL_OPTIONS.map((o) => o.value), labels: Object.fromEntries(MARITAL_OPTIONS.map((o) => [o.value, o.label])) } },
-  { key: "profession", header: "Profissão", description: "Profissão (pessoa física).", valueType: "string" },
-  { key: "nationality", header: "Nacionalidade", description: "Nacionalidade (pessoa física).", valueType: "string", example: "Brasileira" },
-  { key: "company", header: "Empresa / Nome fantasia", description: "Empresa onde trabalha (PF) ou nome fantasia (PJ).", valueType: "string" },
-  { key: "companyCnpj", header: "CNPJ da empresa", description: "CNPJ da empresa onde trabalha (quando aplicável).", valueType: "string" },
-  { key: "isUnderprivileged", header: "Gratuidade de justiça", description: "Indica hipossuficiência econômica.", valueType: "boolean", listSource: { kind: "enum", values: YES_NO_OPTIONS.map((o) => o.value), labels: Object.fromEntries(YES_NO_OPTIONS.map((o) => [o.value, o.label])) } },
-  { key: "monthlyIncome", header: "Renda mensal", description: "Renda mensal aproximada.", valueType: "money", example: "1.500,00" },
-  { key: "dependents", header: "Dependentes", description: "Quantidade de dependentes.", valueType: "int", example: "2" },
-  { key: "isActive", header: "Ativo", description: "Cliente ativo no escritório.", valueType: "boolean", listSource: { kind: "enum", values: YES_NO_OPTIONS.map((o) => o.value), labels: Object.fromEntries(YES_NO_OPTIONS.map((o) => [o.value, o.label])) } },
-  { key: "notes", header: "Observações", description: "Anotações livres sobre o cliente.", valueType: "string" },
-  { key: "createdAt", header: "Data de cadastro", description: "Data em que o cliente foi cadastrado no sistema.", valueType: "date", readOnly: true },
+  {
+    key: "id",
+    header: "ID do sistema",
+    description:
+      "Identificador único do cliente no sistema. Preencha ao atualizar; nunca altere o valor exportado.",
+    valueType: "int",
+    readOnly: true,
+    identifier: true,
+  },
+  {
+    key: "externalCode",
+    header: "Código externo",
+    description:
+      "Identificador de outro sistema (opcional). Depois de definido, pode ser usado para localizar o cliente em vez do ID.",
+    valueType: "string",
+    identifier: true,
+    example: "CLI-0001",
+  },
+  {
+    key: "type",
+    header: "Tipo de pessoa",
+    description: "Pessoa física ou jurídica.",
+    valueType: "enum",
+    required: true,
+    listSource: {
+      kind: "enum",
+      values: TYPE_OPTIONS.map((o) => o.value),
+      labels: Object.fromEntries(TYPE_OPTIONS.map((o) => [o.value, o.label])),
+    },
+    example: "Pessoa Física",
+  },
+  {
+    key: "name",
+    header: "Nome completo / Razão social",
+    description:
+      "Nome completo (pessoa física) ou razão social (pessoa jurídica).",
+    valueType: "string",
+    required: true,
+    example: "Maria da Silva",
+  },
+  {
+    key: "cpf",
+    header: "CPF",
+    description: "Somente para pessoa física. Com ou sem pontuação.",
+    valueType: "string",
+    identifier: true,
+    example: "123.456.789-00",
+  },
+  {
+    key: "cnpj",
+    header: "CNPJ",
+    description: "Obrigatório para pessoa jurídica. Com ou sem pontuação.",
+    requiredNote: "Obrigatório para Pessoa Jurídica",
+    valueType: "string",
+    identifier: true,
+    example: "11.222.333/0001-81",
+  },
+  {
+    key: "rg",
+    header: "RG",
+    description: "Documento de identidade (pessoa física).",
+    valueType: "string",
+  },
+  {
+    key: "email",
+    header: "E-mail",
+    description: "E-mail de contato.",
+    valueType: "string",
+    example: "maria@email.com",
+  },
+  {
+    key: "phone",
+    header: "Telefone",
+    description: "Telefone fixo, com DDD.",
+    valueType: "string",
+    example: "(54) 3000-0000",
+  },
+  {
+    key: "cellphone",
+    header: "Celular",
+    description: "Celular, com DDD.",
+    valueType: "string",
+    example: "(54) 99999-0000",
+  },
+  {
+    key: "whatsapp",
+    header: "WhatsApp",
+    description: "Número de WhatsApp, com DDD.",
+    valueType: "string",
+  },
+  {
+    key: "zipCode",
+    header: "CEP",
+    description: "CEP do endereço.",
+    valueType: "string",
+    example: "95000-000",
+  },
+  {
+    key: "address",
+    header: "Logradouro",
+    description: "Rua/avenida do endereço.",
+    valueType: "string",
+  },
+  {
+    key: "number",
+    header: "Número",
+    description: "Número do endereço.",
+    valueType: "string",
+  },
+  {
+    key: "complement",
+    header: "Complemento",
+    description: "Complemento do endereço.",
+    valueType: "string",
+  },
+  {
+    key: "neighborhood",
+    header: "Bairro",
+    description: "Bairro do endereço.",
+    valueType: "string",
+  },
+  {
+    key: "city",
+    header: "Cidade",
+    description: "Cidade do endereço.",
+    valueType: "string",
+  },
+  {
+    key: "state",
+    header: "Estado",
+    description: "UF do endereço (ex.: RS).",
+    valueType: "string",
+    example: "RS",
+  },
+  {
+    key: "country",
+    header: "País",
+    description: "País do endereço.",
+    valueType: "string",
+    example: "Brasil",
+  },
+  {
+    key: "birthDate",
+    header: "Data de nascimento",
+    description: "Data de nascimento (pessoa física).",
+    valueType: "date",
+    example: "05/08/1990",
+  },
+  {
+    key: "gender",
+    header: "Sexo",
+    description: "Sexo (pessoa física).",
+    valueType: "enum",
+    listSource: {
+      kind: "enum",
+      values: GENDER_OPTIONS.map((o) => o.value),
+      labels: Object.fromEntries(GENDER_OPTIONS.map((o) => [o.value, o.label])),
+    },
+  },
+  {
+    key: "maritalStatus",
+    header: "Estado civil",
+    description: "Estado civil (pessoa física).",
+    valueType: "enum",
+    listSource: {
+      kind: "enum",
+      values: MARITAL_OPTIONS.map((o) => o.value),
+      labels: Object.fromEntries(
+        MARITAL_OPTIONS.map((o) => [o.value, o.label]),
+      ),
+    },
+  },
+  {
+    key: "profession",
+    header: "Profissão",
+    description: "Profissão (pessoa física).",
+    valueType: "string",
+  },
+  {
+    key: "nationality",
+    header: "Nacionalidade",
+    description: "Nacionalidade (pessoa física).",
+    valueType: "string",
+    example: "Brasileira",
+  },
+  {
+    key: "company",
+    header: "Empresa / Nome fantasia",
+    description: "Empresa onde trabalha (PF) ou nome fantasia (PJ).",
+    valueType: "string",
+  },
+  {
+    key: "companyCnpj",
+    header: "CNPJ da empresa",
+    description: "CNPJ da empresa onde trabalha (quando aplicável).",
+    valueType: "string",
+  },
+  {
+    key: "isUnderprivileged",
+    header: "Gratuidade de justiça",
+    description: "Indica hipossuficiência econômica.",
+    valueType: "boolean",
+    listSource: {
+      kind: "enum",
+      values: YES_NO_OPTIONS.map((o) => o.value),
+      labels: Object.fromEntries(YES_NO_OPTIONS.map((o) => [o.value, o.label])),
+    },
+  },
+  {
+    key: "monthlyIncome",
+    header: "Renda mensal",
+    description: "Renda mensal aproximada.",
+    valueType: "money",
+    example: "1.500,00",
+  },
+  {
+    key: "dependents",
+    header: "Dependentes",
+    description: "Quantidade de dependentes.",
+    valueType: "int",
+    example: "2",
+  },
+  {
+    key: "isActive",
+    header: "Ativo",
+    description: "Cliente ativo no escritório.",
+    valueType: "boolean",
+    listSource: {
+      kind: "enum",
+      values: YES_NO_OPTIONS.map((o) => o.value),
+      labels: Object.fromEntries(YES_NO_OPTIONS.map((o) => [o.value, o.label])),
+    },
+  },
+  {
+    key: "notes",
+    header: "Observações",
+    description: "Anotações livres sobre o cliente.",
+    valueType: "string",
+  },
+  {
+    key: "createdAt",
+    header: "Data de cadastro",
+    description: "Data em que o cliente foi cadastrado no sistema.",
+    valueType: "date",
+    readOnly: true,
+  },
 ];
 
-const FIELD_LABELS = Object.fromEntries(CLIENT_COLUMNS.map((c) => [c.key, c.header]));
+const FIELD_LABELS = Object.fromEntries(
+  CLIENT_COLUMNS.map((c) => [c.key, c.header]),
+);
 
 function buildCreateCandidate(row: MappedRow) {
   return {
@@ -137,9 +353,9 @@ function buildCreateCandidate(row: MappedRow) {
 }
 
 function buildUpdateCandidate(row: MappedRow, policy: EmptyCellPolicy) {
-  const clearable = <T,>(key: string, parse: (raw: unknown) => T | undefined) =>
+  const clearable = <T>(key: string, parse: (raw: unknown) => T | undefined) =>
     cellPolicyValue(row, key, parse, policy);
-  const required = <T,>(key: string, parse: (raw: unknown) => T | undefined) =>
+  const required = <T>(key: string, parse: (raw: unknown) => T | undefined) =>
     requiredCellValue(row, key, parse);
 
   return {
@@ -152,9 +368,14 @@ function buildUpdateCandidate(row: MappedRow, policy: EmptyCellPolicy) {
     phone: clearable("phone", parseTextCell),
     cellphone: clearable("cellphone", parseTextCell),
     whatsapp: clearable("whatsapp", parseTextCell),
-    birthDate: clearable("birthDate", (v) => parseBrDateToDateKey(v) ?? undefined),
+    birthDate: clearable(
+      "birthDate",
+      (v) => parseBrDateToDateKey(v) ?? undefined,
+    ),
     gender: clearable("gender", (v) => resolveLabeledCell(v, GENDER_OPTIONS)),
-    maritalStatus: clearable("maritalStatus", (v) => resolveLabeledCell(v, MARITAL_OPTIONS)),
+    maritalStatus: clearable("maritalStatus", (v) =>
+      resolveLabeledCell(v, MARITAL_OPTIONS),
+    ),
     profession: clearable("profession", parseTextCell),
     nationality: clearable("nationality", parseTextCell),
     company: clearable("company", parseTextCell),
@@ -182,12 +403,16 @@ function revalidateMerged(
 ): { field: string; message: string }[] {
   const pick = (key: "type" | "cpf" | "cnpj" | "companyCnpj") => {
     const value = input[key];
-    if (value === undefined) return (existing as unknown as Record<string, unknown>)[key];
+    if (value === undefined)
+      return (existing as unknown as Record<string, unknown>)[key];
     return value;
   };
-  const merged = { type: pick("type"), cpf: pick("cpf"), cnpj: pick("cnpj"), companyCnpj: pick("companyCnpj") } as Parameters<
-    typeof validateDocuments
-  >[0];
+  const merged = {
+    type: pick("type"),
+    cpf: pick("cpf"),
+    cnpj: pick("cnpj"),
+    companyCnpj: pick("companyCnpj"),
+  } as Parameters<typeof validateDocuments>[0];
 
   const issues: { field: string; message: string }[] = [];
   const ctx = {
@@ -199,7 +424,11 @@ function revalidateMerged(
   return issues;
 }
 
-export const clientAdapter: EntityAdapter<ClientDTO, Record<string, unknown>, Record<string, unknown>> = {
+export const clientAdapter: EntityAdapter<
+  ClientDTO,
+  Record<string, unknown>,
+  Record<string, unknown>
+> = {
   kind: "Client",
   label: "Clientes",
   sheetName: "Clientes",
@@ -228,13 +457,22 @@ export const clientAdapter: EntityAdapter<ClientDTO, Record<string, unknown>, Re
     return resolveIdentity({
       providedId: id,
       externalCode,
-      lookupById: (lookupId) => prisma.client.findUnique({ where: { id: lookupId }, select: { id: true } }),
+      lookupById: (lookupId) =>
+        prisma.client.findUnique({
+          where: { id: lookupId },
+          select: { id: true },
+        }),
       lookupByExternalCode: (code) =>
-        prisma.client.findMany({ where: { externalCode: code }, select: { id: true } }),
+        prisma.client.findMany({
+          where: { externalCode: code },
+          select: { id: true },
+        }),
       lookupByNaturalKey: () => {
         if (!cpf && !cnpj) return Promise.resolve([]);
         return prisma.client.findMany({
-          where: { OR: [...(cpf ? [{ cpf }] : []), ...(cnpj ? [{ cnpj }] : [])] },
+          where: {
+            OR: [...(cpf ? [{ cpf }] : []), ...(cnpj ? [{ cnpj }] : [])],
+          },
           select: { id: true },
         });
       },
@@ -242,15 +480,24 @@ export const clientAdapter: EntityAdapter<ClientDTO, Record<string, unknown>, Re
     });
   },
 
-  async buildCreateInput(row: MappedRow): Promise<ValidationResult<Record<string, unknown>>> {
+  async buildCreateInput(
+    row: MappedRow,
+  ): Promise<ValidationResult<Record<string, unknown>>> {
     const parsed = createClientSchema.safeParse(buildCreateCandidate(row));
-    if (!parsed.success) return { success: false, errors: zodErrors(parsed.error) };
+    if (!parsed.success)
+      return { success: false, errors: zodErrors(parsed.error) };
     // `createClientSchema` não conhece `externalCode` (campo só de import/export,
     // de propósito fora do schema usado pelo formulário normal) — schemas Zod
     // não-strict descartam chaves desconhecidas, então ele precisa ser
     // reanexado depois da validação, não dentro do candidate validado por ela.
     const externalCode = parseTextCell(row.externalCode);
-    return { success: true, data: { ...parsed.data, ...(externalCode !== undefined ? { externalCode } : {}) } };
+    return {
+      success: true,
+      data: {
+        ...parsed.data,
+        ...(externalCode !== undefined ? { externalCode } : {}),
+      },
+    };
   },
 
   async buildUpdateInput(
@@ -260,22 +507,44 @@ export const clientAdapter: EntityAdapter<ClientDTO, Record<string, unknown>, Re
   ): Promise<ValidationResult<Record<string, unknown>>> {
     const candidate = buildUpdateCandidate(row, policy);
     const parsed = updateClientNullableSchema.safeParse(candidate);
-    if (!parsed.success) return { success: false, errors: zodErrors(parsed.error) };
-    const merged = revalidateMerged(existing, parsed.data as Record<string, unknown>);
+    if (!parsed.success)
+      return { success: false, errors: zodErrors(parsed.error) };
+    const merged = revalidateMerged(
+      existing,
+      parsed.data as Record<string, unknown>,
+    );
     if (merged.length > 0) return { success: false, errors: merged };
-    const externalCode = cellPolicyValue(row, "externalCode", parseTextCell, policy);
+    const externalCode = cellPolicyValue(
+      row,
+      "externalCode",
+      parseTextCell,
+      policy,
+    );
     return {
       success: true,
-      data: { ...parsed.data, ...(externalCode !== undefined ? { externalCode } : {}) },
+      data: {
+        ...parsed.data,
+        ...(externalCode !== undefined ? { externalCode } : {}),
+      },
     };
   },
 
-  diffFields(existing: ClientDTO, input: Record<string, unknown>): FieldChange[] {
-    return computeFieldChanges(existing as unknown as Record<string, unknown>, input, FIELD_LABELS);
+  diffFields(
+    existing: ClientDTO,
+    input: Record<string, unknown>,
+  ): FieldChange[] {
+    return computeFieldChanges(
+      existing as unknown as Record<string, unknown>,
+      input,
+      FIELD_LABELS,
+    );
   },
 
   async create(input, actorId) {
-    return createClient(input as unknown as Parameters<typeof createClient>[0], actorId);
+    return createClient(
+      input as unknown as Parameters<typeof createClient>[0],
+      actorId,
+    );
   },
 
   async update(id, input, actorId) {
@@ -301,7 +570,8 @@ export const clientAdapter: EntityAdapter<ClientDTO, Record<string, unknown>, Re
     return {
       id: record.id,
       externalCode: record.externalCode ?? "",
-      type: TYPE_OPTIONS.find((o) => o.value === record.type)?.label ?? record.type,
+      type:
+        TYPE_OPTIONS.find((o) => o.value === record.type)?.label ?? record.type,
       name: record.name,
       cpf: record.cpf ? formatCpf(record.cpf) : "",
       cnpj: record.cnpj ? formatCnpj(record.cnpj) : "",
@@ -319,9 +589,14 @@ export const clientAdapter: EntityAdapter<ClientDTO, Record<string, unknown>, Re
       state: record.state ?? "",
       country: record.country ?? "",
       birthDate: record.birthDate ? formatBrDate(record.birthDate) : "",
-      gender: GENDER_OPTIONS.find((o) => o.value === record.gender)?.label ?? (record.gender ?? ""),
+      gender:
+        GENDER_OPTIONS.find((o) => o.value === record.gender)?.label ??
+        record.gender ??
+        "",
       maritalStatus:
-        MARITAL_OPTIONS.find((o) => o.value === record.maritalStatus)?.label ?? (record.maritalStatus ?? ""),
+        MARITAL_OPTIONS.find((o) => o.value === record.maritalStatus)?.label ??
+        record.maritalStatus ??
+        "",
       profession: record.profession ?? "",
       nationality: record.nationality ?? "",
       company: record.company ?? "",

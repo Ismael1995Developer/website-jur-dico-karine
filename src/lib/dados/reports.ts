@@ -13,21 +13,35 @@ export async function buildErrorReportWorkbook(
   rows: DataImportRow[],
 ): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet(`${adapter.sheetName} — Erros`.slice(0, 31));
+  const sheet = workbook.addWorksheet(
+    `${adapter.sheetName} — Erros`.slice(0, 31),
+  );
 
   sheet.columns = [
     { header: "Linha na planilha original", key: "_rowNumber", width: 14 },
-    ...adapter.columns.map((c) => ({ header: c.header, key: c.key, width: c.width ?? 20 })),
+    ...adapter.columns.map((c) => ({
+      header: c.header,
+      key: c.key,
+      width: c.width ?? 20,
+    })),
     { header: "Erro", key: "_error", width: 70 },
   ];
   const headerRow = sheet.getRow(1);
   headerRow.font = { bold: true, color: { argb: "FFFFFFFF" } };
-  headerRow.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFB91C1C" } };
+  headerRow.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FFB91C1C" },
+  };
   headerRow.alignment = { vertical: "middle" };
 
   for (const row of rows) {
     const raw = (row.rawData ?? {}) as Record<string, unknown>;
-    const added = sheet.addRow({ _rowNumber: row.rowNumber, ...raw, _error: row.errorMessage ?? "" });
+    const added = sheet.addRow({
+      _rowNumber: row.rowNumber,
+      ...raw,
+      _error: row.errorMessage ?? "",
+    });
     added.getCell("_error").alignment = { wrapText: true };
   }
 
@@ -59,10 +73,16 @@ export async function buildSummaryReportWorkbook(
     { header: "Valor", key: "value", width: 46 },
   ];
   sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
-  sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A5F" } };
+  sheet.getRow(1).fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF1E3A5F" },
+  };
 
   const durationMs =
-    batch.startedAt && batch.finishedAt ? batch.finishedAt.getTime() - batch.startedAt.getTime() : null;
+    batch.startedAt && batch.finishedAt
+      ? batch.finishedAt.getTime() - batch.startedAt.getTime()
+      : null;
 
   const entries: [string, string | number][] = [
     ["Entidade", entityLabel],
@@ -77,7 +97,10 @@ export async function buildSummaryReportWorkbook(
     ["Responsável pela importação", userName ?? "—"],
     ["Início", batch.startedAt ? batch.startedAt.toLocaleString("pt-BR") : "—"],
     ["Fim", batch.finishedAt ? batch.finishedAt.toLocaleString("pt-BR") : "—"],
-    ["Duração", durationMs != null ? `${(durationMs / 1000).toFixed(1)} s` : "—"],
+    [
+      "Duração",
+      durationMs != null ? `${(durationMs / 1000).toFixed(1)} s` : "—",
+    ],
   ];
   for (const [item, value] of entries) sheet.addRow({ item, value });
 

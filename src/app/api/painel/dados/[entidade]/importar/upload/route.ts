@@ -2,8 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireImportAccess } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import { getAdapter } from "@/lib/dados/adapters";
-import { findSheet, loadWorkbookFromBuffer, autoMapHeaders, parseSheet } from "@/lib/dados/workbook";
-import { createImportBatch, findRecentImportByHash, setBatchStatus } from "@/lib/dados/repository";
+import {
+  findSheet,
+  loadWorkbookFromBuffer,
+  autoMapHeaders,
+  parseSheet,
+} from "@/lib/dados/workbook";
+import {
+  createImportBatch,
+  findRecentImportByHash,
+  setBatchStatus,
+} from "@/lib/dados/repository";
 import { saveImportFile, hashFile } from "@/lib/dados/storage";
 import { resolveEntityFromSlug } from "@/lib/dados/route-helpers";
 import {
@@ -12,7 +21,10 @@ import {
   MAX_FILE_BYTES,
   MAX_ROWS_PER_SHEET,
 } from "@/lib/dados/limits";
-import { DEFAULT_EMPTY_CELL_POLICY, DEFAULT_IMPORT_MODE } from "@/lib/dados/types";
+import {
+  DEFAULT_EMPTY_CELL_POLICY,
+  DEFAULT_IMPORT_MODE,
+} from "@/lib/dados/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +41,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     const form = await req.formData();
     const file = form.get("file");
     if (!file || typeof file === "string") {
-      return NextResponse.json({ error: "Nenhum arquivo enviado." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Nenhum arquivo enviado." },
+        { status: 400 },
+      );
     }
     if (!file.name.toLowerCase().endsWith(ALLOWED_UPLOAD_EXTENSION)) {
       return NextResponse.json(
@@ -39,13 +54,18 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
     if (file.type && file.type !== ALLOWED_UPLOAD_MIME) {
       return NextResponse.json(
-        { error: "Tipo de arquivo inválido. Envie um arquivo .xlsx gerado pelo Excel." },
+        {
+          error:
+            "Tipo de arquivo inválido. Envie um arquivo .xlsx gerado pelo Excel.",
+        },
         { status: 400 },
       );
     }
     if (file.size > MAX_FILE_BYTES) {
       return NextResponse.json(
-        { error: `Arquivo muito grande (máximo ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB).` },
+        {
+          error: `Arquivo muito grande (máximo ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB).`,
+        },
         { status: 400 },
       );
     }
@@ -77,11 +97,16 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const parsed = parseSheet(sheet);
     if (parsed.rows.length === 0) {
-      return NextResponse.json({ error: "A planilha não tem nenhuma linha de dados." }, { status: 400 });
+      return NextResponse.json(
+        { error: "A planilha não tem nenhuma linha de dados." },
+        { status: 400 },
+      );
     }
     if (parsed.rows.length > MAX_ROWS_PER_SHEET) {
       return NextResponse.json(
-        { error: `A planilha tem ${parsed.rows.length} linhas — o máximo permitido é ${MAX_ROWS_PER_SHEET}.` },
+        {
+          error: `A planilha tem ${parsed.rows.length} linhas — o máximo permitido é ${MAX_ROWS_PER_SHEET}.`,
+        },
         { status: 400 },
       );
     }
@@ -103,7 +128,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     // Persistido já aqui para a rota de mapeamento decidir síncrono x
     // segundo plano sem precisar reabrir o arquivo.
-    await setBatchStatus(batch.id, "PENDING", { totalRows: parsed.rows.length });
+    await setBatchStatus(batch.id, "PENDING", {
+      totalRows: parsed.rows.length,
+    });
 
     return NextResponse.json({
       batchId: batch.id,

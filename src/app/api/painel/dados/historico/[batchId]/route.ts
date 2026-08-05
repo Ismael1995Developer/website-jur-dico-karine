@@ -13,14 +13,21 @@ export async function GET(req: NextRequest, { params }: Params) {
   try {
     await requireImportAccess();
     const batchId = parsePositiveId((await params).batchId, "Lote");
-    const tipo = new URL(req.url).searchParams.get("tipo") === "exportacao" ? "exportacao" : "importacao";
+    const tipo =
+      new URL(req.url).searchParams.get("tipo") === "exportacao"
+        ? "exportacao"
+        : "importacao";
 
     if (tipo === "exportacao") {
       const batch = await prisma.dataExportBatch.findUnique({
         where: { id: batchId },
         include: { user: { select: { name: true } } },
       });
-      if (!batch) return NextResponse.json({ error: "Exportação não encontrada." }, { status: 404 });
+      if (!batch)
+        return NextResponse.json(
+          { error: "Exportação não encontrada." },
+          { status: 404 },
+        );
       return NextResponse.json({ tipo, batch });
     }
 
@@ -28,7 +35,11 @@ export async function GET(req: NextRequest, { params }: Params) {
       where: { id: batchId },
       include: { user: { select: { name: true } } },
     });
-    if (!batch) return NextResponse.json({ error: "Importação não encontrada." }, { status: 404 });
+    if (!batch)
+      return NextResponse.json(
+        { error: "Importação não encontrada." },
+        { status: 404 },
+      );
     return NextResponse.json({ tipo, batch });
   } catch (error) {
     return handleApiError(error);

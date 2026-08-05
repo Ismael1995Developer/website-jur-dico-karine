@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Search, Plus, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import {
+  Search,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+} from "lucide-react";
 import { formatCnj } from "@/lib/processos/cnj";
 import {
   AREA_LABELS,
@@ -101,7 +107,11 @@ export default function ProcessosList() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" onClick={handleExport} loading={exporting}>
+          <Button
+            variant="secondary"
+            onClick={handleExport}
+            loading={exporting}
+          >
             <Download className="w-4 h-4" /> Exportar Excel
           </Button>
           <Button asChild>

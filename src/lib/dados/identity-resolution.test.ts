@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { resolveIdentity } from "./identity-resolution";
 
-function makeParams(overrides: Partial<Parameters<typeof resolveIdentity>[0]> = {}) {
+function makeParams(
+  overrides: Partial<Parameters<typeof resolveIdentity>[0]> = {},
+) {
   return {
     providedId: undefined,
     externalCode: undefined,
@@ -19,7 +21,11 @@ describe("resolveIdentity", () => {
       providedId: 7,
       lookupById: vi.fn().mockResolvedValue({ id: 7 }),
     });
-    await expect(resolveIdentity(params)).resolves.toEqual({ status: "found", id: 7, matchedBy: "ID" });
+    await expect(resolveIdentity(params)).resolves.toEqual({
+      status: "found",
+      id: 7,
+      matchedBy: "ID",
+    });
     expect(params.lookupByExternalCode).not.toHaveBeenCalled();
     expect(params.lookupByNaturalKey).not.toHaveBeenCalled();
   });
@@ -30,7 +36,10 @@ describe("resolveIdentity", () => {
       externalCode: "EXT-1", // mesmo com outro identificador disponível...
       lookupByExternalCode: vi.fn().mockResolvedValue([{ id: 1 }]), // ...que até bateria
     });
-    await expect(resolveIdentity(params)).resolves.toEqual({ status: "invalid_id", providedId: 999 });
+    await expect(resolveIdentity(params)).resolves.toEqual({
+      status: "invalid_id",
+      providedId: 999,
+    });
     expect(params.lookupByExternalCode).not.toHaveBeenCalled();
   });
 
@@ -83,6 +92,8 @@ describe("resolveIdentity", () => {
   });
 
   it("nenhum identificador bate — not_found (elegível para criação)", async () => {
-    await expect(resolveIdentity(makeParams())).resolves.toEqual({ status: "not_found" });
+    await expect(resolveIdentity(makeParams())).resolves.toEqual({
+      status: "not_found",
+    });
   });
 });

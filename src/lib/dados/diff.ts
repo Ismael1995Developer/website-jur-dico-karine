@@ -14,8 +14,10 @@ function valuesEqual(a: unknown, b: unknown): boolean {
   if (an === null || bn === null) return false;
 
   if (an instanceof Date || bn instanceof Date) {
-    const at = an instanceof Date ? an.getTime() : new Date(String(an)).getTime();
-    const bt = bn instanceof Date ? bn.getTime() : new Date(String(bn)).getTime();
+    const at =
+      an instanceof Date ? an.getTime() : new Date(String(an)).getTime();
+    const bt =
+      bn instanceof Date ? bn.getTime() : new Date(String(bn)).getTime();
     return at === bt;
   }
   if (typeof an === "number" && typeof bn === "number") {

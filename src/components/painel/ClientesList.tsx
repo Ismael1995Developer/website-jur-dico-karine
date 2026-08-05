@@ -107,7 +107,11 @@ export default function ClientesList() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" onClick={handleExport} loading={exporting}>
+          <Button
+            variant="secondary"
+            onClick={handleExport}
+            loading={exporting}
+          >
             <Download className="w-4 h-4" /> Exportar Excel
           </Button>
           <Button asChild>

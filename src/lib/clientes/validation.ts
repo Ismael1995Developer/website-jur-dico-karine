@@ -92,7 +92,10 @@ interface DocumentFields {
 
 /** Regras cross-field reaproveitadas no create e no update (e, com o estado
  * pós-merge, pelo assistente de importação em massa — ver `src/lib/dados`). */
-export function validateDocuments(data: DocumentFields, ctx: z.RefinementCtx): void {
+export function validateDocuments(
+  data: DocumentFields,
+  ctx: z.RefinementCtx,
+): void {
   if (data.cpf && !isValidCpf(data.cpf)) {
     ctx.addIssue({ code: "custom", path: ["cpf"], message: "CPF inválido" });
   }
@@ -182,7 +185,10 @@ const clientObjectNullable = z.object({
   cellphone: nullableStr(40),
   whatsapp: nullableStr(40),
   birthDate: nullableStr(10),
-  gender: z.preprocess(emptyToNull, z.enum(["M", "F", "O"]).nullable().optional()),
+  gender: z.preprocess(
+    emptyToNull,
+    z.enum(["M", "F", "O"]).nullable().optional(),
+  ),
   maritalStatus: z.preprocess(
     emptyToNull,
     z
@@ -213,4 +219,6 @@ export const updateClientNullableSchema = clientObjectNullable
   .partial()
   .superRefine(validateDocuments);
 
-export type ClientUpdateNullableInput = z.infer<typeof updateClientNullableSchema>;
+export type ClientUpdateNullableInput = z.infer<
+  typeof updateClientNullableSchema
+>;

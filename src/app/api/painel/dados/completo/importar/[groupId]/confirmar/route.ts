@@ -24,18 +24,28 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { groupId } = await params;
     const batches = await getGroupBatches(groupId);
     if (batches.length !== 3) {
-      return NextResponse.json({ error: "Importação completa não encontrada." }, { status: 404 });
+      return NextResponse.json(
+        { error: "Importação completa não encontrada." },
+        { status: 404 },
+      );
     }
     if (batches.some((b) => b.status !== "VALIDATED")) {
       return NextResponse.json(
-        { error: "Todas as 3 planilhas precisam estar validadas antes de confirmar." },
+        {
+          error:
+            "Todas as 3 planilhas precisam estar validadas antes de confirmar.",
+        },
         { status: 400 },
       );
     }
 
-    const { blockOnAnyError } = fullImportConfirmSchema.parse(await req.json().catch(() => ({})));
+    const { blockOnAnyError } = fullImportConfirmSchema.parse(
+      await req.json().catch(() => ({})),
+    );
 
-    const runsSync = batches.every((b) => b.totalRows <= SYNC_ROW_LIMIT[b.entityType as EntityKind]);
+    const runsSync = batches.every(
+      (b) => b.totalRows <= SYNC_ROW_LIMIT[b.entityType as EntityKind],
+    );
     if (runsSync) {
       await runGroupExecution(groupId, user.id, blockOnAnyError);
     } else {

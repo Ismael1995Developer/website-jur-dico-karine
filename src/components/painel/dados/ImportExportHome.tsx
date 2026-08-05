@@ -2,7 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ClipboardList, Download, FileUp, Handshake, History, Scale, UserSquare2 } from "lucide-react";
+import {
+  ClipboardList,
+  Download,
+  FileUp,
+  Handshake,
+  History,
+  Scale,
+  UserSquare2,
+} from "lucide-react";
 import ExportPanel from "./ExportPanel";
 import HistoryTable from "./HistoryTable";
 
@@ -20,22 +28,38 @@ export default function ImportExportHome() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-gray-900">Importação e exportação de dados</h1>
+        <h1 className="text-xl font-semibold text-gray-900">
+          Importação e exportação de dados
+        </h1>
         <p className="text-sm text-gray-500">
-          Importe, atualize e exporte clientes, processos e acordos em massa utilizando arquivos Excel.
+          Importe, atualize e exporte clientes, processos e acordos em massa
+          utilizando arquivos Excel.
         </p>
       </div>
 
       <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-2">
         {ENTITY_CARDS.map((card) => (
-          <TabButton key={card.slug} active={tab === card.slug} onClick={() => setTab(card.slug)} icon={card.icon}>
+          <TabButton
+            key={card.slug}
+            active={tab === card.slug}
+            onClick={() => setTab(card.slug)}
+            icon={card.icon}
+          >
             {card.label}
           </TabButton>
         ))}
-        <TabButton active={tab === "completa"} onClick={() => setTab("completa")} icon={FileUp}>
+        <TabButton
+          active={tab === "completa"}
+          onClick={() => setTab("completa")}
+          icon={FileUp}
+        >
           Importação completa
         </TabButton>
-        <TabButton active={tab === "historico"} onClick={() => setTab("historico")} icon={History}>
+        <TabButton
+          active={tab === "historico"}
+          onClick={() => setTab("historico")}
+          icon={History}
+        >
           Histórico
         </TabButton>
       </div>
@@ -81,7 +105,8 @@ function EntityPanel({ slug }: { slug: "clientes" | "processos" | "acordos" }) {
           <h2 className="font-semibold text-gray-900">{card.label}</h2>
         </div>
         <p className="mt-2 text-sm text-gray-500">
-          Baixe o modelo, importe um arquivo preenchido ou consulte o histórico dessa entidade.
+          Baixe o modelo, importe um arquivo preenchido ou consulte o histórico
+          dessa entidade.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <a
@@ -113,8 +138,9 @@ function FullImportPanel() {
           <h2 className="font-semibold text-gray-900">Importação completa</h2>
         </div>
         <p className="mt-2 text-sm text-gray-500">
-          Um único arquivo com as planilhas Clientes, Processos e Acordos — processadas nessa ordem. Um Processo
-          pode referenciar um Cliente da mesma planilha (por código externo ou CPF/CNPJ).
+          Um único arquivo com as planilhas Clientes, Processos e Acordos —
+          processadas nessa ordem. Um Processo pode referenciar um Cliente da
+          mesma planilha (por código externo ou CPF/CNPJ).
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <a
@@ -135,12 +161,19 @@ function FullImportPanel() {
       <div className="rounded-xl border border-gray-200 bg-white p-5">
         <div className="flex items-center gap-2">
           <Download className="h-5 w-5 text-primary" />
-          <h2 className="font-semibold text-gray-900">Exportar base completa</h2>
+          <h2 className="font-semibold text-gray-900">
+            Exportar base completa
+          </h2>
         </div>
         <p className="mt-2 text-sm text-gray-500">
-          Um workbook com 3 planilhas (Clientes, Processos, Acordos), relações preservadas por ID.
+          Um workbook com 3 planilhas (Clientes, Processos, Acordos), relações
+          preservadas por ID.
         </p>
-        <form action="/api/painel/dados/exportar-completo" method="POST" className="mt-4">
+        <form
+          action="/api/painel/dados/exportar-completo"
+          method="POST"
+          className="mt-4"
+        >
           <ExportCompleteButton />
         </form>
       </div>
@@ -153,7 +186,9 @@ function ExportCompleteButton() {
   async function handleClick() {
     setBusy(true);
     try {
-      const res = await fetch("/api/painel/dados/exportar-completo", { method: "POST" });
+      const res = await fetch("/api/painel/dados/exportar-completo", {
+        method: "POST",
+      });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         alert(data.error || "Não foi possível exportar.");
@@ -177,7 +212,8 @@ function ExportCompleteButton() {
       disabled={busy}
       className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary-dark disabled:opacity-50"
     >
-      <Download className="h-4 w-4" /> {busy ? "Exportando…" : "Exportar base completa"}
+      <Download className="h-4 w-4" />{" "}
+      {busy ? "Exportando…" : "Exportar base completa"}
     </button>
   );
 }

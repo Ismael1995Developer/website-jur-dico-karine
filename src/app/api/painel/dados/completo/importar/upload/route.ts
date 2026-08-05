@@ -3,7 +3,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireImportAccess } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import { ALL_ADAPTERS } from "@/lib/dados/adapters";
-import { autoMapHeaders, findSheet, loadWorkbookFromBuffer, parseSheet } from "@/lib/dados/workbook";
+import {
+  autoMapHeaders,
+  findSheet,
+  loadWorkbookFromBuffer,
+  parseSheet,
+} from "@/lib/dados/workbook";
 import { createImportBatch, setBatchStatus } from "@/lib/dados/repository";
 import { saveImportFile, hashFile } from "@/lib/dados/storage";
 import {
@@ -12,7 +17,10 @@ import {
   MAX_FILE_BYTES,
   MAX_ROWS_PER_SHEET,
 } from "@/lib/dados/limits";
-import { DEFAULT_EMPTY_CELL_POLICY, DEFAULT_IMPORT_MODE } from "@/lib/dados/types";
+import {
+  DEFAULT_EMPTY_CELL_POLICY,
+  DEFAULT_IMPORT_MODE,
+} from "@/lib/dados/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,17 +37,28 @@ export async function POST(req: NextRequest) {
     const form = await req.formData();
     const file = form.get("file");
     if (!file || typeof file === "string") {
-      return NextResponse.json({ error: "Nenhum arquivo enviado." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Nenhum arquivo enviado." },
+        { status: 400 },
+      );
     }
     if (!file.name.toLowerCase().endsWith(ALLOWED_UPLOAD_EXTENSION)) {
-      return NextResponse.json({ error: "Formato inválido. Envie um arquivo .xlsx (Excel)." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Formato inválido. Envie um arquivo .xlsx (Excel)." },
+        { status: 400 },
+      );
     }
     if (file.type && file.type !== ALLOWED_UPLOAD_MIME) {
-      return NextResponse.json({ error: "Tipo de arquivo inválido." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Tipo de arquivo inválido." },
+        { status: 400 },
+      );
     }
     if (file.size > MAX_FILE_BYTES) {
       return NextResponse.json(
-        { error: `Arquivo muito grande (máximo ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB).` },
+        {
+          error: `Arquivo muito grande (máximo ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB).`,
+        },
         { status: 400 },
       );
     }
@@ -50,12 +69,17 @@ export async function POST(req: NextRequest) {
       workbook = await loadWorkbookFromBuffer(buffer);
     } catch {
       return NextResponse.json(
-        { error: "Não foi possível abrir o arquivo. Ele pode estar corrompido ou protegido por senha." },
+        {
+          error:
+            "Não foi possível abrir o arquivo. Ele pode estar corrompido ou protegido por senha.",
+        },
         { status: 400 },
       );
     }
 
-    const missing = ALL_ADAPTERS.filter((a) => !findSheet(workbook, a.sheetName));
+    const missing = ALL_ADAPTERS.filter(
+      (a) => !findSheet(workbook, a.sheetName),
+    );
     if (missing.length > 0) {
       return NextResponse.json(
         {
@@ -92,7 +116,9 @@ export async function POST(req: NextRequest) {
         userId: user.id,
         groupId,
       });
-      await setBatchStatus(batch.id, "PENDING", { totalRows: parsed.rows.length });
+      await setBatchStatus(batch.id, "PENDING", {
+        totalRows: parsed.rows.length,
+      });
       results.push({
         batchId: batch.id,
         entityType: adapter.kind,

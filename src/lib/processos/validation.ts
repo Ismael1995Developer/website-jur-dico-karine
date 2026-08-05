@@ -168,7 +168,9 @@ const processNullableObject = z.object({
 
 export const updateProcessNullableSchema = processNullableObject.partial();
 
-export type ProcessUpdateNullableInput = z.infer<typeof updateProcessNullableSchema>;
+export type ProcessUpdateNullableInput = z.infer<
+  typeof updateProcessNullableSchema
+>;
 export type DeadlineCreateInput = z.infer<typeof createDeadlineSchema>;
 export type DeadlineUpdateInput = z.infer<typeof updateDeadlineSchema>;
 export type HearingCreateInput = z.infer<typeof createHearingSchema>;

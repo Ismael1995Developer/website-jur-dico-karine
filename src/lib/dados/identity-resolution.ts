@@ -20,7 +20,9 @@ export interface ResolveIdentityParams {
   naturalKeyMatchedBy: Extract<MatchedBy, "DOCUMENT" | "NUMBER">;
 }
 
-export async function resolveIdentity(params: ResolveIdentityParams): Promise<IdentityResolution> {
+export async function resolveIdentity(
+  params: ResolveIdentityParams,
+): Promise<IdentityResolution> {
   if (params.providedId != null) {
     const found = await params.lookupById(params.providedId);
     if (found) return { status: "found", id: found.id, matchedBy: "ID" };
@@ -45,7 +47,11 @@ export async function resolveIdentity(params: ResolveIdentityParams): Promise<Id
 
   const natural = await params.lookupByNaturalKey();
   if (natural.length === 1) {
-    return { status: "found", id: natural[0].id, matchedBy: params.naturalKeyMatchedBy };
+    return {
+      status: "found",
+      id: natural[0].id,
+      matchedBy: params.naturalKeyMatchedBy,
+    };
   }
   if (natural.length > 1) {
     return {
@@ -65,13 +71,19 @@ export interface RelatedReference {
   naturalKey?: string | null;
 }
 
-export async function resolveClientReference(ref: RelatedReference): Promise<IdentityResolution> {
+export async function resolveClientReference(
+  ref: RelatedReference,
+): Promise<IdentityResolution> {
   return resolveIdentity({
     providedId: ref.providedId,
     externalCode: ref.externalCode,
-    lookupById: (id) => prisma.client.findUnique({ where: { id }, select: { id: true } }),
+    lookupById: (id) =>
+      prisma.client.findUnique({ where: { id }, select: { id: true } }),
     lookupByExternalCode: (code) =>
-      prisma.client.findMany({ where: { externalCode: code }, select: { id: true } }),
+      prisma.client.findMany({
+        where: { externalCode: code },
+        select: { id: true },
+      }),
     lookupByNaturalKey: () => {
       if (!ref.naturalKey) return Promise.resolve([]);
       return prisma.client.findMany({
@@ -84,16 +96,25 @@ export async function resolveClientReference(ref: RelatedReference): Promise<Ide
 }
 
 /** Referência cruzada a um Processo (usada por Acordo). */
-export async function resolveProcessReference(ref: RelatedReference): Promise<IdentityResolution> {
+export async function resolveProcessReference(
+  ref: RelatedReference,
+): Promise<IdentityResolution> {
   return resolveIdentity({
     providedId: ref.providedId,
     externalCode: ref.externalCode,
-    lookupById: (id) => prisma.process.findUnique({ where: { id }, select: { id: true } }),
+    lookupById: (id) =>
+      prisma.process.findUnique({ where: { id }, select: { id: true } }),
     lookupByExternalCode: (code) =>
-      prisma.process.findMany({ where: { externalCode: code }, select: { id: true } }),
+      prisma.process.findMany({
+        where: { externalCode: code },
+        select: { id: true },
+      }),
     lookupByNaturalKey: () => {
       if (!ref.naturalKey) return Promise.resolve([]);
-      return prisma.process.findMany({ where: { processNumber: ref.naturalKey }, select: { id: true } });
+      return prisma.process.findMany({
+        where: { processNumber: ref.naturalKey },
+        select: { id: true },
+      });
     },
     naturalKeyMatchedBy: "NUMBER",
   });

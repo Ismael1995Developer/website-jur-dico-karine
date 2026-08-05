@@ -4,7 +4,11 @@ import { ChevronLeft } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import ImportWizard from "@/components/painel/dados/ImportWizard";
 import FullImportWizard from "@/components/painel/dados/FullImportWizard";
-import { ENTITY_LABELS, SLUG_TO_ENTITY, type EntityKind } from "@/lib/dados/types";
+import {
+  ENTITY_LABELS,
+  SLUG_TO_ENTITY,
+  type EntityKind,
+} from "@/lib/dados/types";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +27,9 @@ export default async function ImportarEntidadePage({ params }: Params) {
     notFound();
   }
 
-  const title = isCompleto ? "Importação completa" : `Importar ${ENTITY_LABELS[entityKind!]}`;
+  const title = isCompleto
+    ? "Importação completa"
+    : `Importar ${ENTITY_LABELS[entityKind!]}`;
 
   return (
     <div className="max-w-4xl space-y-4">
@@ -35,7 +41,11 @@ export default async function ImportarEntidadePage({ params }: Params) {
       </Link>
       <h1 className="text-xl font-semibold text-gray-900">{title}</h1>
 
-      {isCompleto ? <FullImportWizard /> : <ImportWizard entidade={entidade} label={ENTITY_LABELS[entityKind!]} />}
+      {isCompleto ? (
+        <FullImportWizard />
+      ) : (
+        <ImportWizard entidade={entidade} label={ENTITY_LABELS[entityKind!]} />
+      )}
     </div>
   );
 }

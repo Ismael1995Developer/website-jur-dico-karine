@@ -14,9 +14,9 @@ const PHASE_ORDER: EntityKind[] = ["Client", "Process", "Agreement"];
 
 export async function getGroupBatches(groupId: string) {
   const batches = await prisma.dataImportBatch.findMany({ where: { groupId } });
-  return PHASE_ORDER.map((kind) => batches.find((b) => b.entityType === kind)).filter(
-    (b): b is NonNullable<typeof b> => Boolean(b),
-  );
+  return PHASE_ORDER.map((kind) =>
+    batches.find((b) => b.entityType === kind),
+  ).filter((b): b is NonNullable<typeof b> => Boolean(b));
 }
 
 /**
@@ -62,7 +62,7 @@ export async function runGroupExecution(
         status: "CANCELED",
         errorMessage:
           "Importação completa bloqueada: existem linhas com erro em uma ou mais planilhas " +
-          "(política \"bloquear tudo se houver erro\" selecionada).",
+          '(política "bloquear tudo se houver erro" selecionada).',
         finishedAt: new Date(),
       },
     });

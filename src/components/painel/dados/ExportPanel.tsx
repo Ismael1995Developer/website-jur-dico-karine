@@ -50,8 +50,8 @@ export default function ExportPanel({ entidade }: { entidade: string }) {
         <h2 className="font-semibold text-gray-900">Exportar</h2>
       </div>
       <p className="mt-2 text-sm text-gray-500">
-        Exporta os registros para Excel. Para filtros mais específicos, use o botão &quot;Exportar Excel&quot; na
-        própria listagem.
+        Exporta os registros para Excel. Para filtros mais específicos, use o
+        botão &quot;Exportar Excel&quot; na própria listagem.
       </p>
       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <input

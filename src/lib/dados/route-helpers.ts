@@ -2,7 +2,12 @@
 import { NextResponse } from "next/server";
 import { ApiInputError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
-import { ENTITY_SLUGS, SLUG_TO_ENTITY, isEntitySlug, type EntityKind } from "./types";
+import {
+  ENTITY_SLUGS,
+  SLUG_TO_ENTITY,
+  isEntitySlug,
+  type EntityKind,
+} from "./types";
 import { ALLOWED_UPLOAD_MIME } from "./limits";
 
 export { ENTITY_SLUGS };
@@ -32,8 +37,13 @@ export function xlsxResponse(buffer: Buffer, fileName: string): NextResponse {
 }
 
 /** Carrega o lote e garante que pertence à entidade da rota (evita um /clientes/importar/7 ler um lote de Processos). */
-export async function requireBatchForEntity(batchId: number, entityType: EntityKind) {
-  const batch = await prisma.dataImportBatch.findUnique({ where: { id: batchId } });
+export async function requireBatchForEntity(
+  batchId: number,
+  entityType: EntityKind,
+) {
+  const batch = await prisma.dataImportBatch.findUnique({
+    where: { id: batchId },
+  });
   if (!batch || batch.entityType !== entityType) {
     throw new DadosNotFoundError("Lote de importação não encontrado.");
   }
@@ -42,6 +52,7 @@ export async function requireBatchForEntity(batchId: number, entityType: EntityK
 
 export function parseBatchId(value: string): number {
   const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0) throw new ApiInputError("ID de lote inválido");
+  if (!Number.isInteger(id) || id <= 0)
+    throw new ApiInputError("ID de lote inválido");
   return id;
 }

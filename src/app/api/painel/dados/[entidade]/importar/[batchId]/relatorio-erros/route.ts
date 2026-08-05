@@ -3,7 +3,12 @@ import { requireImportAccess } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import { getAdapter } from "@/lib/dados/adapters";
 import { prisma } from "@/lib/prisma";
-import { parseBatchId, requireBatchForEntity, resolveEntityFromSlug, xlsxResponse } from "@/lib/dados/route-helpers";
+import {
+  parseBatchId,
+  requireBatchForEntity,
+  resolveEntityFromSlug,
+  xlsxResponse,
+} from "@/lib/dados/route-helpers";
 import { buildErrorReportWorkbook } from "@/lib/dados/reports";
 import type { EntityKind } from "@/lib/dados/types";
 
@@ -27,7 +32,10 @@ export async function GET(_req: NextRequest, { params }: Params) {
       orderBy: { rowNumber: "asc" },
     });
     if (rows.length === 0) {
-      return NextResponse.json({ error: "Este lote não tem linhas com erro." }, { status: 404 });
+      return NextResponse.json(
+        { error: "Este lote não tem linhas com erro." },
+        { status: 404 },
+      );
     }
 
     const buffer = await buildErrorReportWorkbook(adapter, rows);

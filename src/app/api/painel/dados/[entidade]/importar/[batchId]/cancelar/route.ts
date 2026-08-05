@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireImportAccess } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import { getImportBatch, setBatchStatus } from "@/lib/dados/repository";
-import { parseBatchId, requireBatchForEntity, resolveEntityFromSlug } from "@/lib/dados/route-helpers";
+import {
+  parseBatchId,
+  requireBatchForEntity,
+  resolveEntityFromSlug,
+} from "@/lib/dados/route-helpers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,9 +22,16 @@ export async function POST(_req: NextRequest, { params }: Params) {
     const batchId = parseBatchId(batchIdParam);
     const batch = await requireBatchForEntity(batchId, entityType);
 
-    if (batch.status !== "PROCESSING" && batch.status !== "VALIDATING" && batch.status !== "PENDING") {
+    if (
+      batch.status !== "PROCESSING" &&
+      batch.status !== "VALIDATING" &&
+      batch.status !== "PENDING"
+    ) {
       return NextResponse.json(
-        { error: "Este lote já está num estado final e não pode mais ser cancelado." },
+        {
+          error:
+            "Este lote já está num estado final e não pode mais ser cancelado.",
+        },
         { status: 400 },
       );
     }
