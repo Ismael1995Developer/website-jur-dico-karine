@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword, setSessionCookie } from "@/lib/auth";
+import {
+  resolveTenantContext,
+  setActiveTenantCookie,
+} from "@/lib/tenant/context";
 import { handleApiError } from "@/lib/api";
 import { getClientIp, isRateLimited } from "@/lib/rate-limit";
 
@@ -83,6 +87,20 @@ export async function POST(req: NextRequest) {
       });
     } catch {
       // não bloqueia o login por falha nesse registro informativo
+    }
+
+    // Fase 1.2 — resolve e grava o tenant ativo quando possível (best-effort:
+    // não pode bloquear login). Hoje (pré-migration em produção) não há
+    // TenantMembership nenhuma lá — resolveTenantContext lança, e o login
+    // segue normalmente sem cookie de tenant; rotas que ainda não migraram
+    // para requireTenant()/requireTenantPermission() não dependem disso.
+    try {
+      const tenant = await resolveTenantContext(user.id);
+      await setActiveTenantCookie(tenant.tenantId);
+    } catch {
+      // sem workspace resolvível ainda (ou múltiplos, sem seleção prévia) —
+      // não bloqueia o login; ver TenantSelectionRequiredError em rotas
+      // tenant-aware e POST /api/auth/switch-tenant.
     }
 
     return NextResponse.json({

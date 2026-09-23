@@ -2,22 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 /** Rodada RBAC AÇÃO+ESCOPO — GET/PATCH de um contrato agora checam
- * `isOwnerInScope` contra `Contract.responsibleLawyerId`. */
+ * `isOwnerInScope` contra `Contract.responsibleLawyerId`. Fase 1.2: a rota
+ * chama `requireTenantPermission`. */
 
-const authMock = vi.hoisted(() => {
-  class FakeAuthError extends Error {
-    status: number;
-    constructor(message: string, status = 401) {
-      super(message);
-      this.status = status;
-    }
-  }
-  return { requirePermission: vi.fn(), AuthError: FakeAuthError };
-});
-vi.mock("@/lib/auth", () => authMock);
-
-const permRepoMock = vi.hoisted(() => ({ getDepartmentPeerIds: vi.fn() }));
-vi.mock("@/lib/permissions/repository", () => permRepoMock);
+const tenantMock = vi.hoisted(() => ({ requireTenantPermission: vi.fn() }));
+vi.mock("@/lib/tenant/context", () => tenantMock);
 
 const repoMock = vi.hoisted(() => ({
   getContract: vi.fn(),
@@ -28,6 +17,22 @@ vi.mock("@/lib/contracts/repository", () => repoMock);
 const { GET, PATCH } = await import("./route");
 
 const params = { params: Promise.resolve({ id: "4" }) };
+const TENANT = {
+  tenantId: "t1",
+  tenantSlug: "t1",
+  tenantName: "Tenant 1",
+  membershipId: "m1",
+  membershipRole: "owner",
+};
+
+function ctx(userId: number, scope: string, departmentPeerIds: number[] = []) {
+  return {
+    user: { id: userId },
+    scope,
+    tenant: TENANT,
+    scopeCtx: { userId, departmentPeerIds },
+  };
+}
 
 function makePatchRequest(body: unknown) {
   return new NextRequest("http://localhost/x", {
@@ -41,24 +46,26 @@ describe("GET /api/painel/contratos/[id] — escopo", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("escopo ASSIGNED: 403 quando o contrato é de outro advogado responsável", async () => {
-    authMock.requirePermission.mockResolvedValue({
-      user: { id: 1 },
-      scope: "ASSIGNED",
-    });
+    tenantMock.requireTenantPermission.mockResolvedValue(ctx(1, "ASSIGNED"));
     repoMock.getContract.mockResolvedValue({ responsibleLawyerId: 55 });
     const res = await GET(new NextRequest("http://localhost/x"), params);
     expect(res.status).toBe(403);
   });
 
   it("escopo DEPARTMENT: passa quando o responsável está no mesmo departamento", async () => {
-    authMock.requirePermission.mockResolvedValue({
-      user: { id: 1 },
-      scope: "DEPARTMENT",
-    });
-    permRepoMock.getDepartmentPeerIds.mockResolvedValue([1, 55]);
+    tenantMock.requireTenantPermission.mockResolvedValue(
+      ctx(1, "DEPARTMENT", [1, 55]),
+    );
     repoMock.getContract.mockResolvedValue({ responsibleLawyerId: 55 });
     const res = await GET(new NextRequest("http://localhost/x"), params);
     expect(res.status).toBe(200);
+  });
+
+  it("busca sempre filtrada por tenantId (anti-IDOR)", async () => {
+    tenantMock.requireTenantPermission.mockResolvedValue(ctx(1, "ALL"));
+    repoMock.getContract.mockResolvedValue({ responsibleLawyerId: 1 });
+    await GET(new NextRequest("http://localhost/x"), params);
+    expect(repoMock.getContract).toHaveBeenCalledWith(4, "t1");
   });
 });
 
@@ -66,10 +73,7 @@ describe("PATCH /api/painel/contratos/[id] — escopo", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("escopo ASSIGNED: 403 quando o contrato é de outro advogado — nunca atualiza", async () => {
-    authMock.requirePermission.mockResolvedValue({
-      user: { id: 1 },
-      scope: "ASSIGNED",
-    });
+    tenantMock.requireTenantPermission.mockResolvedValue(ctx(1, "ASSIGNED"));
     repoMock.getContract.mockResolvedValue({ responsibleLawyerId: 55 });
     const res = await PATCH(makePatchRequest({ notes: "x" }), params);
     expect(res.status).toBe(403);

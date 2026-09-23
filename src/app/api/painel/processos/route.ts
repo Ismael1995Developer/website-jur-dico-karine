@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
-import { getDepartmentPeerIds } from "@/lib/permissions/repository";
-import {
-  processScopeWhere,
-  type ScopeContext,
-} from "@/lib/permissions/scope-filters";
+import { requireTenantPermission } from "@/lib/tenant/context";
+import { processScopeWhere } from "@/lib/permissions/scope-filters";
 import { handleApiError } from "@/lib/api";
 import {
   listProcesses,
@@ -19,12 +15,10 @@ export const dynamic = "force-dynamic";
 /** GET /api/painel/processos — lista paginada + filtros + estatísticas. */
 export async function GET(req: NextRequest) {
   try {
-    const { user, scope } = await requirePermission("processes", "VIEW");
-    const ctx: ScopeContext = {
-      userId: user.id,
-      departmentPeerIds:
-        scope === "DEPARTMENT" ? await getDepartmentPeerIds(user.id) : [],
-    };
+    const { tenant, scope, scopeCtx } = await requireTenantPermission(
+      "processes",
+      "VIEW",
+    );
 
     const { searchParams } = new URL(req.url);
     const q = searchParams.get("q")?.trim() || undefined;
@@ -59,7 +53,8 @@ export async function GET(req: NextRequest) {
         createdTo,
         page,
       },
-      processScopeWhere(scope, ctx),
+      tenant.tenantId,
+      processScopeWhere(scope, scopeCtx),
     );
     return NextResponse.json(result);
   } catch (error) {
@@ -70,7 +65,10 @@ export async function GET(req: NextRequest) {
 /** POST /api/painel/processos — cria um processo. */
 export async function POST(req: NextRequest) {
   try {
-    const { user } = await requirePermission("processes", "CREATE");
+    const { user, tenant } = await requireTenantPermission(
+      "processes",
+      "CREATE",
+    );
     const body = await req.json();
 
     const parsed = createProcessSchema.safeParse(body);
@@ -81,7 +79,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const process = await createProcess(parsed.data, user.id);
+    const process = await createProcess(parsed.data, tenant.tenantId, user.id);
     return NextResponse.json({ process }, { status: 201 });
   } catch (error) {
     return handleApiError(error);

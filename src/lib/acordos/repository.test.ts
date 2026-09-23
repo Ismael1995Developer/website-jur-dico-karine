@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const agreement = vi.hoisted(() => ({
   findMany: vi.fn(),
-  findUnique: vi.fn(),
+  findFirst: vi.fn(),
   delete: vi.fn(),
 }));
 const agreementInstallment = vi.hoisted(() => ({
@@ -27,6 +27,8 @@ vi.mock("@/lib/audit", () => ({
 
 import { deleteAgreement, listAgreements } from "./repository";
 import { agreementFiltersSchema } from "./validation";
+
+const TENANT = "karine";
 
 function filters(overrides: Record<string, unknown> = {}) {
   return agreementFiltersSchema.parse({ page: "1", ...overrides });
@@ -84,11 +86,11 @@ describe("listAgreements — período global dos indicadores", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-08-15T12:00:00-03:00"));
 
-    const result = await listAgreements(filters());
+    const result = await listAgreements(filters(), TENANT);
 
     expect(result.period).toEqual({ month: 8, year: 2026 });
     expect(agreementInstallment.findMany.mock.calls[0][0].where).toEqual({
-      agreement: {},
+      agreement: { tenantId: TENANT },
       financialEntry: {
         dueDate: {
           gte: new Date("2026-08-01T00:00:00-03:00"),
@@ -99,11 +101,14 @@ describe("listAgreements — período global dos indicadores", () => {
   });
 
   it("com periodYear e sem periodMonth, usa o ano inteiro", async () => {
-    const result = await listAgreements(filters({ periodYear: "2025" }));
+    const result = await listAgreements(
+      filters({ periodYear: "2025" }),
+      TENANT,
+    );
 
     expect(result.period).toEqual({ month: null, year: 2025 });
     expect(agreementInstallment.findMany.mock.calls[0][0].where).toEqual({
-      agreement: {},
+      agreement: { tenantId: TENANT },
       financialEntry: {
         dueDate: {
           gte: new Date("2025-01-01T00:00:00-03:00"),
@@ -124,10 +129,11 @@ describe("listAgreements — período global dos indicadores", () => {
         periodMonth: "3",
         periodYear: "2026",
       }),
+      TENANT,
     );
 
     expect(agreementInstallment.findMany.mock.calls[0][0].where).toEqual({
-      agreement: { clientId: 42 },
+      agreement: { tenantId: TENANT, clientId: 42 },
       financialEntry: {
         dueDate: {
           gte: new Date("2026-03-01T00:00:00-03:00"),
@@ -161,7 +167,7 @@ describe("listAgreements — indicadores separados por natureza (escritório x c
       },
     ]);
 
-    const result = await listAgreements(filters());
+    const result = await listAgreements(filters(), TENANT);
 
     expect(result.totals.office.pago).toBe(400);
     expect(result.totals.client.pago).toBe(700);
@@ -186,7 +192,7 @@ describe("listAgreements — indicadores separados por natureza (escritório x c
       },
     ]);
 
-    const result = await listAgreements(filters());
+    const result = await listAgreements(filters(), TENANT);
 
     expect(result.totals.office.atrasado).toBe(200);
     expect(result.totals.client.atrasado).toBe(300);
@@ -209,7 +215,7 @@ describe("listAgreements — indicadores separados por natureza (escritório x c
       },
     ]);
 
-    const result = await listAgreements(filters());
+    const result = await listAgreements(filters(), TENANT);
 
     expect(result.totals.office).toEqual({
       previsto: 0,
@@ -270,7 +276,7 @@ describe("listAgreements — agrupamento por acordo (uma linha por acordo)", () 
       }),
     ]);
 
-    const result = await listAgreements(filters());
+    const result = await listAgreements(filters(), TENANT);
 
     expect(result.rows).toHaveLength(1);
     expect(result.total).toBe(1);
@@ -297,7 +303,7 @@ describe("listAgreements — agrupamento por acordo (uma linha por acordo)", () 
       }),
     ]);
 
-    const result = await listAgreements(filters());
+    const result = await listAgreements(filters(), TENANT);
 
     expect(result.total).toBe(1);
     expect(result.rows).toHaveLength(1);
@@ -342,7 +348,7 @@ describe("listAgreements — agrupamento por acordo (uma linha por acordo)", () 
       }),
     ]);
 
-    const result = await listAgreements(filters());
+    const result = await listAgreements(filters(), TENANT);
 
     expect(result.rows[0].nextDueDate).toBe(
       new Date("2026-03-01T12:00:00-03:00").toISOString(),
@@ -381,7 +387,7 @@ describe("listAgreements — agrupamento por acordo (uma linha por acordo)", () 
       }),
     ]);
 
-    const result = await listAgreements(filters({ status: "quitado" }));
+    const result = await listAgreements(filters({ status: "quitado" }), TENANT);
 
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0].id).toBe(1);
@@ -393,7 +399,7 @@ describe("listAgreements — agrupamento por acordo (uma linha por acordo)", () 
       agreementRow({ id: 2, client: { name: "Ana", company: null } }),
     ]);
 
-    const result = await listAgreements(filters());
+    const result = await listAgreements(filters(), TENANT);
 
     expect(result.rows.map((row) => row.clientName)).toEqual(["Ana", "Zeca"]);
   });
@@ -406,6 +412,7 @@ describe("listAgreements — agrupamento por acordo (uma linha por acordo)", () 
 
     const result = await listAgreements(
       filters({ sort: "agreementNumber", direction: "desc" }),
+      TENANT,
     );
 
     expect(result.rows.map((row) => row.agreementNumber)).toEqual([
@@ -431,7 +438,7 @@ describe("deleteAgreement — BUG-006 (nunca apaga acordo com parcela recebida, 
   }
 
   it("exclui o acordo inteiro quando nenhuma parcela foi paga", async () => {
-    agreement.findUnique.mockResolvedValueOnce(
+    agreement.findFirst.mockResolvedValueOnce(
       agreementWithInstallments([
         { financialEntryId: 10, paidAt: null },
         { financialEntryId: 11, paidAt: null },
@@ -439,7 +446,7 @@ describe("deleteAgreement — BUG-006 (nunca apaga acordo com parcela recebida, 
     );
     financialEntry.deleteMany.mockResolvedValueOnce({ count: 2 });
 
-    await expect(deleteAgreement(1, 9)).resolves.toBeUndefined();
+    await expect(deleteAgreement(1, TENANT, 9)).resolves.toBeUndefined();
     expect(agreementInstallment.deleteMany).toHaveBeenCalledWith({
       where: { agreementId: 1 },
     });
@@ -449,10 +456,10 @@ describe("deleteAgreement — BUG-006 (nunca apaga acordo com parcela recebida, 
     expect(agreement.delete).toHaveBeenCalledWith({ where: { id: 1 } });
   });
 
-  it("BUG-006: parcela paga entre o findUnique e o delete condicional aborta a transação inteira — nem o acordo nem os `agreementInstallment` são apagados", async () => {
+  it("BUG-006: parcela paga entre o findFirst e o delete condicional aborta a transação inteira — nem o acordo nem os `agreementInstallment` são apagados", async () => {
     // Snapshot lido: nenhuma paga. Mas a baixa concorrente comita antes do
     // DELETE — o WHERE `paidAt: null` do delete condicional só casa 1 das 2.
-    agreement.findUnique.mockResolvedValueOnce(
+    agreement.findFirst.mockResolvedValueOnce(
       agreementWithInstallments([
         { financialEntryId: 10, paidAt: null },
         { financialEntryId: 11, paidAt: null },
@@ -460,10 +467,24 @@ describe("deleteAgreement — BUG-006 (nunca apaga acordo com parcela recebida, 
     );
     financialEntry.deleteMany.mockResolvedValueOnce({ count: 1 }); // só 1 de 2
 
-    await expect(deleteAgreement(1, 9)).rejects.toThrow(/parcelas recebidas/);
+    await expect(deleteAgreement(1, TENANT, 9)).rejects.toThrow(
+      /parcelas recebidas/,
+    );
     // A transação lança — `agreement.delete` nunca é chamado (e, no Postgres
     // real, o `agreementInstallment.deleteMany` já executado seria desfeito
     // junto pelo rollback da transação).
     expect(agreement.delete).not.toHaveBeenCalled();
+  });
+
+  it("Fase 1.2: busca sempre filtrada por tenantId — nunca só por id (anti-IDOR)", async () => {
+    agreement.findFirst.mockResolvedValueOnce(null);
+
+    await expect(deleteAgreement(999, TENANT, 9)).rejects.toThrow(
+      "Acordo não encontrado",
+    );
+    expect(agreement.findFirst).toHaveBeenCalledWith({
+      where: { id: 999, tenantId: TENANT },
+      include: expect.anything(),
+    });
   });
 });

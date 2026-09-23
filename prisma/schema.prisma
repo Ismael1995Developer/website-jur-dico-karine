@@ -13,6 +13,109 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+/// Escritório/departamento jurídico contratante do LegisPro (Fase 1.1 —
+/// docs/legispro/MODELO_DE_DADOS_SAAS.md). `id` é uma string legível
+/// (mesmo padrão já validado em produção no projeto irmão LeadForge:
+/// `id`/slug curto tipo "karine", não um id numérico ou UUID opaco) —
+/// gerado automaticamente para tenants futuros, mas o tenant piloto é
+/// semeado com um id explícito e estável.
+///
+/// DIVERGÊNCIA registrada em relação à primeira versão de
+/// MODELO_DE_DADOS_SAAS.md: `User` NÃO recebe `tenantId` direto — o
+/// vínculo é via `TenantMembership` (N:N), não uma FK 1:N. Ver
+/// docs/legispro/MULTITENANCY_SECURITY.md para o motivo (mesmo padrão do
+/// LeadForge: uma pessoa pode, em tese, pertencer a mais de um tenant).
+model Tenant {
+  id     String @id @default(cuid())
+  slug   String @unique
+  name   String
+  status String @default("ACTIVE") // ACTIVE | SUSPENDED | CANCELED
+
+  // Branding/contato — hoje hardcoded em src/config/lawyer.ts (LAWYER_CONFIG);
+  // este campo é o destino da migração de identidade quando ela acontecer
+  // (Fase 1F/1.2 — NÃO migrado ainda, este campo só existe no schema).
+  branding Json?
+  contact  Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  units       TenantUnit[]
+  memberships TenantMembership[]
+
+  // Back-relations dos 25 models TENANT DIRETO (ver
+  // docs/legispro/MODELO_DE_DADOS_ATUAL.md) — todas nullable/opcionais até
+  // o backfill (docs/legispro/MIGRACAO_KARINE.md).
+  roles                Role[]
+  departments          Department[]
+  bookings             Booking[]
+  leads                Lead[]
+  clients              Client[]
+  processes            Process[]
+  contracts            Contract[]
+  adverseParties       AdverseParty[]
+  legalActions         LegalAction[]
+  legalActionStages    LegalActionStage[]
+  financialEntries     FinancialEntry[]
+  agreements           Agreement[]
+  lawyers              Lawyer[]
+  agendaEvents         AgendaEvent[]
+  entityReminders      EntityReminder[]
+  attendances          Attendance[]
+  documentTemplates    DocumentTemplate[]
+  systemOptions        SystemOption[]
+  settings             Setting[]
+  tags                 Tag[]
+  auditLogs            AuditLog[]
+  dataImportBatches    DataImportBatch[]
+  dataExportBatches    DataExportBatch[]
+  marketingInvestments MarketingInvestment[]
+  marketingAdAccounts  MarketingAdAccount[]
+
+  @@index([status])
+}
+
+/// Filial/unidade de um Tenant (Fase 1H). Karine nasce com exatamente 1,
+/// marcada `isPrimary`. `document` (CNPJ) é opcional de propósito — advogado
+/// autônomo pode não ter um CNPJ de filial.
+model TenantUnit {
+  id       Int    @id @default(autoincrement())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  name      String
+  document  String?
+  isPrimary Boolean @default(false)
+  active    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+/// Vínculo usuário↔tenant (Fase 1.1 — resolve a Etapa 16: User não pertence
+/// a um único Tenant via FK direta, pertence via este N:N, mesmo padrão já
+/// validado em produção no projeto irmão LeadForge). `role` aqui é
+/// "papel dentro do tenant" (owner/member) — NÃO confundir com o `Role` do
+/// RBAC granular (cargo/permissões), são conceitos independentes.
+model TenantMembership {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId   Int
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  role   String  @default("member") // owner | member
+  active Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, userId])
+  @@index([userId, active])
+}
+
 /// Autores/administradores do blog. Cadastro é restrito (somente admin convida).
 model User {
   id           Int      @id @default(autoincrement())
@@ -63,6 +166,9 @@ model User {
   sessionsInvalidatedAt DateTime?
   lastLoginAt           DateTime?
 
+  // LegisPro — Fase 1.1: vínculo com tenant(s) via membership (nunca FK direta)
+  tenantMemberships TenantMembership[]
+
   permissionOverrides   UserPermissionOverride[] @relation("UserPermissionOverrideUser")
   grantedOverrides      UserPermissionOverride[] @relation("OverrideGrantedBy")
   additionalDepartments UserDepartment[]
@@ -77,7 +183,9 @@ model User {
   leadNotes     LeadNote[] @relation("LeadNoteAuthor")
 
   // ERP — clientes cadastrados por este usuário
-  createdClients Client[] @relation("ClientCreatedBy")
+  createdClients     Client[] @relation("ClientCreatedBy")
+  // LegisPro — Fase 1.1: cliente responsável (resolve escopo RBAC pendente)
+  responsibleClients Client[] @relation("ClientResponsibleLawyer")
 
   // ERP — processos (Fase D)
   responsibleProcesses Process[]  @relation("ProcessResponsibleLawyer")
@@ -90,6 +198,8 @@ model User {
   createdDocumentTemplates  DocumentTemplate[]  @relation("DocumentTemplateCreatedBy")
   createdGeneratedDocuments GeneratedDocument[] @relation("GeneratedDocumentCreatedBy")
   createdAttendances        Attendance[]        @relation("AttendanceCreatedBy")
+  // LegisPro — Fase 1.1: atendimento responsável (resolve escopo RBAC pendente)
+  responsibleAttendances    Attendance[]        @relation("AttendanceResponsibleLawyer")
 
   // ERP — agenda (Fase I): reuniões/perícias/outros criados fora de um processo
   responsibleAgendaEvents  AgendaEvent[] @relation("AgendaEventResponsible")
@@ -136,7 +246,17 @@ model User {
 /// contra exclusão (Épico 53), mas continuam editáveis/desativáveis.
 model Role {
   id          Int      @id @default(autoincrement())
-  name        String   @unique
+  // LegisPro — Fase 1.1: nullable até o backfill do tenant piloto (ver
+  // docs/legispro/MIGRACAO_KARINE.md). Cada tenant terá seus próprios
+  // cargos; os `isSystem` seedados hoje viram o "kit padrão" copiado na
+  // criação de um tenant novo, não uma linha global compartilhada.
+  tenantId    String?
+  tenant      Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  // Era `@unique` sozinho — virou composto com tenantId: dois tenants
+  // diferentes precisam poder ter um cargo "Administrador" cada (mesmo
+  // nome, tenants diferentes). Nunca existiu mais de 1 tenant até agora,
+  // então nenhum dado real colide com essa mudança.
+  name        String
   description String?
   isSystem    Boolean  @default(false)
   isActive    Boolean  @default(true)
@@ -148,6 +268,7 @@ model Role {
   permissions RolePermission[]
   users       User[]           @relation("UserJobRole")
 
+  @@unique([tenantId, name])
   @@index([isActive])
 }
 
@@ -205,8 +326,12 @@ model UserPermissionOverride {
 /// Departamento (Épico 14/15) — não hardcodado em componentes; CRUD próprio.
 model Department {
   id          Int      @id @default(autoincrement())
-  name        String   @unique
-  code        String   @unique
+  tenantId    String? // LegisPro — Fase 1.1, nullable até backfill
+  tenant      Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  // `name`/`code` eram `@unique` sozinhos — viram compostos com tenantId
+  // pelo mesmo motivo do Role.name acima.
+  name        String
+  code        String
   description String?
   managerId   Int?
   manager     User?    @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
@@ -219,6 +344,8 @@ model Department {
   primaryUsers User[]           @relation("UserPrimaryDepartment")
   memberships  UserDepartment[]
 
+  @@unique([tenantId, name])
+  @@unique([tenantId, code])
   @@index([isActive])
 }
 
@@ -266,6 +393,10 @@ model Post {
 model Booking {
   id Int @id @default(autoincrement())
 
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
   // Cliente
   clientName  String
   clientEmail String
@@ -307,6 +438,7 @@ model Booking {
   reminders Reminder[]
 
   @@index([status, createdAt])
+  @@index([tenantId])
 }
 
 /// Lead do CRM — um registro por visitante (chaveado por trackingCode).
@@ -314,8 +446,11 @@ model Booking {
 /// Os campos "JSON" são String serializada (mantidos assim na migração para
 /// Postgres; podem virar `jsonb` numa otimização futura).
 model Lead {
-  id           Int    @id @default(autoincrement())
-  trackingCode String @unique // UUID do uuid-manager (localStorage do visitante)
+  id           Int     @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId     String?
+  tenant       Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  trackingCode String  @unique // UUID do uuid-manager (localStorage do visitante) — global de propósito, colisão improvável
 
   // Contato (preenchido quando fornecido)
   name  String?
@@ -399,6 +534,7 @@ model Lead {
   @@index([temperature, lastSeenAt])
   @@index([status, lastSeenAt])
   @@index([email])
+  @@index([tenantId])
 }
 
 /// Evento de valor na linha do tempo do lead (append-only).
@@ -430,17 +566,28 @@ model LeadNote {
   @@index([leadId, createdAt])
 }
 
-/// Cliente do escritório (ERP — Fase C). Escopo single-office: sem tenant.
+/// Cliente do escritório (ERP — Fase C). LegisPro Fase 1.1: ganha tenantId
+/// (nullable até backfill, docs/legispro/MIGRACAO_KARINE.md) e
+/// responsibleLawyerId (nullable — nunca inferido para registros antigos,
+/// resolve o bloqueio de escopo RBAC documentado em docs/FASE_2_CORRECOES.md).
 /// Suporta Pessoa Física (PF) e Jurídica (PJ); campos PF/PJ convivem e o
 /// formulário alterna conforme `type`. Pode nascer da conversão de um
 /// Agendamento (Booking) ou Lead capturado pelo site.
 model Client {
-  id   Int    @id @default(autoincrement())
+  id       Int     @id @default(autoincrement())
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  responsibleLawyerId Int?
+  responsibleLawyer   User? @relation("ClientResponsibleLawyer", fields: [responsibleLawyerId], references: [id], onDelete: SetNull)
+
   type String @default("PF") // PF | PJ
 
   // Identificador de importação/exportação em massa (Configurações). Nunca
   // editado pelos formulários normais — só pelo assistente de dados.
-  externalCode String? @unique
+  // Era `@unique` sozinho — vira composto com tenantId (cada tenant importa
+  // seus próprios dados, códigos externos podem coincidir entre tenants).
+  externalCode String?
 
   // Identificação
   // Collation da coluna alterada para "pt-BR-x-icu" via migration
@@ -531,11 +678,14 @@ model Client {
   // ERP — recebimentos do cliente (valor repassado, não é receita do escritório)
   caseReceipts ClientCaseReceipt[]
 
+  @@unique([tenantId, externalCode])
   @@index([type, isActive])
   @@index([name])
   @@index([cpf])
   @@index([cnpj])
   @@index([email])
+  @@index([tenantId])
+  @@index([responsibleLawyerId])
   // Dashboard executivo: novos clientes / contratos fechados por período
   // (createdAt em faixa, repetido por mês na série temporal).
   @@index([createdAt])
@@ -546,6 +696,9 @@ model Client {
 /// sub-recursos próprios.
 model Process {
   id             Int     @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId       String?
+  tenant         Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   // NULL quando status = "pre_protocolo" (contrato assinado, ainda sem
   // número CNJ porque a inicial ainda não foi protocolada). Obrigatório para
   // qualquer outro status — validado em src/lib/processos/validation.ts, não
@@ -554,8 +707,9 @@ model Process {
   internalNumber String?
 
   // Identificador de importação/exportação em massa (Configurações). Nunca
-  // editado pelos formulários normais — só pelo assistente de dados.
-  externalCode String? @unique
+  // editado pelos formulários normais — só pelo assistente de dados. Era
+  // `@unique` sozinho — vira composto com tenantId.
+  externalCode String?
 
   clientId Int
   client   Client @relation(fields: [clientId], references: [id], onDelete: Restrict)
@@ -607,10 +761,13 @@ model Process {
   // ERP — recebimentos do cliente originados de acordos deste processo
   clientCaseReceipts ClientCaseReceipt[]
 
+  @@unique([tenantId, externalCode])
   @@index([clientId])
   @@index([status])
   @@index([area])
   @@index([processNumber])
+  @@index([tenantId])
+  @@index([tenantId, responsibleLawyerId])
   // Dashboard executivo: processos cadastrados por período.
   @@index([createdAt])
 }
@@ -624,6 +781,10 @@ model Process {
 /// automação com rastreabilidade (Cliente → Contrato → Ação/Processo).
 model Contract {
   id Int @id @default(autoincrement())
+
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   clientId Int
   client   Client @relation(fields: [clientId], references: [id], onDelete: Restrict)
@@ -652,6 +813,7 @@ model Contract {
 
   @@index([clientId])
   @@index([signedAt])
+  @@index([tenantId])
 }
 
 /// Prazo de um processo. O status (no_prazo | proximo | urgente | vencido |
@@ -738,6 +900,9 @@ model Hearing {
 /// guardando classificação/responsável/lembretes que o Google não tem.
 model AgendaEvent {
   id          Int       @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId    String?
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   title       String
   description String?
   start       DateTime
@@ -786,6 +951,7 @@ model AgendaEvent {
   @@index([category, status])
   @@index([processId])
   @@index([clientId])
+  @@index([tenantId])
 }
 
 /// Lançamento financeiro (ERP — Fase E). Unificado: `type` distingue receita
@@ -794,6 +960,11 @@ model AgendaEvent {
 /// pendente) é DERIVADO de `paidAt`/`dueDate` no servidor — sem coluna.
 model FinancialEntry {
   id           Int       @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill. Dinheiro real — a tabela
+  // mais sensível de toda a migração (ver docs/legispro/MIGRACAO_KARINE.md,
+  // validação de somas antes/depois é obrigatória para esta tabela).
+  tenantId     String?
+  tenant       Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   type         String // receita | despesa
   description  String
   amount       Decimal   @db.Decimal(14, 2)
@@ -841,6 +1012,7 @@ model FinancialEntry {
   @@index([paidAt])
   @@index([canceledAt])
   @@index([partnerLawyerId])
+  @@index([tenantId])
 }
 
 /// Modelo de documento reutilizável (ERP — Fase F). Texto com placeholders
@@ -848,6 +1020,9 @@ model FinancialEntry {
 /// no momento da geração. `type` agrupa por finalidade.
 model DocumentTemplate {
   id        Int      @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId  String?
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   name      String
   type      String   @default("outros") // contrato | procuracao | declaracao | outros
   area      String? // trabalhista | civil | familia | criminal | previdenciario | empresarial | outros
@@ -866,6 +1041,7 @@ model DocumentTemplate {
   @@index([type])
   @@index([area])
   @@index([isActive])
+  @@index([tenantId])
 }
 
 /// Documento gerado a partir de um modelo (ERP — Fase F). Guarda o conteúdo
@@ -902,7 +1078,14 @@ model GeneratedDocument {
 /// honorários no financeiro). Serve de histórico e ponto de partida para gerar
 /// documentos.
 model Attendance {
-  id             Int     @id @default(autoincrement())
+  id       Int     @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  responsibleLawyerId Int?
+  responsibleLawyer   User? @relation("AttendanceResponsibleLawyer", fields: [responsibleLawyerId], references: [id], onDelete: SetNull)
+
   clientId       Int
   client         Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
   area           String // trabalhista | familia | criminal | civil | previdenciario | empresarial | outros
@@ -923,6 +1106,8 @@ model Attendance {
   @@index([clientId])
   @@index([area])
   @@index([createdAt])
+  @@index([tenantId])
+  @@index([responsibleLawyerId])
 }
 
 /// Listas configuráveis do sistema (Configurações — admin). Permite editar
@@ -930,6 +1115,9 @@ model Attendance {
 /// sem mexer no código. `kind` agrupa a lista; `value` é a chave técnica.
 model SystemOption {
   id        Int      @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId  String?
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   kind      String // financial_category | payment_method | area | document_type
   value     String // chave técnica (slug)
   label     String // rótulo exibido
@@ -938,8 +1126,12 @@ model SystemOption {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([kind, value])
+  // Era `@@unique([kind, value])` — ganha tenantId (cada tenant customiza
+  // suas próprias listas; o "kit padrão" seedado por tenant pode repetir a
+  // mesma `value` para o mesmo `kind` entre tenants diferentes).
+  @@unique([tenantId, kind, value])
   @@index([kind, active])
+  @@index([tenantId])
 }
 
 /// Parte contrária (réu) reutilizável — PF ou PJ. Cadastrada uma vez e
@@ -947,6 +1139,10 @@ model SystemOption {
 /// pode figurar em vários processos). Substitui o texto livre `Process.opposingParty`.
 model AdverseParty {
   id        Int      @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill. Hoje é catálogo global
+  // (qualquer escritório vê o autocomplete de todos) — precisa isolar.
+  tenantId  String?
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   type      String   @default("PJ") // PF | PJ
   name      String // nome (PF) ou razão social (PJ)
   document  String? // CPF ou CNPJ (dígitos)
@@ -961,6 +1157,7 @@ model AdverseParty {
 
   @@index([name])
   @@index([document])
+  @@index([tenantId])
 }
 
 /// Lembrete por e-mail de um item da Agenda (ERP — Fase I). Exatamente um dos
@@ -1008,6 +1205,10 @@ model Reminder {
 model EntityReminder {
   id Int @id @default(autoincrement())
 
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
   targetType String // LEGAL_ACTION | PROCESS | DEADLINE | HEARING | AGENDA_EVENT | BOOKING | ATTENDANCE | CONTRACT
   targetId   Int
 
@@ -1037,6 +1238,7 @@ model EntityReminder {
   @@index([targetType, targetId])
   @@index([assignedUserId, status, dueAt])
   @@index([status, dueAt])
+  @@index([tenantId])
 }
 
 /// Investimento em marketing por canal/campanha (lançamento manual —
@@ -1048,6 +1250,10 @@ model EntityReminder {
 /// só os campos para não precisar migrar de novo quando ela existir.
 model MarketingInvestment {
   id Int @id @default(autoincrement())
+
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   channel  String
   campaign String?
@@ -1068,6 +1274,7 @@ model MarketingInvestment {
 
   @@index([channel, startDate])
   @@index([startDate, endDate])
+  @@index([tenantId])
 }
 
 /// Conta de anúncios conectada (Meta hoje; `platform` genérico para permitir
@@ -1076,6 +1283,12 @@ model MarketingInvestment {
 /// conta e status da última sincronização.
 model MarketingAdAccount {
   id                Int     @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill. `@@unique([platform,
+  // externalAccountId])` abaixo NÃO ganha tenantId de propósito: é a
+  // identidade real da conta no Meta, um mesmo ad account não deveria
+  // poder ser conectado a dois tenants ao mesmo tempo.
+  tenantId          String?
+  tenant            Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   platform          String // META (GOOGLE futuramente)
   externalAccountId String // "act_123..." (Meta), sem prefixo interno
   name              String?
@@ -1092,6 +1305,7 @@ model MarketingAdAccount {
   campaigns MarketingCampaign[]
 
   @@unique([platform, externalAccountId])
+  @@index([tenantId])
 }
 
 /// Campanha sincronizada da plataforma de anúncios. Catálogo (não histórico —
@@ -1236,21 +1450,32 @@ model MarketingSyncLog {
 /// tokens do Google. Só admin acessa; valores podem ser segredos.
 model Setting {
   id        Int      @id @default(autoincrement())
-  key       String   @unique
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId  String?
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  // Era `@unique` sozinho — vira composto (cada tenant conecta suas
+  // próprias integrações, mesma `key` pode existir para tenants diferentes).
+  key       String
   value     String
   updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, key])
+  @@index([tenantId])
 }
 
 /// Advogado parceiro (externo ao escritório) — cadastro simples para
 /// vincular participação em processos. Não é um `User`: não acessa o painel.
 model Lawyer {
-  id     Int     @id @default(autoincrement())
-  name   String
-  oab    String?
-  email  String?
-  phone  String?
-  notes  String?
-  active Boolean @default(true)
+  id       Int     @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  name     String
+  oab      String?
+  email    String?
+  phone    String?
+  notes    String?
+  active   Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1258,6 +1483,7 @@ model Lawyer {
   participations ProcessPartnerLawyer[]
 
   @@index([active])
+  @@index([tenantId])
   @@index([name])
 }
 
@@ -1357,7 +1583,12 @@ model ProcessPartnerLawyer {
 /// histórico — os vínculos com processos não são apagados.
 model Tag {
   id       Int     @id @default(autoincrement())
-  name     String  @unique
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  // Era `@unique` sozinho — vira composto (mesma tag "Urgente" pode existir
+  // em tenants diferentes).
+  name     String
   color    String  @default("#8b0000")
   archived Boolean @default(false)
 
@@ -1366,7 +1597,9 @@ model Tag {
 
   processes Process[] @relation("ProcessTags")
 
+  @@unique([tenantId, name])
   @@index([archived])
+  @@index([tenantId])
 }
 
 /// Título de acordo do escritório. As parcelas são registros próprios e cada
@@ -1374,17 +1607,21 @@ model Tag {
 /// independentes para valor, vencimento e pagamento.
 model Agreement {
   id              Int     @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId        String?
+  tenant          Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   /// Gerado automaticamente no backend (ex.: ACD-2608-X7K9P2). Nunca digitado
-  /// pelo usuário no cadastro comum — ver `generateAgreementNumber`.
-  agreementNumber String  @unique
+  /// pelo usuário no cadastro comum — ver `generateAgreementNumber`. Era
+  /// `@unique` sozinho — vira composto com tenantId.
+  agreementNumber String
   // Sempre "receita" para acordos novos (regra de negócio: acordo jurídico é
   // sempre conta a receber). "despesa" preservado só em registros legados.
   type            String
   notes           String?
 
   // Identificador de importação/exportação em massa (Configurações). Nunca
-  // editado pelos formulários normais — só pelo assistente de dados.
-  externalCode String? @unique
+  // editado pelos formulários normais — só pelo assistente de dados. Idem.
+  externalCode String?
 
   clientId Int
   client   Client @relation(fields: [clientId], references: [id], onDelete: Restrict)
@@ -1403,11 +1640,13 @@ model Agreement {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([tenantId, agreementNumber])
+  @@unique([tenantId, externalCode])
   @@index([clientId])
   @@index([processId])
   @@index([responsibleId])
   @@index([type, createdAt])
-  @@index([agreementNumber])
+  @@index([tenantId])
 }
 
 /// Relação estável entre o acordo e a parcela financeira. O valor, vencimento,
@@ -1490,7 +1729,12 @@ model ClientCaseReceipt {
 /// Etapas configuráveis do Kanban de ações jurídicas.
 model LegalActionStage {
   id        Int     @id @default(autoincrement())
-  key       String  @unique
+  // LegisPro — Fase 1.1, nullable até backfill. Hoje é catálogo global
+  // único; cada tenant poderá customizar suas próprias etapas de Kanban.
+  tenantId  String?
+  tenant    Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  // Era `@unique` sozinho — vira composto com tenantId.
+  key       String
   name      String
   color     String  @default("gray")
   sortOrder Int     @default(0)
@@ -1503,12 +1747,17 @@ model LegalActionStage {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([tenantId, key])
   @@index([active, sortOrder])
+  @@index([tenantId])
 }
 
 /// Ação/atividade jurídica vinculada obrigatoriamente a um cliente.
 model LegalAction {
   id               Int       @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId         String?
+  tenant           Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   title            String
   actionType       String
   contractSignedAt DateTime?
@@ -1551,6 +1800,7 @@ model LegalAction {
   @@index([responsibleId])
   @@index([stageId, dueDate])
   @@index([priority])
+  @@index([tenantId])
   // Dashboard executivo: ações cadastradas por período.
   @@index([createdAt])
 }
@@ -1586,6 +1836,12 @@ model LegalActionStageHistory {
 /// Trilha genérica para operações críticas do administrativo.
 model AuditLog {
   id         Int      @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill. Direto (não derivado do
+  // ator) de propósito — auditoria precisa de um snapshot imutável do
+  // tenant no momento da ação, não uma consulta que pode mudar depois se a
+  // membership do ator for alterada.
+  tenantId   String?
+  tenant     Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   actorId    Int?
   actor      User?    @relation("AuditLogActor", fields: [actorId], references: [id], onDelete: SetNull)
   action     String
@@ -1596,6 +1852,7 @@ model AuditLog {
 
   @@index([entityType, entityId, createdAt])
   @@index([actorId, createdAt])
+  @@index([tenantId])
 }
 
 /// Lote de importação em massa por Excel (Configurações — Importação e
@@ -1605,8 +1862,11 @@ model AuditLog {
 /// puladas/erro) vira um `DataImportRow`; cada criação/atualização real
 /// também gera um `AuditLog` (ação `IMPORT_CREATE`/`IMPORT_UPDATE`).
 model DataImportBatch {
-  id      Int     @id @default(autoincrement())
-  groupId String? // liga os sub-lotes de uma "importação completa"
+  id       Int     @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  groupId  String? // liga os sub-lotes de uma "importação completa"
 
   entityType      String // Client | Process | Agreement
   mode            String // CREATE_ONLY | UPDATE_ONLY | UPSERT | VALIDATE_ONLY
@@ -1645,6 +1905,7 @@ model DataImportBatch {
   @@index([groupId])
   @@index([userId, createdAt])
   @@index([fileHash])
+  @@index([tenantId])
 }
 
 /// Uma linha (registro) processada dentro de um `DataImportBatch` — inclusive
@@ -1674,11 +1935,14 @@ model DataImportRow {
 /// Registro de uma exportação em Excel realizada (aparece no Histórico junto
 /// dos lotes de importação).
 model DataExportBatch {
-  id         Int    @id @default(autoincrement())
+  id         Int     @id @default(autoincrement())
+  // LegisPro — Fase 1.1, nullable até backfill
+  tenantId   String?
+  tenant     Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   entityType String // Client | Process | Agreement | Full
   fileName   String
   filters    Json?
-  rowCount   Int    @default(0)
+  rowCount   Int     @default(0)
 
   userId Int?
   user   User? @relation("DataExportBatchUser", fields: [userId], references: [id], onDelete: SetNull)
@@ -1687,4 +1951,5 @@ model DataExportBatch {
 
   @@index([entityType, createdAt])
   @@index([userId, createdAt])
+  @@index([tenantId])
 }

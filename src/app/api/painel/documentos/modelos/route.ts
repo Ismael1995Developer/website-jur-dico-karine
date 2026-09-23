@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
+import { requireTenantPermission } from "@/lib/tenant/context";
 import { handleApiError } from "@/lib/api";
 import {
   listTemplates,
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 /** GET /api/painel/documentos/modelos — lista de modelos (filtros + paginação). */
 export async function GET(req: NextRequest) {
   try {
-    await requirePermission("documents", "VIEW");
+    const { tenant } = await requireTenantPermission("documents", "VIEW");
     const { searchParams } = new URL(req.url);
 
     const q = searchParams.get("q")?.trim() || undefined;
@@ -26,7 +26,10 @@ export async function GET(req: NextRequest) {
     const onlyActive = searchParams.get("onlyActive") === "true";
     const page = Math.max(1, Number(searchParams.get("page")) || 1);
 
-    const result = await listTemplates({ q, type, area, onlyActive, page });
+    const result = await listTemplates(
+      { q, type, area, onlyActive, page },
+      tenant.tenantId,
+    );
     return NextResponse.json(result);
   } catch (error) {
     return handleApiError(error);
@@ -36,7 +39,10 @@ export async function GET(req: NextRequest) {
 /** POST /api/painel/documentos/modelos — cria um modelo. */
 export async function POST(req: NextRequest) {
   try {
-    const { user } = await requirePermission("documents", "CREATE");
+    const { user, tenant } = await requireTenantPermission(
+      "documents",
+      "CREATE",
+    );
     const body = await req.json();
 
     const parsed = createTemplateSchema.safeParse(body);
@@ -47,7 +53,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const template = await createTemplate(parsed.data, user.id);
+    const template = await createTemplate(
+      parsed.data,
+      tenant.tenantId,
+      user.id,
+    );
     return NextResponse.json({ template }, { status: 201 });
   } catch (error) {
     return handleApiError(error);

@@ -540,9 +540,13 @@ export const clientAdapter: EntityAdapter<
     );
   },
 
+  // Fase 1.2: importação/exportação em massa ainda não migrada para tenant
+  // context (fora do escopo da onda MT-1, é a onda MT-4) — `null` preserva o
+  // comportamento atual, registrado em docs/legispro/FASE_1_2_EXECUCAO.md.
   async create(input, actorId) {
     return createClient(
       input as unknown as Parameters<typeof createClient>[0],
+      null,
       actorId,
     );
   },
@@ -551,19 +555,19 @@ export const clientAdapter: EntityAdapter<
     // client-repository não audita update internamente (só Acordos fazem
     // isso hoje) — a auditoria IMPORT_UPDATE é gravada pelo row-processor.
     void actorId;
-    return updateClient(id, input as Parameters<typeof updateClient>[1]);
+    return updateClient(id, null, input as Parameters<typeof updateClient>[2]);
   },
 
   async getById(id) {
-    return getClient(id);
+    return getClient(id, null);
   },
 
   async countDependents(id) {
-    return countClientDependents(id);
+    return countClientDependents(id, null);
   },
 
   async remove(id, actorId) {
-    await deleteClient(id, actorId);
+    await deleteClient(id, null, actorId);
   },
 
   toExportRow(record: ClientDTO): Record<string, unknown> {

@@ -7,20 +7,19 @@ import { NextRequest } from "next/server";
  * `attendances:CREATE` de verdade. O DELETE (`[id]/route.ts`) continua em
  * `requireAdmin` de propósito (mesmo padrão do BUG-015/BUG-010: papel legado
  * ADMIN é mecanismo de recuperação, não parte deste bug).
+ *
+ * Fase 1.2: a rota chama `requireTenantPermission` (não mais
+ * `requirePermission` direto).
  */
 
-const authMock = vi.hoisted(() => {
-  class FakeAuthError extends Error {
-    status: number;
-    constructor(message: string, status = 401) {
-      super(message);
-      this.status = status;
-    }
-  }
-  return { requirePermission: vi.fn(), AuthError: FakeAuthError };
-});
-vi.mock("@/lib/auth", () => authMock);
-const { AuthError: FakeAuthError } = authMock;
+function makeAuthError(message: string, status = 401): Error {
+  const err = new Error(message) as Error & { status: number };
+  err.status = status;
+  return err;
+}
+
+const tenantMock = vi.hoisted(() => ({ requireTenantPermission: vi.fn() }));
+vi.mock("@/lib/tenant/context", () => tenantMock);
 
 const repoMock = vi.hoisted(() => ({
   listAttendances: vi.fn(),
@@ -29,6 +28,23 @@ const repoMock = vi.hoisted(() => ({
 vi.mock("@/lib/atendimentos/repository", () => repoMock);
 
 const { GET, POST } = await import("./route");
+
+const TENANT = {
+  tenantId: "t1",
+  tenantSlug: "t1",
+  tenantName: "Tenant 1",
+  membershipId: "m1",
+  membershipRole: "owner",
+};
+
+function ctx(userId: number, scope: string) {
+  return {
+    user: { id: userId },
+    scope,
+    tenant: TENANT,
+    scopeCtx: { userId, departmentPeerIds: [] },
+  };
+}
 
 function makeGetRequest() {
   return new NextRequest("http://localhost/api/painel/atendimentos");
@@ -48,12 +64,12 @@ describe("GET/POST /api/painel/atendimentos — RBAC (BUG-003)", () => {
   });
 
   it("401 quando não autenticado", async () => {
-    authMock.requirePermission.mockRejectedValue(
-      new FakeAuthError("Não autenticado", 401),
+    tenantMock.requireTenantPermission.mockRejectedValue(
+      makeAuthError("Não autenticado", 401),
     );
     const res = await GET(makeGetRequest());
     expect(res.status).toBe(401);
-    expect(authMock.requirePermission).toHaveBeenCalledWith(
+    expect(tenantMock.requireTenantPermission).toHaveBeenCalledWith(
       "attendances",
       "VIEW",
     );
@@ -61,11 +77,8 @@ describe("GET/POST /api/painel/atendimentos — RBAC (BUG-003)", () => {
   });
 
   it("403 quando autenticado mas sem attendances:VIEW", async () => {
-    authMock.requirePermission.mockRejectedValue(
-      new FakeAuthError(
-        "Acesso negado: sem permissão para attendances:view",
-        403,
-      ),
+    tenantMock.requireTenantPermission.mockRejectedValue(
+      makeAuthError("Acesso negado: sem permissão para attendances:view", 403),
     );
     const res = await GET(makeGetRequest());
     expect(res.status).toBe(403);
@@ -73,19 +86,27 @@ describe("GET/POST /api/painel/atendimentos — RBAC (BUG-003)", () => {
   });
 
   it("200 quando o cargo concede attendances:VIEW", async () => {
-    authMock.requirePermission.mockResolvedValue({
-      user: { id: 1 },
-      scope: "ALL",
-    });
+    tenantMock.requireTenantPermission.mockResolvedValue(ctx(1, "ALL"));
     repoMock.listAttendances.mockResolvedValue({ attendances: [], total: 0 });
     const res = await GET(makeGetRequest());
     expect(res.status).toBe(200);
     expect(repoMock.listAttendances).toHaveBeenCalledTimes(1);
   });
 
+  it("lista sempre filtrada pelo tenantId resolvido no servidor", async () => {
+    tenantMock.requireTenantPermission.mockResolvedValue(ctx(1, "ALL"));
+    repoMock.listAttendances.mockResolvedValue({ attendances: [], total: 0 });
+    await GET(makeGetRequest());
+    expect(repoMock.listAttendances).toHaveBeenCalledWith(
+      expect.any(Object),
+      "t1",
+      undefined,
+    );
+  });
+
   it("POST 403 quando falta attendances:CREATE — não chega a criar", async () => {
-    authMock.requirePermission.mockRejectedValue(
-      new FakeAuthError(
+    tenantMock.requireTenantPermission.mockRejectedValue(
+      makeAuthError(
         "Acesso negado: sem permissão para attendances:create",
         403,
       ),
@@ -93,5 +114,16 @@ describe("GET/POST /api/painel/atendimentos — RBAC (BUG-003)", () => {
     const res = await POST(makePostRequest({ area: "trabalhista" }));
     expect(res.status).toBe(403);
     expect(repoMock.createAttendance).not.toHaveBeenCalled();
+  });
+
+  it("POST cria com o tenantId resolvido no servidor", async () => {
+    tenantMock.requireTenantPermission.mockResolvedValue(ctx(1, "ALL"));
+    repoMock.createAttendance.mockResolvedValue({ id: 1 });
+    await POST(makePostRequest({ clientId: 1, area: "trabalhista" }));
+    expect(repoMock.createAttendance).toHaveBeenCalledWith(
+      expect.any(Object),
+      "t1",
+      1,
+    );
   });
 });

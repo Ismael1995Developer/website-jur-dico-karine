@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin, requirePermission } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
+import {
+  requireTenantPermission,
+  resolveTenantContext,
+} from "@/lib/tenant/context";
 import { handleApiError } from "@/lib/api";
 import {
   getTemplate,
@@ -16,9 +20,9 @@ type Params = { params: Promise<{ id: string }> };
 /** GET /api/painel/documentos/modelos/[id] — um modelo. */
 export async function GET(_req: NextRequest, { params }: Params) {
   try {
-    await requirePermission("documents", "VIEW");
+    const { tenant } = await requireTenantPermission("documents", "VIEW");
     const { id } = await params;
-    const template = await getTemplate(Number(id));
+    const template = await getTemplate(Number(id), tenant.tenantId);
     if (!template) {
       return NextResponse.json(
         { error: "Modelo não encontrado." },
@@ -34,7 +38,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 /** PATCH /api/painel/documentos/modelos/[id] — edita (inclui ativar/desativar). */
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
-    await requirePermission("documents", "EDIT");
+    const { tenant } = await requireTenantPermission("documents", "EDIT");
     const { id } = await params;
     const body = await req.json();
 
@@ -46,7 +50,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       );
     }
 
-    const template = await updateTemplate(Number(id), parsed.data);
+    const template = await updateTemplate(
+      Number(id),
+      tenant.tenantId,
+      parsed.data,
+    );
     return NextResponse.json({ template });
   } catch (error) {
     return handleApiError(error);
@@ -56,9 +64,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 /** DELETE /api/painel/documentos/modelos/[id] — exclui o modelo (admin). */
 export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
+    const tenant = await resolveTenantContext(admin.id);
     const { id } = await params;
-    await deleteTemplate(Number(id));
+    await deleteTemplate(Number(id), tenant.tenantId);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error);

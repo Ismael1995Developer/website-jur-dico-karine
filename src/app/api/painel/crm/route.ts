@@ -1,12 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/auth";
-import { getDepartmentPeerIds } from "@/lib/permissions/repository";
-import {
-  leadScopeWhere,
-  type ScopeContext,
-} from "@/lib/permissions/scope-filters";
+import { requireTenantPermission } from "@/lib/tenant/context";
+import { leadScopeWhere } from "@/lib/permissions/scope-filters";
 import { handleApiError } from "@/lib/api";
 
 export const runtime = "nodejs";
@@ -17,7 +13,10 @@ const PAGE_SIZE = 20;
 /** GET /api/painel/crm — lista paginada de leads com filtros + estatísticas. */
 export async function GET(req: NextRequest) {
   try {
-    const { user, scope } = await requirePermission("crm", "VIEW");
+    const { tenant, scope, scopeCtx } = await requireTenantPermission(
+      "crm",
+      "VIEW",
+    );
 
     const { searchParams } = new URL(req.url);
     const temperature = searchParams.get("temperature") || undefined;
@@ -27,7 +26,7 @@ export async function GET(req: NextRequest) {
     const includeBots = searchParams.get("includeBots") === "true";
     const page = Math.max(1, Number(searchParams.get("page")) || 1);
 
-    const where: Prisma.LeadWhereInput = {};
+    const where: Prisma.LeadWhereInput = { tenantId: tenant.tenantId };
     if (temperature) where.temperature = temperature;
     if (status) where.status = status;
     if (!includeBots) where.isBot = false;
@@ -52,17 +51,12 @@ export async function GET(req: NextRequest) {
 
     // Escopo (Rodada RBAC AÇÃO+ESCOPO): filtra na própria query — nunca
     // busca tudo pra esconder depois no frontend.
-    const ctx: ScopeContext = {
-      userId: user.id,
-      departmentPeerIds:
-        scope === "DEPARTMENT" ? await getDepartmentPeerIds(user.id) : [],
-    };
-    const scoped = leadScopeWhere(scope, ctx);
+    const scoped = leadScopeWhere(scope, scopeCtx);
     if (scoped) Object.assign(where, scoped);
 
     const statsWhere: Prisma.LeadWhereInput = includeBots
-      ? {}
-      : { isBot: false };
+      ? { tenantId: tenant.tenantId }
+      : { tenantId: tenant.tenantId, isBot: false };
     if (scoped) Object.assign(statsWhere, scoped);
 
     const [total, rows, tempGroups] = await Promise.all([

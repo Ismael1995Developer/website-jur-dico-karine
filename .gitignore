@@ -217,6 +217,10 @@ docs/*
 # Plano de extração site-only da Karine (Fase de organização local) —
 # referência de produto, não nota de trabalho — versionada
 !docs/KARINE_SITE_ONLY_PLAN.md
+# Documentação oficial do produto LegisPro (arquitetura/plano mestre) —
+# referência de produto, não nota de trabalho — versionada
+!docs/legispro/
+!docs/legispro/*
 
 #scripts
 scripts/*
@@ -227,6 +231,12 @@ scripts/*
 # Scripts do `make check`/`make ship`
 !scripts/check-all.sh
 !scripts/ship.sh
+# Scripts de migração LegisPro (Fase 1.1) — mesmo artefato que rodará contra
+# produção quando o cutover for autorizado (ver docs/legispro/MIGRACAO_KARINE.md);
+# não geram dado sensível no repo, só código, e têm trava de segurança própria
+# contra rodar fora do banco paralelo.
+!scripts/legispro-migration/
+!scripts/legispro-migration/*
 
 #modules
 modules/*

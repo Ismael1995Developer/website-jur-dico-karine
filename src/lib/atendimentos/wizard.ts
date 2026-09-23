@@ -121,7 +121,10 @@ export async function runAttendanceWizard(
       } catch (error) {
         throw toWizardError(error, "cliente");
       }
-      const created = await createClient(clientData, userId, tx);
+      // Fase 1.2: wizard ainda não migrado para tenant context (fora do
+      // escopo da onda MT-1) — `null` preserva o comportamento atual,
+      // registrado em docs/legispro/FASE_1_2_EXECUCAO.md.
+      const created = await createClient(clientData, null, userId, tx);
       clientId = created.id;
     }
 
@@ -137,7 +140,9 @@ export async function runAttendanceWizard(
       } catch (error) {
         throw toWizardError(error, "processo");
       }
-      const created = await createProcess(processData, userId, tx);
+      // Fase 1.2: wizard ainda não migrado para tenant context — `null`
+      // preserva o comportamento atual.
+      const created = await createProcess(processData, null, userId, tx);
       processId = created.id;
     }
 
@@ -153,7 +158,9 @@ export async function runAttendanceWizard(
       } catch (error) {
         throw toWizardError(error, "honorários");
       }
-      await createEntries(entryData, userId, tx);
+      // Fase 1.2: wizard ainda não migrado para tenant context — `null`
+      // preserva o comportamento atual.
+      await createEntries(entryData, null, userId, tx);
     }
 
     // ---- 4) Atendimento ----
@@ -167,7 +174,9 @@ export async function runAttendanceWizard(
     } catch (error) {
       throw toWizardError(error, "atendimento");
     }
-    const attendance = await createAttendance(attendanceData, userId, tx);
+    // Fase 1.2: wizard ainda não migrado para tenant context (fora do
+    // escopo da onda MT-1) — `null` preserva o comportamento atual.
+    const attendance = await createAttendance(attendanceData, null, userId, tx);
 
     return { clientId, processId, attendanceId: attendance.id };
   });

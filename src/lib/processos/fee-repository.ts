@@ -24,17 +24,33 @@ export class FeeError extends Error {
   }
 }
 
-async function ensureProcess(processId: number): Promise<void> {
-  const exists = await prisma.process.findUnique({
-    where: { id: processId },
+/**
+ * Fase 1.2C — todo Honorário/Sucumbência é sub-recurso de `Process` (HERDA,
+ * sem `tenantId` próprio — ver docs/legispro/TENANT_CONTEXT.md seção 3).
+ * `assertProcessTenant` é o ÚNICO ponto de entrada que resolve o `processId`
+ * de fora — TODA função exportada deste arquivo chama esta função antes de
+ * qualquer query em FeeConfiguration/SuccumbencyFee, para nunca operar sobre
+ * um `processId` que já não tenha sido comprovado do tenant certo. Exportada
+ * porque `parceiros/repository.ts` (ProcessPartnerLawyer, também HERDA de
+ * Process) reaproveita a MESMA checagem em vez de duplicar.
+ */
+export async function assertProcessTenant(
+  processId: number,
+  tenantId: string,
+): Promise<void> {
+  const exists = await prisma.process.findFirst({
+    where: { id: processId, tenantId },
     select: { id: true },
   });
   if (!exists) throw new FeeError("Processo não encontrado", 404);
 }
 
-async function getClaimValue(processId: number): Promise<number> {
-  const process = await prisma.process.findUnique({
-    where: { id: processId },
+async function getClaimValue(
+  processId: number,
+  tenantId: string,
+): Promise<number> {
+  const process = await prisma.process.findFirst({
+    where: { id: processId, tenantId },
     select: { claimValue: true },
   });
   return decimalToNumberOrNull(process?.claimValue) ?? 0;
@@ -93,23 +109,26 @@ function toFeeDTO(
 
 export async function listFeeConfigurations(
   processId: number,
+  tenantId: string,
 ): Promise<FeeConfigurationDTO[]> {
+  await assertProcessTenant(processId, tenantId);
   const [rows, claimValue] = await Promise.all([
     prisma.feeConfiguration.findMany({
       where: { processId },
       orderBy: { createdAt: "asc" },
     }),
-    getClaimValue(processId),
+    getClaimValue(processId, tenantId),
   ]);
   return rows.map((row) => toFeeDTO(row, claimValue));
 }
 
 export async function createFeeConfiguration(
   processId: number,
+  tenantId: string,
   input: FeeConfigurationCreateInput,
   actorId?: number,
 ): Promise<FeeConfigurationDTO> {
-  await ensureProcess(processId);
+  await assertProcessTenant(processId, tenantId);
   const row = await prisma.feeConfiguration.create({
     data: {
       processId,
@@ -140,15 +159,17 @@ export async function createFeeConfiguration(
       changes: input,
     });
   }
-  return toFeeDTO(row, await getClaimValue(processId));
+  return toFeeDTO(row, await getClaimValue(processId, tenantId));
 }
 
 export async function updateFeeConfiguration(
   processId: number,
   feeId: number,
+  tenantId: string,
   input: FeeConfigurationUpdateInput,
   actorId?: number,
 ): Promise<FeeConfigurationDTO> {
+  await assertProcessTenant(processId, tenantId);
   const existing = await prisma.feeConfiguration.findFirst({
     where: { id: feeId, processId },
   });
@@ -175,14 +196,16 @@ export async function updateFeeConfiguration(
       changes: input,
     });
   }
-  return toFeeDTO(row, await getClaimValue(processId));
+  return toFeeDTO(row, await getClaimValue(processId, tenantId));
 }
 
 export async function deleteFeeConfiguration(
   processId: number,
   feeId: number,
+  tenantId: string,
   actorId?: number,
 ): Promise<void> {
+  await assertProcessTenant(processId, tenantId);
   const existing = await prisma.feeConfiguration.findFirst({
     where: { id: feeId, processId },
   });
@@ -203,10 +226,14 @@ export async function deleteFeeConfiguration(
 /** Honorários brutos ESTIMADOS pelo cadastro de honorários do processo —
  * soma das configurações ativas. Recorrente sem quantidade definida de
  * cobranças conta só 1 período (chão conservador; não há como prever "para
- * sempre"). Nunca é um valor faturado. */
-async function computeEstimatedFees(processId: number): Promise<number> {
+ * sempre"). Nunca é um valor faturado. Helper privado — quem entra de fora
+ * é `computeContractualFeeBase`, que já validou o tenant. */
+async function computeEstimatedFees(
+  processId: number,
+  tenantId: string,
+): Promise<number> {
   const [claimValue, fees] = await Promise.all([
-    getClaimValue(processId),
+    getClaimValue(processId, tenantId),
     prisma.feeConfiguration.findMany({ where: { processId, active: true } }),
   ]);
   return fees.reduce((sum, fee) => {
@@ -227,14 +254,20 @@ async function computeEstimatedFees(processId: number): Promise<number> {
 
 /** Honorários contratuais que o processo tem EFETIVAMENTE acordados — soma
  * do `feeAmount` das parcelas de acordo ainda vigentes (parcela cancelada no
- * Financeiro não conta; parcela paga conta, é histórico real). */
-async function computeAgreementFees(processId: number): Promise<{
+ * Financeiro não conta; parcela paga conta, é histórico real).
+ * `AgreementInstallment` não tem `tenantId` próprio (herda de `Agreement`
+ * — ver comentário no topo do arquivo) — por isso o filtro vai na relação
+ * `agreement: { processId, tenantId }`, nunca só `{ processId }`. */
+async function computeAgreementFees(
+  processId: number,
+  tenantId: string,
+): Promise<{
   total: number;
   installmentCount: number;
 }> {
   const rows = await prisma.agreementInstallment.findMany({
     where: {
-      agreement: { processId },
+      agreement: { processId, tenantId },
       financialEntry: { canceledAt: null },
     },
     select: { feeAmount: true },
@@ -270,10 +303,12 @@ export interface ContractualFeeBase {
  */
 export async function computeContractualFeeBase(
   processId: number,
+  tenantId: string,
 ): Promise<ContractualFeeBase> {
+  await assertProcessTenant(processId, tenantId);
   const [estimated, agreement] = await Promise.all([
-    computeEstimatedFees(processId),
-    computeAgreementFees(processId),
+    computeEstimatedFees(processId, tenantId),
+    computeAgreementFees(processId, tenantId),
   ]);
   const replacedByAgreement = agreement.installmentCount > 0;
   return {
@@ -287,8 +322,11 @@ export async function computeContractualFeeBase(
 /** Honorários brutos do processo que valem HOJE — ver
  * `computeContractualFeeBase`. Mantido com a mesma assinatura de antes
  * porque é a base de cálculo da participação dos parceiros. */
-export async function computeGrossFees(processId: number): Promise<number> {
-  const base = await computeContractualFeeBase(processId);
+export async function computeGrossFees(
+  processId: number,
+  tenantId: string,
+): Promise<number> {
+  const base = await computeContractualFeeBase(processId, tenantId);
   return base.effective;
 }
 
@@ -296,14 +334,16 @@ export async function computeGrossFees(processId: number): Promise<number> {
 
 async function resolveSuccumbencyBase(
   processId: number,
+  tenantId: string,
   baseType: string | null,
   manualBaseAmount: number | null,
 ): Promise<number> {
-  if (baseType === "valor_causa") return getClaimValue(processId);
+  if (baseType === "valor_causa") return getClaimValue(processId, tenantId);
   if (baseType === "valor_acordo") {
     const agg = await prisma.financialEntry.aggregate({
       _sum: { amount: true },
       where: {
+        tenantId,
         processId,
         canceledAt: null,
         agreementInstallment: { isNot: null },
@@ -353,11 +393,14 @@ function toSuccumbencyDTO(
 
 export async function getSuccumbencyFee(
   processId: number,
+  tenantId: string,
 ): Promise<SuccumbencyFeeDTO | null> {
+  await assertProcessTenant(processId, tenantId);
   const row = await prisma.succumbencyFee.findUnique({ where: { processId } });
   if (!row) return null;
   const base = await resolveSuccumbencyBase(
     processId,
+    tenantId,
     row.baseType,
     decimalToNumberOrNull(row.manualBaseAmount),
   );
@@ -366,12 +409,14 @@ export async function getSuccumbencyFee(
 
 export async function upsertSuccumbencyFee(
   processId: number,
+  tenantId: string,
   input: SuccumbencyFeeInput,
   actorId?: number,
 ): Promise<SuccumbencyFeeDTO> {
-  await ensureProcess(processId);
+  await assertProcessTenant(processId, tenantId);
   const resolvedBase = await resolveSuccumbencyBase(
     processId,
+    tenantId,
     input.baseType ?? null,
     input.manualBaseAmount ?? null,
   );
@@ -419,7 +464,9 @@ export async function upsertSuccumbencyFee(
  * efetivamente definido, ou a estimativa quando ainda não há definição. */
 export async function computeSuccumbencyBase(
   processId: number,
+  tenantId: string,
 ): Promise<number> {
+  await assertProcessTenant(processId, tenantId);
   const fee = await prisma.succumbencyFee.findUnique({ where: { processId } });
   if (!fee) return 0;
   return (

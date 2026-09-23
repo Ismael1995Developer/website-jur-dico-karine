@@ -26,8 +26,15 @@ async function sumAmount(
   return decimalToNumber(result._sum.amount);
 }
 
+/**
+ * Fase 1.2C — `tenantId` sempre o PRIMEIRO campo do `where`, nunca opcional:
+ * cada chamada abaixo já garantia `type`/`paidAt`/`canceledAt` explicitamente,
+ * agora soma `tenantId` da mesma forma. Nenhum cálculo de receita/despesa
+ * (`officeRevenueAmount`/`officeRevenuePaidAmount`) foi alterado.
+ */
 export async function computeDashboardFinance(
   periods: DashboardPeriods,
+  tenantId: string,
 ): Promise<DashboardFinance> {
   const paidThisMonth = {
     gte: periods.monthStart,
@@ -48,20 +55,22 @@ export async function computeDashboardFinance(
     previstas,
   ] = await Promise.all([
     prisma.financialEntry.findMany({
-      where: { type: "receita", paidAt: null, canceledAt: null },
+      where: { tenantId, type: "receita", paidAt: null, canceledAt: null },
       select: { amount: true, ...officeRevenueRelation },
     }),
     prisma.financialEntry.findMany({
       where: {
+        tenantId,
         type: "receita",
         paidAt: paidThisMonth,
         canceledAt: null,
       },
       select: { amount: true, paidAmount: true, ...officeRevenueRelation },
     }),
-    sumAmount({ type: "despesa", paidAt: null, canceledAt: null }),
+    sumAmount({ tenantId, type: "despesa", paidAt: null, canceledAt: null }),
     prisma.financialEntry.findMany({
       where: {
+        tenantId,
         type: "despesa",
         paidAt: paidThisMonth,
         canceledAt: null,
@@ -73,6 +82,7 @@ export async function computeDashboardFinance(
     }),
     prisma.financialEntry.findMany({
       where: {
+        tenantId,
         type: "receita",
         paidAt: null,
         canceledAt: null,
@@ -85,6 +95,7 @@ export async function computeDashboardFinance(
     // pagamento ou carteira inteira).
     prisma.financialEntry.findMany({
       where: {
+        tenantId,
         type: "receita",
         canceledAt: null,
         dueDate: paidThisMonth,
@@ -132,7 +143,10 @@ const processSelect = {
   },
 } satisfies Prisma.ProcessDefaultArgs;
 
-export async function getDashboard(now = new Date()): Promise<DashboardData> {
+export async function getDashboard(
+  tenantId: string,
+  now = new Date(),
+): Promise<DashboardData> {
   const periods = dashboardPeriods(now);
   const todayRange = {
     gte: periods.todayStart,
@@ -172,69 +186,87 @@ export async function getDashboard(now = new Date()): Promise<DashboardData> {
     mesAcoes,
     mesAcordos,
   ] = await Promise.all([
-    prisma.client.count({ where: { isActive: true } }),
-    prisma.process.count({ where: { status: "em_andamento" } }),
+    prisma.client.count({ where: { tenantId, isActive: true } }),
+    prisma.process.count({ where: { tenantId, status: "em_andamento" } }),
     prisma.deadline.count({
       where: {
+        process: { tenantId },
         completedAt: null,
         dueDate: { gte: periods.todayStart, lt: periods.next7Start },
       },
     }),
     prisma.deadline.count({
-      where: { completedAt: null, dueDate: { lt: periods.todayStart } },
+      where: {
+        process: { tenantId },
+        completedAt: null,
+        dueDate: { lt: periods.todayStart },
+      },
     }),
     prisma.hearing.count({
       where: {
+        process: { tenantId },
         status: "agendada",
         date: { gte: periods.todayStart, lt: periods.next30Start },
       },
     }),
-    prisma.lead.count({ where: { temperature: "hot", isBot: false } }),
-    prisma.booking.count({ where: { status: "NOVO" } }),
-    computeDashboardFinance(periods),
+    prisma.lead.count({
+      where: { tenantId, temperature: "hot", isBot: false },
+    }),
+    prisma.booking.count({ where: { tenantId, status: "NOVO" } }),
+    computeDashboardFinance(periods, tenantId),
     prisma.deadline.findMany({
-      where: { completedAt: null, dueDate: { gte: periods.todayStart } },
+      where: {
+        process: { tenantId },
+        completedAt: null,
+        dueDate: { gte: periods.todayStart },
+      },
       orderBy: { dueDate: "asc" },
       take: 6,
       include: { process: processSelect },
     }),
     prisma.hearing.findMany({
-      where: { status: "agendada", date: { gte: periods.todayStart } },
+      where: {
+        process: { tenantId },
+        status: "agendada",
+        date: { gte: periods.todayStart },
+      },
       orderBy: { date: "asc" },
       take: 5,
       include: { process: processSelect },
     }),
     prisma.booking.findMany({
-      where: { status: "NOVO" },
+      where: { tenantId, status: "NOVO" },
       orderBy: { createdAt: "desc" },
       take: 5,
     }),
     prisma.lead.findMany({
-      where: { temperature: "hot", isBot: false },
+      where: { tenantId, temperature: "hot", isBot: false },
       orderBy: { lastSeenAt: "desc" },
       take: 5,
     }),
     prisma.deadline.count({
-      where: { completedAt: null, dueDate: todayRange },
+      where: { process: { tenantId }, completedAt: null, dueDate: todayRange },
     }),
     prisma.hearing.count({
-      where: { status: "agendada", date: todayRange },
+      where: { process: { tenantId }, status: "agendada", date: todayRange },
     }),
-    prisma.attendance.count({ where: { createdAt: todayRange } }),
+    prisma.attendance.count({ where: { tenantId, createdAt: todayRange } }),
     prisma.booking.count({
       where: {
+        tenantId,
         preferredDate: periods.todayKey,
         status: { in: ["NOVO", "CONFIRMADO"] },
       },
     }),
     prisma.legalAction.count({
-      where: { ...activeAction, dueDate: todayRange },
+      where: { ...activeAction, tenantId, dueDate: todayRange },
     }),
-    prisma.process.count({ where: { status: "pre_protocolo" } }),
+    prisma.process.count({ where: { tenantId, status: "pre_protocolo" } }),
     // Mesma definição de "vencido" de src/lib/reminders/repository.ts
     // (buildWhere com `overdue`): não resolvido e dueAt/snoozedUntil <= agora.
     prisma.entityReminder.count({
       where: {
+        tenantId,
         status: { in: ["PENDING", "SNOOZED"] },
         OR: [
           { status: "PENDING", dueAt: { lte: now } },
@@ -242,11 +274,11 @@ export async function getDashboard(now = new Date()): Promise<DashboardData> {
         ],
       },
     }),
-    prisma.client.count({ where: { createdAt: monthRange } }),
-    prisma.attendance.count({ where: { createdAt: monthRange } }),
-    prisma.process.count({ where: { createdAt: monthRange } }),
-    prisma.legalAction.count({ where: { createdAt: monthRange } }),
-    prisma.agreement.count({ where: { createdAt: monthRange } }),
+    prisma.client.count({ where: { tenantId, createdAt: monthRange } }),
+    prisma.attendance.count({ where: { tenantId, createdAt: monthRange } }),
+    prisma.process.count({ where: { tenantId, createdAt: monthRange } }),
+    prisma.legalAction.count({ where: { tenantId, createdAt: monthRange } }),
+    prisma.agreement.count({ where: { tenantId, createdAt: monthRange } }),
   ]);
 
   return {

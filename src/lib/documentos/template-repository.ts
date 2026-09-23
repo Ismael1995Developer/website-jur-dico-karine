@@ -34,10 +34,11 @@ function toTemplateDTO(t: DocumentTemplate): TemplateDTO {
 
 export async function listTemplates(
   filters: TemplateListFilters,
+  tenantId: string,
 ): Promise<TemplateListResult> {
   const page = Math.max(1, filters.page ?? 1);
 
-  const where: Prisma.DocumentTemplateWhereInput = {};
+  const where: Prisma.DocumentTemplateWhereInput = { tenantId };
   if (filters.type) where.type = filters.type;
   if (filters.area) where.area = filters.area;
   if (filters.onlyActive) where.isActive = true;
@@ -66,13 +67,19 @@ export async function listTemplates(
   };
 }
 
-export async function getTemplate(id: number): Promise<TemplateDTO | null> {
-  const t = await prisma.documentTemplate.findUnique({ where: { id } });
+export async function getTemplate(
+  id: number,
+  tenantId: string,
+): Promise<TemplateDTO | null> {
+  const t = await prisma.documentTemplate.findFirst({
+    where: { id, tenantId },
+  });
   return t ? toTemplateDTO(t) : null;
 }
 
 export async function createTemplate(
   input: TemplateCreateInput,
+  tenantId: string,
   userId?: number,
 ): Promise<TemplateDTO> {
   const t = await prisma.documentTemplate.create({
@@ -84,6 +91,7 @@ export async function createTemplate(
       variables: extractVariableKeys(input.content),
       category: input.category ?? null,
       isActive: input.isActive ?? true,
+      tenantId,
       createdById: userId ?? null,
     },
   });
@@ -92,8 +100,16 @@ export async function createTemplate(
 
 export async function updateTemplate(
   id: number,
+  tenantId: string,
   input: TemplateUpdateInput,
 ): Promise<TemplateDTO> {
+  const owned = await prisma.documentTemplate.findFirst({
+    where: { id, tenantId },
+    select: { id: true },
+  });
+  if (!owned)
+    throw Object.assign(new Error("Modelo não encontrado"), { status: 404 });
+
   const data: Prisma.DocumentTemplateUncheckedUpdateInput = {};
   if (input.name !== undefined) data.name = input.name;
   if (input.type !== undefined) data.type = input.type;
@@ -109,17 +125,21 @@ export async function updateTemplate(
   return toTemplateDTO(t);
 }
 
-export async function deleteTemplate(id: number): Promise<void> {
-  await prisma.documentTemplate.delete({ where: { id } });
+export async function deleteTemplate(
+  id: number,
+  tenantId: string,
+): Promise<void> {
+  await prisma.documentTemplate.deleteMany({ where: { id, tenantId } });
 }
 
 export async function duplicateTemplate(
   id: number,
+  tenantId: string,
   newName: string,
   userId?: number,
 ): Promise<TemplateDTO> {
-  const original = await prisma.documentTemplate.findUniqueOrThrow({
-    where: { id },
+  const original = await prisma.documentTemplate.findFirstOrThrow({
+    where: { id, tenantId },
   });
   const t = await prisma.documentTemplate.create({
     data: {
@@ -130,6 +150,7 @@ export async function duplicateTemplate(
       variables: original.variables,
       category: original.category,
       isActive: original.isActive,
+      tenantId,
       createdById: userId ?? null,
     },
   });
@@ -138,8 +159,15 @@ export async function duplicateTemplate(
 
 export async function setTemplateActive(
   id: number,
+  tenantId: string,
   isActive: boolean,
 ): Promise<TemplateDTO> {
+  const owned = await prisma.documentTemplate.findFirst({
+    where: { id, tenantId },
+    select: { id: true },
+  });
+  if (!owned)
+    throw Object.assign(new Error("Modelo não encontrado"), { status: 404 });
   const t = await prisma.documentTemplate.update({
     where: { id },
     data: { isActive },

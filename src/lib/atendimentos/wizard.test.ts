@@ -74,21 +74,27 @@ describe("runAttendanceWizard — BUG-013", () => {
     });
 
     // Processo recebeu o clientId RESOLVIDO pelo servidor, não algo vindo
-    // pronto do payload (nem existia no payload).
+    // pronto do payload (nem existia no payload). Fase 1.2: `tenantId` é
+    // `null` aqui — wizard ainda não migrado para tenant context (pendência
+    // registrada em docs/legispro/FASE_1_2_EXECUCAO.md).
     expect(createProcess).toHaveBeenCalledWith(
       expect.objectContaining({ clientId: 100 }),
+      null,
       9,
       expect.anything(),
     );
-    // Honorários recebeu clientId E processId injetados.
+    // Honorários recebeu clientId E processId injetados. Fase 1.2:
+    // `tenantId` é `null` — wizard ainda não migrado para tenant context.
     expect(createEntries).toHaveBeenCalledWith(
       expect.objectContaining({ clientId: 100, processId: 200 }),
+      null,
       9,
       expect.anything(),
     );
     // Atendimento recebeu os dois também.
     expect(createAttendance).toHaveBeenCalledWith(
       expect.objectContaining({ clientId: 100, processId: 200 }),
+      null,
       9,
       expect.anything(),
     );

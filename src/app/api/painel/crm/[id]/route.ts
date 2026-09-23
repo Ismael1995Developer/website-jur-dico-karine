@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/auth";
-import { getDepartmentPeerIds } from "@/lib/permissions/repository";
-import {
-  isOwnerInScope,
-  type ScopeContext,
-} from "@/lib/permissions/scope-filters";
+import { requireTenantPermission } from "@/lib/tenant/context";
+import { isOwnerInScope } from "@/lib/permissions/scope-filters";
 import { handleApiError } from "@/lib/api";
 import { LEAD_STATUSES } from "@/lib/crm/types";
 
@@ -14,25 +10,17 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-async function buildScopeContext(
-  userId: number,
-  scope: string,
-): Promise<ScopeContext> {
-  return {
-    userId,
-    departmentPeerIds:
-      scope === "DEPARTMENT" ? await getDepartmentPeerIds(userId) : [],
-  };
-}
-
 /** GET /api/painel/crm/[id] — lead completo + linha do tempo + anotações. */
 export async function GET(_req: NextRequest, { params }: Params) {
   try {
-    const { user, scope } = await requirePermission("crm", "VIEW");
+    const { tenant, scope, scopeCtx } = await requireTenantPermission(
+      "crm",
+      "VIEW",
+    );
     const { id } = await params;
 
-    const lead = await prisma.lead.findUnique({
-      where: { id: Number(id) },
+    const lead = await prisma.lead.findFirst({
+      where: { id: Number(id), tenantId: tenant.tenantId },
       include: {
         events: { orderBy: { occurredAt: "desc" }, take: 100 },
         notes: {
@@ -49,8 +37,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
         { status: 404 },
       );
     }
-    const ctx = await buildScopeContext(user.id, scope);
-    if (!isOwnerInScope(scope, lead.assignedToId, ctx)) {
+    if (!isOwnerInScope(scope, lead.assignedToId, scopeCtx)) {
       return NextResponse.json(
         { error: "Você não tem permissão sobre este lead." },
         { status: 403 },
@@ -86,11 +73,14 @@ export async function GET(_req: NextRequest, { params }: Params) {
 /** PATCH /api/painel/crm/[id] — atualiza status e/ou responsável. */
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
-    const { user, scope } = await requirePermission("crm", "EDIT");
+    const { tenant, scope, scopeCtx } = await requireTenantPermission(
+      "crm",
+      "EDIT",
+    );
     const { id } = await params;
 
-    const existing = await prisma.lead.findUnique({
-      where: { id: Number(id) },
+    const existing = await prisma.lead.findFirst({
+      where: { id: Number(id), tenantId: tenant.tenantId },
       select: { assignedToId: true },
     });
     if (!existing) {
@@ -99,8 +89,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         { status: 404 },
       );
     }
-    const ctx = await buildScopeContext(user.id, scope);
-    if (!isOwnerInScope(scope, existing.assignedToId, ctx)) {
+    if (!isOwnerInScope(scope, existing.assignedToId, scopeCtx)) {
       return NextResponse.json(
         { error: "Você não tem permissão sobre este lead." },
         { status: 403 },

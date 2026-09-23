@@ -15,6 +15,7 @@ import { getChannelPerformance } from "./repository";
 import { resolveRentabilidadePeriod } from "./period";
 
 const range = resolveRentabilidadePeriod({ kind: "year", year: 2026 });
+const TENANT = "karine";
 
 function metaRevenueRow(clientId: number) {
   // Épico 53: acordo bruto R$20.000, mas a receita do escritório (o que a
@@ -48,7 +49,7 @@ describe("getChannelPerformance — Meta spend blending (Épico 21/52/53)", () =
     ]);
     prismaMock.financialEntry.findMany.mockResolvedValue([metaRevenueRow(1)]);
 
-    const rows = await getChannelPerformance(range);
+    const rows = await getChannelPerformance(range, TENANT);
     const meta = rows.find((r) => r.channel === "META_ADS");
 
     expect(meta?.investimento).toBe(1_000);
@@ -69,7 +70,7 @@ describe("getChannelPerformance — Meta spend blending (Épico 21/52/53)", () =
     prismaMock.client.findMany.mockResolvedValue([]);
     prismaMock.financialEntry.findMany.mockResolvedValue([]);
 
-    const rows = await getChannelPerformance(range);
+    const rows = await getChannelPerformance(range, TENANT);
     const meta = rows.find((r) => r.channel === "META_ADS");
     const google = rows.find((r) => r.channel === "GOOGLE_ADS");
 
@@ -90,7 +91,7 @@ describe("getChannelPerformance — Meta spend blending (Épico 21/52/53)", () =
     ]);
     prismaMock.financialEntry.findMany.mockResolvedValue([metaRevenueRow(1)]);
 
-    const rows = await getChannelPerformance(range);
+    const rows = await getChannelPerformance(range, TENANT);
     const meta = rows.find((r) => r.channel === "META_ADS");
 
     expect(meta?.cpl).toBe(20); // 200/10
@@ -115,12 +116,37 @@ describe("getChannelPerformance — Meta spend blending (Épico 21/52/53)", () =
     ]);
     prismaMock.financialEntry.findMany.mockResolvedValue([metaRevenueRow(2)]);
 
-    const rows = await getChannelPerformance(range);
+    const rows = await getChannelPerformance(range, TENANT);
     const indicacao = rows.find((r) => r.channel === "INDICACAO");
 
     expect(indicacao?.investimento).toBe(500); // o valor aparece...
     expect(indicacao?.cpl).toBeNull(); // ...mas nenhuma métrica de canal pago é inventada
     expect(indicacao?.cac).toBeNull();
     expect(indicacao?.roas).toBeNull();
+  });
+
+  it("Fase 1.2C: toda query é filtrada por tenantId", async () => {
+    prismaMock.marketingInvestment.groupBy.mockResolvedValue([]);
+    prismaMock.marketingCampaignInsight.aggregate.mockResolvedValue({
+      _sum: { spend: null },
+    });
+    prismaMock.client.findMany.mockResolvedValue([
+      { id: 1, acquisitionChannel: "META_ADS", convertedFromLeadId: null },
+    ]);
+    prismaMock.financialEntry.findMany.mockResolvedValue([metaRevenueRow(1)]);
+
+    await getChannelPerformance(range, TENANT);
+
+    for (const mockFn of [
+      prismaMock.marketingInvestment.groupBy,
+      prismaMock.lead.groupBy,
+      prismaMock.client.findMany,
+      prismaMock.financialEntry.findMany,
+      prismaMock.contract.findMany,
+    ]) {
+      for (const call of mockFn.mock.calls) {
+        expect(call[0].where).toMatchObject({ tenantId: TENANT });
+      }
+    }
   });
 });

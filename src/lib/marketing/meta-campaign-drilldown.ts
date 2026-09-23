@@ -42,12 +42,15 @@ function emptyRow(
 
 export async function getMetaCampaignDrillDown(
   campaignId: number,
+  tenantId: string,
   level: "adset" | "ad",
   since: string,
   until: string,
 ): Promise<MetaCampaignDrillDownRow[]> {
-  const campaign = await prisma.marketingCampaign.findUnique({
-    where: { id: campaignId },
+  // Fase 1.2C — IDOR corrigido: findFirst({ id, adAccount: { tenantId } }),
+  // antes findUnique({ id }) cru (campaignId vem direto da rota).
+  const campaign = await prisma.marketingCampaign.findFirst({
+    where: { id: campaignId, adAccount: { tenantId } },
     select: { externalCampaignId: true },
   });
   if (!campaign) return [];

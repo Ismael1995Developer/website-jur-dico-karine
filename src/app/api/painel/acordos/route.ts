@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
-import { getDepartmentPeerIds } from "@/lib/permissions/repository";
+import { requireTenantPermission } from "@/lib/tenant/context";
 import { agreementScopeWhere } from "@/lib/permissions/scope-filters";
 import { handleApiError } from "@/lib/api";
 import { createAgreement, listAgreements } from "@/lib/acordos/repository";
@@ -14,7 +13,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const { user, scope } = await requirePermission("agreements", "VIEW");
+    const { tenant, scope, scopeCtx } = await requireTenantPermission(
+      "agreements",
+      "VIEW",
+    );
     const raw = Object.fromEntries(new URL(req.url).searchParams.entries());
     const parsed = agreementFiltersSchema.safeParse(raw);
     if (!parsed.success) {
@@ -23,12 +25,11 @@ export async function GET(req: NextRequest) {
         { status: 400 },
       );
     }
-    const departmentPeerIds =
-      scope === "DEPARTMENT" ? await getDepartmentPeerIds(user.id) : [];
     return NextResponse.json(
       await listAgreements(
         parsed.data,
-        agreementScopeWhere(scope, { userId: user.id, departmentPeerIds }),
+        tenant.tenantId,
+        agreementScopeWhere(scope, scopeCtx),
       ),
     );
   } catch (error) {
@@ -38,7 +39,10 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { user } = await requirePermission("agreements", "CREATE");
+    const { user, tenant } = await requireTenantPermission(
+      "agreements",
+      "CREATE",
+    );
     const parsed = createAgreementSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json(
@@ -46,7 +50,11 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
-    const agreement = await createAgreement(parsed.data, user.id);
+    const agreement = await createAgreement(
+      parsed.data,
+      tenant.tenantId,
+      user.id,
+    );
     return NextResponse.json({ agreement }, { status: 201 });
   } catch (error) {
     return handleApiError(error);

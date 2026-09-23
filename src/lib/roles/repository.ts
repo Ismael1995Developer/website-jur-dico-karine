@@ -123,7 +123,7 @@ export async function createRole(
   input: CreateRoleInput,
   actorId: number,
 ): Promise<RoleDTO> {
-  const existing = await prisma.role.findUnique({
+  const existing = await prisma.role.findFirst({
     where: { name: input.name },
   });
   if (existing) throw new RoleError("Já existe um cargo com este nome.", 409);

@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import {
+  assertProcessTenant,
   computeContractualFeeBase,
   computeGrossFees,
   computeSuccumbencyBase,
@@ -59,11 +60,13 @@ function toLawyerDTO(l: {
 }
 
 export async function listLawyers(
+  tenantId: string,
   q?: string,
   activeOnly = true,
 ): Promise<LawyerDTO[]> {
   const lawyers = await prisma.lawyer.findMany({
     where: {
+      tenantId,
       ...(activeOnly ? { active: true } : {}),
       ...(q
         ? {
@@ -82,6 +85,7 @@ export async function listLawyers(
 
 export async function createLawyer(
   input: LawyerCreateInput,
+  tenantId: string,
   actorId?: number,
 ): Promise<LawyerDTO> {
   const lawyer = await prisma.lawyer.create({
@@ -91,6 +95,7 @@ export async function createLawyer(
       email: input.email ?? null,
       phone: input.phone ?? null,
       notes: input.notes ?? null,
+      tenantId,
     },
   });
   if (actorId) {
@@ -107,10 +112,11 @@ export async function createLawyer(
 
 export async function updateLawyer(
   id: number,
+  tenantId: string,
   input: LawyerUpdateInput,
   actorId?: number,
 ): Promise<LawyerDTO> {
-  const existing = await prisma.lawyer.findUnique({ where: { id } });
+  const existing = await prisma.lawyer.findFirst({ where: { id, tenantId } });
   if (!existing)
     throw new PartnerError("Advogado parceiro não encontrado", 404);
   const lawyer = await prisma.lawyer.update({ where: { id }, data: input });
@@ -186,15 +192,17 @@ async function toPartnerDTO(
 
 export async function listPartnerLawyers(
   processId: number,
+  tenantId: string,
 ): Promise<ProcessPartnerLawyerDTO[]> {
+  await assertProcessTenant(processId, tenantId);
   const [rows, contractualBase, succumbencyBase] = await Promise.all([
     prisma.processPartnerLawyer.findMany({
       where: { processId },
       include: partnerInclude,
       orderBy: { createdAt: "asc" },
     }),
-    computeGrossFees(processId),
-    computeSuccumbencyBase(processId),
+    computeGrossFees(processId, tenantId),
+    computeSuccumbencyBase(processId, tenantId),
   ]);
   return Promise.all(
     rows.map((row) => toPartnerDTO(row, contractualBase, succumbencyBase)),
@@ -203,10 +211,11 @@ export async function listPartnerLawyers(
 
 export async function financialSummary(
   processId: number,
+  tenantId: string,
 ): Promise<PartnerFinancialSummary> {
   const [partners, feeBase] = await Promise.all([
-    listPartnerLawyers(processId),
-    computeContractualFeeBase(processId),
+    listPartnerLawyers(processId, tenantId),
+    computeContractualFeeBase(processId, tenantId),
   ]);
   const partnerShare = partners.reduce((sum, p) => sum + p.estimatedShare, 0);
   return {
@@ -221,16 +230,15 @@ export async function financialSummary(
 
 export async function createPartnerLawyer(
   processId: number,
+  tenantId: string,
   input: PartnerLawyerCreateInput,
   actorId?: number,
 ): Promise<ProcessPartnerLawyerDTO> {
-  const process = await prisma.process.findUnique({
-    where: { id: processId },
-    select: { id: true },
-  });
-  if (!process) throw new PartnerError("Processo não encontrado", 404);
-  const lawyer = await prisma.lawyer.findUnique({
-    where: { id: input.lawyerId },
+  // Fase 1.2O: Process E Lawyer precisam ser do MESMO tenant — FK sozinha
+  // não garante isso (ambos são TENANT DIRETO, checados separadamente).
+  await assertProcessTenant(processId, tenantId);
+  const lawyer = await prisma.lawyer.findFirst({
+    where: { id: input.lawyerId, tenantId },
   });
   if (!lawyer) throw new PartnerError("Advogado parceiro não encontrado", 404);
 
@@ -273,8 +281,8 @@ export async function createPartnerLawyer(
     });
   }
   const [contractualBase, succumbencyBase] = await Promise.all([
-    computeGrossFees(processId),
-    computeSuccumbencyBase(processId),
+    computeGrossFees(processId, tenantId),
+    computeSuccumbencyBase(processId, tenantId),
   ]);
   return toPartnerDTO(created, contractualBase, succumbencyBase);
 }
@@ -282,9 +290,11 @@ export async function createPartnerLawyer(
 export async function updatePartnerLawyer(
   processId: number,
   partnerId: number,
+  tenantId: string,
   input: PartnerLawyerUpdateInput,
   actorId?: number,
 ): Promise<ProcessPartnerLawyerDTO> {
+  await assertProcessTenant(processId, tenantId);
   const existing = await prisma.processPartnerLawyer.findFirst({
     where: { id: partnerId, processId },
   });
@@ -330,8 +340,8 @@ export async function updatePartnerLawyer(
     });
   }
   const [contractualBase, succumbencyBase] = await Promise.all([
-    computeGrossFees(processId),
-    computeSuccumbencyBase(processId),
+    computeGrossFees(processId, tenantId),
+    computeSuccumbencyBase(processId, tenantId),
   ]);
   return toPartnerDTO(updated, contractualBase, succumbencyBase);
 }
@@ -339,8 +349,10 @@ export async function updatePartnerLawyer(
 export async function deletePartnerLawyer(
   processId: number,
   partnerId: number,
+  tenantId: string,
   actorId?: number,
 ): Promise<void> {
+  await assertProcessTenant(processId, tenantId);
   const existing = await prisma.processPartnerLawyer.findFirst({
     where: { id: partnerId, processId },
   });
@@ -362,9 +374,11 @@ export async function deletePartnerLawyer(
 export async function createPartnerPayout(
   processId: number,
   partnerId: number,
+  tenantId: string,
   input: { amount: number; dueDate: string; notes?: string },
   actorId?: number,
 ): Promise<{ id: number }> {
+  await assertProcessTenant(processId, tenantId);
   const partner = await prisma.processPartnerLawyer.findFirst({
     where: { id: partnerId, processId },
     include: {
@@ -385,6 +399,7 @@ export async function createPartnerPayout(
       clientId: partner.process.clientId,
       processId,
       partnerLawyerId: partnerId,
+      tenantId,
       createdById: actorId ?? null,
     },
   });

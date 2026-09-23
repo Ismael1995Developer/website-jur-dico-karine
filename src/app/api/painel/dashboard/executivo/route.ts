@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
+import { requireTenantPermission } from "@/lib/tenant/context";
 import { handleApiError } from "@/lib/api";
 import { getExecutiveDashboard } from "@/lib/dashboard/executive-repository";
 import { executivePeriodQuerySchema } from "@/lib/dashboard/validation";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  * filtro global de período (?kind=month|quarter|year&year=&month=&quarter=). */
 export async function GET(req: NextRequest) {
   try {
-    await requirePermission("dashboard", "VIEW");
+    const { tenant } = await requireTenantPermission("dashboard", "VIEW");
     const raw = Object.fromEntries(new URL(req.url).searchParams.entries());
     const parsed = executivePeriodQuerySchema.safeParse(raw);
     if (!parsed.success) {
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
         { status: 400 },
       );
     }
-    const data = await getExecutiveDashboard(parsed.data);
+    const data = await getExecutiveDashboard(parsed.data, tenant.tenantId);
     return NextResponse.json(data, {
       headers: { "Cache-Control": "private, no-store" },
     });

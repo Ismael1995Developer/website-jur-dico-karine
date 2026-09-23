@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireProfitabilityAccess } from "@/lib/auth";
+import { requireTenantPermission } from "@/lib/tenant/context";
 import { handleApiError, parsePositiveId } from "@/lib/api";
 import {
   deleteMarketingInvestment,
@@ -14,7 +14,10 @@ type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
-    const user = await requireProfitabilityAccess();
+    const { user, tenant } = await requireTenantPermission(
+      "profitability",
+      "VIEW",
+    );
     const id = parsePositiveId((await params).id, "Investimento");
     const parsed = updateMarketingInvestmentSchema.safeParse(await req.json());
     if (!parsed.success) {
@@ -25,6 +28,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     }
     const investment = await updateMarketingInvestment(
       id,
+      tenant.tenantId,
       parsed.data,
       user.id,
     );
@@ -36,9 +40,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
 export async function DELETE(req: NextRequest, { params }: Params) {
   try {
-    const user = await requireProfitabilityAccess();
+    const { user, tenant } = await requireTenantPermission(
+      "profitability",
+      "VIEW",
+    );
     const id = parsePositiveId((await params).id, "Investimento");
-    await deleteMarketingInvestment(id, user.id);
+    await deleteMarketingInvestment(id, tenant.tenantId, user.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error);

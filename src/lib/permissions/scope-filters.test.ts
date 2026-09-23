@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  attendanceScopeWhere,
+  clientScopeWhere,
   deadlineScopeWhere,
   hearingScopeWhere,
   isOwnerInScope,
@@ -36,6 +38,46 @@ describe("processScopeWhere", () => {
     const solo: ScopeContext = { userId: 7, departmentPeerIds: [7] };
     expect(processScopeWhere("DEPARTMENT", solo)).toEqual({
       responsibleLawyerId: { in: [7] },
+    });
+  });
+});
+
+describe("clientScopeWhere (Fase 1.2 — conecta Client.responsibleLawyerId ao RBAC)", () => {
+  it("ALL não filtra nada", () => {
+    expect(clientScopeWhere("ALL", ctx)).toBeUndefined();
+  });
+
+  it("DEPARTMENT restringe aos pares do departamento", () => {
+    expect(clientScopeWhere("DEPARTMENT", ctx)).toEqual({
+      responsibleLawyerId: { in: [7, 8, 9] },
+    });
+  });
+
+  it("ASSIGNED/SELF restringem ao próprio usuário", () => {
+    expect(clientScopeWhere("ASSIGNED", ctx)).toEqual({
+      responsibleLawyerId: 7,
+    });
+    expect(clientScopeWhere("SELF", ctx)).toEqual({ responsibleLawyerId: 7 });
+  });
+});
+
+describe("attendanceScopeWhere (Fase 1.2 — conecta Attendance.responsibleLawyerId ao RBAC)", () => {
+  it("ALL não filtra nada", () => {
+    expect(attendanceScopeWhere("ALL", ctx)).toBeUndefined();
+  });
+
+  it("DEPARTMENT restringe aos pares do departamento", () => {
+    expect(attendanceScopeWhere("DEPARTMENT", ctx)).toEqual({
+      responsibleLawyerId: { in: [7, 8, 9] },
+    });
+  });
+
+  it("ASSIGNED/SELF restringem ao próprio usuário", () => {
+    expect(attendanceScopeWhere("ASSIGNED", ctx)).toEqual({
+      responsibleLawyerId: 7,
+    });
+    expect(attendanceScopeWhere("SELF", ctx)).toEqual({
+      responsibleLawyerId: 7,
     });
   });
 });

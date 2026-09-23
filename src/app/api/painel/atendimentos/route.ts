@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
+import { requireTenantPermission } from "@/lib/tenant/context";
+import { attendanceScopeWhere } from "@/lib/permissions/scope-filters";
 import { handleApiError } from "@/lib/api";
 import {
   listAttendances,
@@ -14,7 +15,10 @@ export const dynamic = "force-dynamic";
 /** GET /api/painel/atendimentos — lista de atendimentos (filtros + paginação). */
 export async function GET(req: NextRequest) {
   try {
-    await requirePermission("attendances", "VIEW");
+    const { tenant, scope, scopeCtx } = await requireTenantPermission(
+      "attendances",
+      "VIEW",
+    );
     const { searchParams } = new URL(req.url);
     const clientId = Number(searchParams.get("clientId")) || undefined;
     const area = searchParams.get("area")?.trim() || undefined;
@@ -24,7 +28,11 @@ export async function GET(req: NextRequest) {
     const from = isDateKey(fromParam) ? fromParam : undefined;
     const to = isDateKey(toParam) ? toParam : undefined;
 
-    const result = await listAttendances({ clientId, area, from, to, page });
+    const result = await listAttendances(
+      { clientId, area, from, to, page },
+      tenant.tenantId,
+      attendanceScopeWhere(scope, scopeCtx),
+    );
     return NextResponse.json(result);
   } catch (error) {
     return handleApiError(error);
@@ -34,7 +42,10 @@ export async function GET(req: NextRequest) {
 /** POST /api/painel/atendimentos — registra um atendimento (consulta). */
 export async function POST(req: NextRequest) {
   try {
-    const { user } = await requirePermission("attendances", "CREATE");
+    const { user, tenant } = await requireTenantPermission(
+      "attendances",
+      "CREATE",
+    );
     const body = await req.json();
 
     const parsed = createAttendanceSchema.safeParse(body);
@@ -45,7 +56,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const attendance = await createAttendance(parsed.data, user.id);
+    const attendance = await createAttendance(
+      parsed.data,
+      tenant.tenantId,
+      user.id,
+    );
     return NextResponse.json({ attendance }, { status: 201 });
   } catch (error) {
     return handleApiError(error);

@@ -500,30 +500,33 @@ export const processAdapter: EntityAdapter<
     );
   },
 
+  // Fase 1.2: importação/exportação em massa ainda não migrada para tenant
+  // context (onda MT-4) — `null` preserva o comportamento atual.
   async create(input, actorId) {
     const created = await createProcess(
       input as unknown as Parameters<typeof createProcess>[0],
+      null,
       actorId,
     );
-    return (await getProcessDetail(created.id))!;
+    return (await getProcessDetail(created.id, null))!;
   },
 
   async update(id, input, actorId) {
     void actorId;
-    await updateProcess(id, input as Parameters<typeof updateProcess>[1]);
-    return (await getProcessDetail(id))!;
+    await updateProcess(id, null, input as Parameters<typeof updateProcess>[2]);
+    return (await getProcessDetail(id, null))!;
   },
 
   async getById(id) {
-    return getProcessDetail(id);
+    return getProcessDetail(id, null);
   },
 
   async countDependents(id) {
-    return countProcessDependents(id);
+    return countProcessDependents(id, null);
   },
 
   async remove(id, actorId) {
-    await deleteProcess(id, actorId);
+    await deleteProcess(id, null, actorId);
   },
 
   toExportRow(record: ProcessDetailDTO): Record<string, unknown> {

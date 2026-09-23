@@ -631,9 +631,12 @@ export const agreementAdapter: EntityAdapter<
     return computeFieldChanges(flatExisting, input, FIELD_LABELS);
   },
 
+  // Fase 1.2: importação/exportação em massa ainda não migrada para tenant
+  // context (onda MT-4) — `null` preserva o comportamento atual.
   async create(input, actorId) {
     return createAgreement(
       input as unknown as Parameters<typeof createAgreement>[0],
+      null,
       actorId,
     );
   },
@@ -641,13 +644,14 @@ export const agreementAdapter: EntityAdapter<
   async update(id, input, actorId) {
     return updateAgreement(
       id,
-      input as unknown as Parameters<typeof updateAgreement>[1],
+      null,
+      input as unknown as Parameters<typeof updateAgreement>[2],
       actorId,
     );
   },
 
   async getById(id) {
-    return getAgreement(id);
+    return getAgreement(id, null);
   },
 
   /** Nada referencia Agreement por FK — mas uma parcela já paga/cancelada representa dinheiro que já se moveu; não é seguro reverter silenciosamente. */
@@ -669,7 +673,7 @@ export const agreementAdapter: EntityAdapter<
   },
 
   async remove(id, actorId) {
-    await deleteAgreement(id, actorId);
+    await deleteAgreement(id, null, actorId);
   },
 
   toExportRow(record: AgreementDTO): Record<string, unknown> {

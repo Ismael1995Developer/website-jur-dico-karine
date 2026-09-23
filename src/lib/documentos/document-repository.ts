@@ -48,13 +48,22 @@ function toDocDTO(d: DocWithRels): GeneratedDocDTO {
   };
 }
 
+/**
+ * GeneratedDocument é TENANT HERDADO (não tem coluna própria de tenantId —
+ * ver docs/legispro/MODELO_DE_DADOS_ATUAL.md): isolado via `client: {
+ * tenantId }`, já que `clientId` é obrigatório em todo documento gerado.
+ */
 export async function listGeneratedDocs(
   filters: GeneratedDocListFilters,
+  tenantId: string,
   scopeWhere?: Prisma.GeneratedDocumentWhereInput,
 ): Promise<GeneratedDocListResult> {
   const page = Math.max(1, filters.page ?? 1);
 
-  const where: Prisma.GeneratedDocumentWhereInput = { ...scopeWhere };
+  const where: Prisma.GeneratedDocumentWhereInput = {
+    client: { tenantId },
+    ...scopeWhere,
+  };
   if (filters.clientId) where.clientId = filters.clientId;
   if (filters.processId) where.processId = filters.processId;
   if (filters.type) where.type = filters.type;
@@ -80,9 +89,10 @@ export async function listGeneratedDocs(
 
 export async function getGeneratedDoc(
   id: number,
+  tenantId: string,
 ): Promise<GeneratedDocDTO | null> {
-  const d = await prisma.generatedDocument.findUnique({
-    where: { id },
+  const d = await prisma.generatedDocument.findFirst({
+    where: { id, client: { tenantId } },
     include: relInclude,
   });
   return d ? toDocDTO(d) : null;
@@ -96,9 +106,10 @@ export async function getGeneratedDoc(
  */
 export async function getGeneratedDocOwner(
   id: number,
+  tenantId: string,
 ): Promise<{ processResponsibleLawyerId: number | null } | null> {
-  const d = await prisma.generatedDocument.findUnique({
-    where: { id },
+  const d = await prisma.generatedDocument.findFirst({
+    where: { id, client: { tenantId } },
     select: { process: { select: { responsibleLawyerId: true } } },
   });
   if (!d) return null;
@@ -109,24 +120,31 @@ export async function getGeneratedDocOwner(
  * Gera (e persiste) um documento: carrega modelo + cliente (+ processo),
  * substitui as variáveis e grava o conteúdo final.
  */
+/** Fase 1.2O: template/cliente/processo precisam pertencer ao MESMO tenant —
+ * FK sozinha garante só que existem, nunca que são do mesmo escritório. */
 export async function generateDocument(
   input: GenerateDocumentInput,
+  tenantId: string | null,
   userId?: number,
 ): Promise<GeneratedDocDTO> {
-  const template = await prisma.documentTemplate.findUnique({
-    where: { id: input.templateId },
+  const template = await prisma.documentTemplate.findFirst({
+    where: tenantId
+      ? { id: input.templateId, tenantId }
+      : { id: input.templateId },
   });
   if (!template) throw httpError("Modelo não encontrado.", 404);
 
-  const client = await prisma.client.findUnique({
-    where: { id: input.clientId },
+  const client = await prisma.client.findFirst({
+    where: tenantId ? { id: input.clientId, tenantId } : { id: input.clientId },
   });
   if (!client) throw httpError("Cliente não encontrado.", 404);
 
   let process = null;
   if (input.processId) {
-    process = await prisma.process.findUnique({
-      where: { id: input.processId },
+    process = await prisma.process.findFirst({
+      where: tenantId
+        ? { id: input.processId, tenantId }
+        : { id: input.processId },
     });
     if (!process) throw httpError("Processo não encontrado.", 404);
     if (process.clientId !== client.id) {
@@ -158,6 +176,11 @@ export async function generateDocument(
   return toDocDTO(created);
 }
 
-export async function deleteGeneratedDoc(id: number): Promise<void> {
-  await prisma.generatedDocument.delete({ where: { id } });
+export async function deleteGeneratedDoc(
+  id: number,
+  tenantId: string,
+): Promise<void> {
+  await prisma.generatedDocument.deleteMany({
+    where: { id, client: { tenantId } },
+  });
 }

@@ -56,9 +56,10 @@ function toDTO(row: InvestmentWithRelations): MarketingInvestmentDTO {
 }
 
 export async function listMarketingInvestments(
+  tenantId: string,
   filters: MarketingInvestmentFilters = {},
 ): Promise<MarketingInvestmentDTO[]> {
-  const where: Prisma.MarketingInvestmentWhereInput = {};
+  const where: Prisma.MarketingInvestmentWhereInput = { tenantId };
   if (filters.channel) where.channel = filters.channel;
   // Investimento "ativo no período" = intervalo [startDate,endDate] cruza o
   // período do filtro (não exige que caiba inteiro dentro dele).
@@ -75,9 +76,10 @@ export async function listMarketingInvestments(
 
 export async function getMarketingInvestment(
   id: number,
+  tenantId: string,
 ): Promise<MarketingInvestmentDTO | null> {
-  const row = await prisma.marketingInvestment.findUnique({
-    where: { id },
+  const row = await prisma.marketingInvestment.findFirst({
+    where: { id, tenantId },
     include: investmentInclude,
   });
   return row ? toDTO(row) : null;
@@ -85,10 +87,12 @@ export async function getMarketingInvestment(
 
 export async function createMarketingInvestment(
   input: CreateMarketingInvestmentInput,
+  tenantId: string,
   actorId: number,
 ): Promise<MarketingInvestmentDTO> {
   const row = await prisma.marketingInvestment.create({
     data: {
+      tenantId,
       channel: input.channel,
       campaign: input.campaign ?? null,
       platform: input.platform ?? null,
@@ -114,11 +118,12 @@ export async function createMarketingInvestment(
 
 export async function updateMarketingInvestment(
   id: number,
+  tenantId: string,
   input: UpdateMarketingInvestmentInput,
   actorId: number,
 ): Promise<MarketingInvestmentDTO> {
-  const existing = await prisma.marketingInvestment.findUnique({
-    where: { id },
+  const existing = await prisma.marketingInvestment.findFirst({
+    where: { id, tenantId },
   });
   if (!existing)
     throw new MarketingInvestmentError("Investimento não encontrado", 404);
@@ -150,10 +155,11 @@ export async function updateMarketingInvestment(
 
 export async function deleteMarketingInvestment(
   id: number,
+  tenantId: string,
   actorId: number,
 ): Promise<void> {
-  const existing = await prisma.marketingInvestment.findUnique({
-    where: { id },
+  const existing = await prisma.marketingInvestment.findFirst({
+    where: { id, tenantId },
   });
   if (!existing)
     throw new MarketingInvestmentError("Investimento não encontrado", 404);

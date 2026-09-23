@@ -1,0 +1,40 @@
+# Banco PARALELO para testar a fundação multi-tenant do LegisPro (Fase 1.1).
+# Completamente separado do banco de dev atual (docker-compose.dev.yml,
+# porta 5432) e, claro, de produção. Nunca usado por engano pela aplicação
+# normal: porta diferente, nome de container/volume diferentes.
+#
+# `name:` explícito (obrigatório aqui) — sem isso, o Compose infere o nome
+# do projeto pelo diretório, que é o MESMO de docker-compose.dev.yml; os
+# dois arquivos passam a disputar o mesmo "serviço postgres" do mesmo
+# projeto e um `up` de um recria/derruba o container do outro (já aconteceu
+# uma vez ao escrever este arquivo — corrigido aqui, dado explícito para
+# nunca mais colidir).
+#
+# Suba com:  docker compose -f docker-compose.legispro-paralelo.yml up -d
+#
+# DATABASE_URL correspondente (uso local, nunca commitar num .env versionado):
+#   postgresql://legispro:legispro_paralelo_pw@localhost:5434/legispro_paralelo?schema=public
+
+name: legispro-paralelo
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: legispro_paralelo_db
+    restart: "no"
+    environment:
+      POSTGRES_USER: legispro
+      POSTGRES_PASSWORD: legispro_paralelo_pw
+      POSTGRES_DB: legispro_paralelo
+    ports:
+      - "5434:5432"
+    volumes:
+      - legispro_paralelo_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U legispro -d legispro_paralelo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  legispro_paralelo_data:

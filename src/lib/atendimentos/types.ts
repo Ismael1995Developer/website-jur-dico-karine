@@ -36,6 +36,9 @@ export interface AttendanceDTO {
   notes: string | null;
   processId: number | null;
   processNumber: string | null;
+  /** Fase 1.1/1.2 — escopo RBAC ASSIGNED/DEPARTMENT (antes sem campo de
+   * responsável real, ver docs/legispro/MULTITENANCY_SECURITY.md). */
+  responsibleLawyerId: number | null;
   createdAt: string;
   updatedAt: string;
 }

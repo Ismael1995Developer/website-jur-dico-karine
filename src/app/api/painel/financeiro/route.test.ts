@@ -6,20 +6,17 @@ import { NextRequest } from "next/server";
  * checava "é da equipe interna", nunca consultava o RBAC granular). Estes
  * testes provam que a rota agora exige `finance:VIEW`/`finance:CREATE` de
  * verdade: sem sessão → 401, sem a permissão → 403, com a permissão → passa.
+ * Fase 1.2: a rota chama `requireTenantPermission`.
  */
 
-const authMock = vi.hoisted(() => {
-  class FakeAuthError extends Error {
-    status: number;
-    constructor(message: string, status = 401) {
-      super(message);
-      this.status = status;
-    }
-  }
-  return { requirePermission: vi.fn(), AuthError: FakeAuthError };
-});
-vi.mock("@/lib/auth", () => authMock);
-const { AuthError: FakeAuthError } = authMock;
+function makeAuthError(message: string, status = 401): Error {
+  const err = new Error(message) as Error & { status: number };
+  err.status = status;
+  return err;
+}
+
+const tenantMock = vi.hoisted(() => ({ requireTenantPermission: vi.fn() }));
+vi.mock("@/lib/tenant/context", () => tenantMock);
 
 const repoMock = vi.hoisted(() => ({
   listEntries: vi.fn(),
@@ -28,6 +25,23 @@ const repoMock = vi.hoisted(() => ({
 vi.mock("@/lib/financeiro/finance-repository", () => repoMock);
 
 const { GET, POST } = await import("./route");
+
+const TENANT = {
+  tenantId: "t1",
+  tenantSlug: "t1",
+  tenantName: "Tenant 1",
+  membershipId: "m1",
+  membershipRole: "owner",
+};
+
+function ctx(userId: number, scope: string) {
+  return {
+    user: { id: userId },
+    scope,
+    tenant: TENANT,
+    scopeCtx: { userId, departmentPeerIds: [] },
+  };
+}
 
 function makeGetRequest() {
   return new NextRequest("http://localhost/api/painel/financeiro");
@@ -47,18 +61,21 @@ describe("GET/POST /api/painel/financeiro — RBAC (BUG-003)", () => {
   });
 
   it("401 quando não autenticado", async () => {
-    authMock.requirePermission.mockRejectedValue(
-      new FakeAuthError("Não autenticado", 401),
+    tenantMock.requireTenantPermission.mockRejectedValue(
+      makeAuthError("Não autenticado", 401),
     );
     const res = await GET(makeGetRequest());
     expect(res.status).toBe(401);
-    expect(authMock.requirePermission).toHaveBeenCalledWith("finance", "VIEW");
+    expect(tenantMock.requireTenantPermission).toHaveBeenCalledWith(
+      "finance",
+      "VIEW",
+    );
     expect(repoMock.listEntries).not.toHaveBeenCalled();
   });
 
   it("403 quando autenticado mas sem finance:VIEW", async () => {
-    authMock.requirePermission.mockRejectedValue(
-      new FakeAuthError("Acesso negado: sem permissão para finance:view", 403),
+    tenantMock.requireTenantPermission.mockRejectedValue(
+      makeAuthError("Acesso negado: sem permissão para finance:view", 403),
     );
     const res = await GET(makeGetRequest());
     expect(res.status).toBe(403);
@@ -66,22 +83,23 @@ describe("GET/POST /api/painel/financeiro — RBAC (BUG-003)", () => {
   });
 
   it("200 quando o cargo concede finance:VIEW", async () => {
-    authMock.requirePermission.mockResolvedValue({
-      user: { id: 1 },
-      scope: "ALL",
-    });
+    tenantMock.requireTenantPermission.mockResolvedValue(ctx(1, "ALL"));
     repoMock.listEntries.mockResolvedValue({ entries: [], total: 0 });
     const res = await GET(makeGetRequest());
     expect(res.status).toBe(200);
     expect(repoMock.listEntries).toHaveBeenCalledTimes(1);
   });
 
+  it("lista sempre filtrada pelo tenantId resolvido no servidor", async () => {
+    tenantMock.requireTenantPermission.mockResolvedValue(ctx(1, "ALL"));
+    repoMock.listEntries.mockResolvedValue({ entries: [], total: 0 });
+    await GET(makeGetRequest());
+    expect(repoMock.listEntries).toHaveBeenCalledWith(expect.any(Object), "t1");
+  });
+
   it("POST 403 quando falta finance:CREATE — não chega a criar lançamento", async () => {
-    authMock.requirePermission.mockRejectedValue(
-      new FakeAuthError(
-        "Acesso negado: sem permissão para finance:create",
-        403,
-      ),
+    tenantMock.requireTenantPermission.mockRejectedValue(
+      makeAuthError("Acesso negado: sem permissão para finance:create", 403),
     );
     const res = await POST(
       makePostRequest({ type: "receita", description: "x", amount: 100 }),

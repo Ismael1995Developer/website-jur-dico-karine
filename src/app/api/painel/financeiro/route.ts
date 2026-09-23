@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
+import { requireTenantPermission } from "@/lib/tenant/context";
 import { handleApiError } from "@/lib/api";
 import {
   listEntries,
@@ -17,7 +17,8 @@ export async function GET(req: NextRequest) {
   try {
     // BUG-003: RBAC granular (não mais só "é da equipe interna") — quem não
     // tiver finance:VIEW no cargo/override é bloqueado, mesmo sendo staff.
-    await requirePermission("finance", "VIEW");
+    // Fase 1.2: tenant sempre resolvido no servidor (nunca do request).
+    const { tenant } = await requireTenantPermission("finance", "VIEW");
 
     const { searchParams } = new URL(req.url);
     const q = searchParams.get("q")?.trim() || undefined;
@@ -42,15 +43,10 @@ export async function GET(req: NextRequest) {
     const from = isDateKey(fromParam) ? fromParam : undefined;
     const to = isDateKey(toParam) ? toParam : undefined;
 
-    const result = await listEntries({
-      q,
-      type,
-      status,
-      clientId,
-      from,
-      to,
-      page,
-    });
+    const result = await listEntries(
+      { q, type, status, clientId, from, to, page },
+      tenant.tenantId,
+    );
     return NextResponse.json(result);
   } catch (error) {
     return handleApiError(error);
@@ -60,7 +56,7 @@ export async function GET(req: NextRequest) {
 /** POST /api/painel/financeiro — cria um lançamento avulso ou um título parcelado. */
 export async function POST(req: NextRequest) {
   try {
-    const { user } = await requirePermission("finance", "CREATE");
+    const { user, tenant } = await requireTenantPermission("finance", "CREATE");
     const body = await req.json();
 
     const parsed = createEntrySchema.safeParse(body);
@@ -71,7 +67,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const entries = await createEntries(parsed.data, user.id);
+    const entries = await createEntries(parsed.data, tenant.tenantId, user.id);
     return NextResponse.json({ entries }, { status: 201 });
   } catch (error) {
     return handleApiError(error);

@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const financialEntry = vi.hoisted(() => ({
   aggregate: vi.fn(),
   findMany: vi.fn(),
-  findUnique: vi.fn(),
+  findFirst: vi.fn(),
   create: vi.fn(),
   deleteMany: vi.fn(),
   count: vi.fn(),
 }));
-const client = vi.hoisted(() => ({ findUnique: vi.fn() }));
+const client = vi.hoisted(() => ({ findFirst: vi.fn() }));
 const process = vi.hoisted(() => ({ findFirst: vi.fn() }));
 const agreementInstallment = vi.hoisted(() => ({ count: vi.fn() }));
 // $transaction real o bastante para os testes: roda o callback passando um
@@ -39,6 +39,8 @@ import {
   deleteTitle,
 } from "./finance-repository";
 import type { EntryCreateInput } from "./validation";
+
+const TENANT = "karine";
 
 describe("computeSummary — receita real do escritório (Financeiro geral e ficha do cliente)", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -71,7 +73,7 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
       .mockResolvedValueOnce([]); // periodo — despesas
     financialEntry.aggregate.mockResolvedValueOnce({ _sum: { amount: 0 } }); // aPagar
 
-    await expect(computeSummary()).resolves.toEqual({
+    await expect(computeSummary(TENANT)).resolves.toEqual({
       aReceber: 200,
       recebido: 500,
       aPagar: 0,
@@ -137,7 +139,7 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
       .mockResolvedValueOnce([]); // periodo — despesas
     financialEntry.aggregate.mockResolvedValueOnce({ _sum: { amount: 0 } });
 
-    await expect(computeSummary()).resolves.toEqual({
+    await expect(computeSummary(TENANT)).resolves.toEqual({
       aReceber: 10_000,
       recebido: 9_000,
       aPagar: 0,
@@ -163,11 +165,29 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
     financialEntry.findMany.mockResolvedValue([]);
     financialEntry.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
 
-    await computeSummary(42);
+    await computeSummary(TENANT, 42);
 
     expect(financialEntry.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ clientId: 42 }),
+      }),
+    );
+  });
+
+  it("Fase 1.2: toda query base é filtrada por tenantId (anti-IDOR de agregado)", async () => {
+    financialEntry.findMany.mockResolvedValue([]);
+    financialEntry.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
+
+    await computeSummary(TENANT);
+
+    expect(financialEntry.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenantId: TENANT }),
+      }),
+    );
+    expect(financialEntry.aggregate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenantId: TENANT }),
       }),
     );
   });
@@ -205,25 +225,28 @@ describe("createEntries — cliente opcional para despesa (Épico 01)", () => {
   it("cria despesa administrativa sem consultar/exigir cliente", async () => {
     financialEntry.create.mockResolvedValueOnce(baseRow);
 
-    const result = await createEntries({
-      type: "despesa",
-      description: "Pró-labore",
-      amount: 3000,
-      dueDate: "2026-08-05",
-      category: "pro_labore",
-    } as EntryCreateInput);
+    const result = await createEntries(
+      {
+        type: "despesa",
+        description: "Pró-labore",
+        amount: 3000,
+        dueDate: "2026-08-05",
+        category: "pro_labore",
+      } as EntryCreateInput,
+      TENANT,
+    );
 
-    expect(client.findUnique).not.toHaveBeenCalled();
+    expect(client.findFirst).not.toHaveBeenCalled();
     expect(financialEntry.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ clientId: null }),
+        data: expect.objectContaining({ clientId: null, tenantId: TENANT }),
       }),
     );
     expect(result[0].clientId).toBeNull();
   });
 
   it("cria despesa com cliente e processo vinculados (custas processuais)", async () => {
-    client.findUnique.mockResolvedValueOnce({ id: 1 });
+    client.findFirst.mockResolvedValueOnce({ id: 1 });
     process.findFirst.mockResolvedValueOnce({ id: 7 });
     financialEntry.create.mockResolvedValueOnce({
       ...baseRow,
@@ -234,15 +257,18 @@ describe("createEntries — cliente opcional para despesa (Épico 01)", () => {
       client: { name: "João Silva" },
     });
 
-    const result = await createEntries({
-      type: "despesa",
-      description: "Custas processuais",
-      amount: 450,
-      dueDate: "2026-08-05",
-      category: "custas_processuais",
-      clientId: 1,
-      processId: 7,
-    } as EntryCreateInput);
+    const result = await createEntries(
+      {
+        type: "despesa",
+        description: "Custas processuais",
+        amount: 450,
+        dueDate: "2026-08-05",
+        category: "custas_processuais",
+        clientId: 1,
+        processId: 7,
+      } as EntryCreateInput,
+      TENANT,
+    );
 
     expect(result[0].clientId).toBe(1);
     expect(result[0].clientName).toBe("João Silva");
@@ -250,14 +276,40 @@ describe("createEntries — cliente opcional para despesa (Épico 01)", () => {
 
   it("rejeita processo vinculado sem cliente informado", async () => {
     await expect(
-      createEntries({
-        type: "despesa",
-        description: "Custas processuais",
-        amount: 100,
-        dueDate: "2026-08-05",
-        processId: 7,
-      } as EntryCreateInput),
+      createEntries(
+        {
+          type: "despesa",
+          description: "Custas processuais",
+          amount: 100,
+          dueDate: "2026-08-05",
+          processId: 7,
+        } as EntryCreateInput,
+        TENANT,
+      ),
     ).rejects.toThrow("Informe o cliente para vincular o processo");
+    expect(financialEntry.create).not.toHaveBeenCalled();
+  });
+
+  it("Fase 1.2O: cliente de outro tenant faz o lançamento ser rejeitado (cross-tenant via relação)", async () => {
+    client.findFirst.mockResolvedValueOnce(null); // não encontrado NESTE tenant
+
+    await expect(
+      createEntries(
+        {
+          type: "despesa",
+          description: "Custas processuais",
+          amount: 100,
+          dueDate: "2026-08-05",
+          clientId: 999,
+        } as EntryCreateInput,
+        TENANT,
+      ),
+    ).rejects.toThrow("Cliente não encontrado");
+    expect(client.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 999, tenantId: TENANT },
+      }),
+    );
     expect(financialEntry.create).not.toHaveBeenCalled();
   });
 });
@@ -266,7 +318,7 @@ describe("deleteEntry — BUG-006 (nunca apaga lançamento pago, mesmo sob corri
   beforeEach(() => vi.clearAllMocks());
 
   it("exclui normalmente quando o lançamento não está pago", async () => {
-    financialEntry.findUnique.mockResolvedValueOnce({
+    financialEntry.findFirst.mockResolvedValueOnce({
       id: 1,
       clientId: null,
       amount: 100,
@@ -275,14 +327,14 @@ describe("deleteEntry — BUG-006 (nunca apaga lançamento pago, mesmo sob corri
     });
     financialEntry.deleteMany.mockResolvedValueOnce({ count: 1 });
 
-    await expect(deleteEntry(1, 9)).resolves.toBeUndefined();
+    await expect(deleteEntry(1, TENANT, 9)).resolves.toBeUndefined();
     expect(financialEntry.deleteMany).toHaveBeenCalledWith({
-      where: { id: 1, paidAt: null },
+      where: { id: 1, tenantId: TENANT, paidAt: null },
     });
   });
 
   it("rejeita de cara quando já está pago no snapshot lido (caso comum)", async () => {
-    financialEntry.findUnique.mockResolvedValueOnce({
+    financialEntry.findFirst.mockResolvedValueOnce({
       id: 1,
       clientId: null,
       amount: 100,
@@ -290,16 +342,18 @@ describe("deleteEntry — BUG-006 (nunca apaga lançamento pago, mesmo sob corri
       agreementInstallment: null,
     });
 
-    await expect(deleteEntry(1, 9)).rejects.toThrow(/já foi recebido\/pago/);
+    await expect(deleteEntry(1, TENANT, 9)).rejects.toThrow(
+      /já foi recebido\/pago/,
+    );
     expect(financialEntry.deleteMany).not.toHaveBeenCalled();
   });
 
   it("BUG-006: mesmo com paidAt=null no snapshot, se a baixa concorrente já comitou o delete condicional casa 0 linhas — nunca apaga", async () => {
-    // Simula a corrida: o findUnique leu "não pago", mas entre essa leitura
+    // Simula a corrida: o findFirst leu "não pago", mas entre essa leitura
     // e o DELETE outra requisição deu baixa e comitou primeiro. O DELETE
     // condicional (`WHERE id AND paidAt IS NULL`) não casa nenhuma linha —
     // é isso que o mock reproduz.
-    financialEntry.findUnique.mockResolvedValueOnce({
+    financialEntry.findFirst.mockResolvedValueOnce({
       id: 1,
       clientId: null,
       amount: 100,
@@ -308,7 +362,21 @@ describe("deleteEntry — BUG-006 (nunca apaga lançamento pago, mesmo sob corri
     });
     financialEntry.deleteMany.mockResolvedValueOnce({ count: 0 }); // baixa concorrente venceu a corrida
 
-    await expect(deleteEntry(1, 9)).rejects.toThrow(/já foi recebido\/pago/);
+    await expect(deleteEntry(1, TENANT, 9)).rejects.toThrow(
+      /já foi recebido\/pago/,
+    );
+  });
+
+  it("Fase 1.2: busca sempre filtrada por tenantId — nunca só por id (anti-IDOR)", async () => {
+    financialEntry.findFirst.mockResolvedValueOnce(null);
+
+    await expect(deleteEntry(999, TENANT, 9)).rejects.toThrow(
+      "Lançamento não encontrado",
+    );
+    expect(financialEntry.findFirst).toHaveBeenCalledWith({
+      where: { id: 999, tenantId: TENANT },
+      include: expect.anything(),
+    });
   });
 });
 
@@ -316,7 +384,7 @@ describe("deleteTitle — BUG-006 (título parcelado: tudo ou nada)", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("exclui o título inteiro quando nenhuma parcela está paga", async () => {
-    financialEntry.findUnique.mockResolvedValueOnce({
+    financialEntry.findFirst.mockResolvedValueOnce({
       installmentGroupId: "g1",
       clientId: null,
     });
@@ -325,11 +393,11 @@ describe("deleteTitle — BUG-006 (título parcelado: tudo ou nada)", () => {
     financialEntry.count.mockResolvedValueOnce(3); // totalCount dentro da transação
     financialEntry.deleteMany.mockResolvedValueOnce({ count: 3 }); // deletou as 3
 
-    await expect(deleteTitle(1, 9)).resolves.toBeUndefined();
+    await expect(deleteTitle(1, TENANT, 9)).resolves.toBeUndefined();
   });
 
   it("BUG-006: parcela paga entre a checagem e o delete faz abortar a transação inteira (nenhuma parcela é apagada)", async () => {
-    financialEntry.findUnique.mockResolvedValueOnce({
+    financialEntry.findFirst.mockResolvedValueOnce({
       installmentGroupId: "g1",
       clientId: null,
     });
@@ -340,6 +408,8 @@ describe("deleteTitle — BUG-006 (título parcelado: tudo ou nada)", () => {
     financialEntry.count.mockResolvedValueOnce(3); // totalCount
     financialEntry.deleteMany.mockResolvedValueOnce({ count: 2 }); // deletedCount < totalCount
 
-    await expect(deleteTitle(1, 9)).rejects.toThrow(/parcelas recebidas/);
+    await expect(deleteTitle(1, TENANT, 9)).rejects.toThrow(
+      /parcelas recebidas/,
+    );
   });
 });

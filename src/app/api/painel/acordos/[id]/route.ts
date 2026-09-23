@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
-import { getDepartmentPeerIds } from "@/lib/permissions/repository";
-import {
-  isOwnerInScope,
-  type ScopeContext,
-} from "@/lib/permissions/scope-filters";
+import { requireTenantPermission } from "@/lib/tenant/context";
+import { isOwnerInScope } from "@/lib/permissions/scope-filters";
 import { handleApiError, parsePositiveId } from "@/lib/api";
 import {
   deleteAgreement,
@@ -18,22 +14,15 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-async function buildScopeContext(
-  userId: number,
-  scope: string,
-): Promise<ScopeContext> {
-  return {
-    userId,
-    departmentPeerIds:
-      scope === "DEPARTMENT" ? await getDepartmentPeerIds(userId) : [],
-  };
-}
-
 export async function GET(_req: NextRequest, { params }: Params) {
   try {
-    const { user, scope } = await requirePermission("agreements", "VIEW");
+    const { tenant, scope, scopeCtx } = await requireTenantPermission(
+      "agreements",
+      "VIEW",
+    );
     const agreement = await getAgreement(
       parsePositiveId((await params).id, "Acordo"),
+      tenant.tenantId,
     );
     if (!agreement) {
       return NextResponse.json(
@@ -41,8 +30,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
         { status: 404 },
       );
     }
-    const ctx = await buildScopeContext(user.id, scope);
-    if (!isOwnerInScope(scope, agreement.responsibleId, ctx)) {
+    if (!isOwnerInScope(scope, agreement.responsibleId, scopeCtx)) {
       return NextResponse.json(
         { error: "Você não tem permissão sobre este acordo." },
         { status: 403 },
@@ -56,18 +44,20 @@ export async function GET(_req: NextRequest, { params }: Params) {
 
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
-    const { user, scope } = await requirePermission("agreements", "EDIT");
+    const { user, tenant, scope, scopeCtx } = await requireTenantPermission(
+      "agreements",
+      "EDIT",
+    );
     const id = parsePositiveId((await params).id, "Acordo");
 
-    const existing = await getAgreement(id);
+    const existing = await getAgreement(id, tenant.tenantId);
     if (!existing) {
       return NextResponse.json(
         { error: "Acordo não encontrado" },
         { status: 404 },
       );
     }
-    const ctx = await buildScopeContext(user.id, scope);
-    if (!isOwnerInScope(scope, existing.responsibleId, ctx)) {
+    if (!isOwnerInScope(scope, existing.responsibleId, scopeCtx)) {
       return NextResponse.json(
         { error: "Você não tem permissão sobre este acordo." },
         { status: 403 },
@@ -82,7 +72,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       );
     }
     return NextResponse.json({
-      agreement: await updateAgreement(id, parsed.data, user.id),
+      agreement: await updateAgreement(
+        id,
+        tenant.tenantId,
+        parsed.data,
+        user.id,
+      ),
     });
   } catch (error) {
     return handleApiError(error);
@@ -91,25 +86,27 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
 export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
-    const { user, scope } = await requirePermission("agreements", "DELETE");
+    const { user, tenant, scope, scopeCtx } = await requireTenantPermission(
+      "agreements",
+      "DELETE",
+    );
     const id = parsePositiveId((await params).id, "Acordo");
 
-    const existing = await getAgreement(id);
+    const existing = await getAgreement(id, tenant.tenantId);
     if (!existing) {
       return NextResponse.json(
         { error: "Acordo não encontrado" },
         { status: 404 },
       );
     }
-    const ctx = await buildScopeContext(user.id, scope);
-    if (!isOwnerInScope(scope, existing.responsibleId, ctx)) {
+    if (!isOwnerInScope(scope, existing.responsibleId, scopeCtx)) {
       return NextResponse.json(
         { error: "Você não tem permissão sobre este acordo." },
         { status: 403 },
       );
     }
 
-    await deleteAgreement(id, user.id);
+    await deleteAgreement(id, tenant.tenantId, user.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error);

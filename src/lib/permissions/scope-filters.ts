@@ -7,13 +7,17 @@
  * REAL no schema: `processes`/`deadlines`/`hearings` (Rodada 6a),
  * `crm` (Lead.assignedToId), `reminders` (EntityReminder.assignedUserId),
  * `contracts` (Contract.responsibleLawyerId), `actions`
- * (LegalAction.responsibleId), `agenda` (AgendaEvent.responsibleId) e
- * `appointments` (Booking.lawyerId) — Rodada RBAC AÇÃO+ESCOPO.
+ * (LegalAction.responsibleId), `agenda` (AgendaEvent.responsibleId),
+ * `appointments` (Booking.lawyerId) — Rodada RBAC AÇÃO+ESCOPO — e agora
+ * `clients`/`attendances` (Client.responsibleLawyerId/
+ * Attendance.responsibleLawyerId, adicionados na Fase 1.1 do LegisPro,
+ * conectados ao RBAC nesta Fase 1.2 — fecha a pendência registrada acima).
  *
- * `clients` (sem campo de responsável no schema — só `createdById`, proibido
- * como fonte de escopo pela regra de negócio aprovada) e `attendances`
- * (idem) continuam SEM filtro de escopo — documentado como pendência de
- * migration em docs/FASE_2_CORRECOES.md, não implementado às cegas.
+ * IMPORTANTE (Fase 1.2): filtro de escopo NUNCA substitui filtro de tenant —
+ * sempre aplicado DEPOIS/JUNTO do `tenantId` da query
+ * (docs/legispro/MULTITENANCY_SECURITY.md). Este arquivo continua sem saber
+ * nada de tenant de propósito — é o chamador (rota/repository) que combina
+ * `{ tenantId, ...scopeWhere }`.
  */
 
 import type { Prisma } from "@prisma/client";
@@ -75,6 +79,42 @@ export function hearingScopeWhere(
       return { responsibleId: ctx.userId };
     default:
       return { responsibleId: ctx.userId };
+  }
+}
+
+/** `undefined` = sem filtro adicional (ALL). */
+export function clientScopeWhere(
+  scope: PermissionScope,
+  ctx: ScopeContext,
+): Prisma.ClientWhereInput | undefined {
+  switch (scope) {
+    case "ALL":
+      return undefined;
+    case "DEPARTMENT":
+      return { responsibleLawyerId: { in: ctx.departmentPeerIds } };
+    case "ASSIGNED":
+    case "SELF":
+      return { responsibleLawyerId: ctx.userId };
+    default:
+      return { responsibleLawyerId: ctx.userId };
+  }
+}
+
+/** `undefined` = sem filtro adicional (ALL). */
+export function attendanceScopeWhere(
+  scope: PermissionScope,
+  ctx: ScopeContext,
+): Prisma.AttendanceWhereInput | undefined {
+  switch (scope) {
+    case "ALL":
+      return undefined;
+    case "DEPARTMENT":
+      return { responsibleLawyerId: { in: ctx.departmentPeerIds } };
+    case "ASSIGNED":
+    case "SELF":
+      return { responsibleLawyerId: ctx.userId };
+    default:
+      return { responsibleLawyerId: ctx.userId };
   }
 }
 

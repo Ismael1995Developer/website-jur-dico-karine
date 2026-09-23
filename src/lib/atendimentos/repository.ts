@@ -2,6 +2,13 @@
  * Repositório de atendimentos (Attendance) — PostgreSQL/Prisma. O atendimento
  * amarra a consulta: cliente, área, respostas do checklist e vínculos
  * (processo/honorários) já criados pelos respectivos módulos.
+ *
+ * Fase 1.2 — `tenantId` explícito (ver client-repository.ts para o mesmo
+ * padrão): `string` nas rotas migradas (src/app/api/painel/atendimentos/**),
+ * `string | null` em `createAttendance` porque também é chamada por
+ * `src/lib/atendimentos/wizard.ts` (ainda não migrado, `null` preserva o
+ * comportamento atual — pendência registrada em docs/legispro/
+ * FASE_1_2_EXECUCAO.md).
  */
 
 import { prisma } from "@/lib/prisma";
@@ -41,6 +48,7 @@ function toAttendanceDTO(a: AttendanceWithRels): AttendanceDTO {
     notes: a.notes,
     processId: a.processId,
     processNumber: a.process?.processNumber ?? null,
+    responsibleLawyerId: a.responsibleLawyerId,
     createdAt: a.createdAt.toISOString(),
     updatedAt: a.updatedAt.toISOString(),
   };
@@ -48,10 +56,12 @@ function toAttendanceDTO(a: AttendanceWithRels): AttendanceDTO {
 
 export async function listAttendances(
   filters: AttendanceListFilters,
+  tenantId: string,
+  scopeWhere?: Prisma.AttendanceWhereInput,
 ): Promise<AttendanceListResult> {
   const page = Math.max(1, filters.page ?? 1);
 
-  const where: Prisma.AttendanceWhereInput = {};
+  const where: Prisma.AttendanceWhereInput = { tenantId, ...scopeWhere };
   if (filters.clientId) where.clientId = filters.clientId;
   if (filters.area) where.area = filters.area;
   if (filters.from || filters.to) {
@@ -77,21 +87,51 @@ export async function listAttendances(
   };
 }
 
-export async function getAttendance(id: number): Promise<AttendanceDTO | null> {
-  const a = await prisma.attendance.findUnique({
-    where: { id },
+export async function getAttendance(
+  id: number,
+  tenantId: string,
+): Promise<AttendanceDTO | null> {
+  const a = await prisma.attendance.findFirst({
+    where: { id, tenantId },
     include: relInclude,
   });
   return a ? toAttendanceDTO(a) : null;
 }
 
-/** `db` opcional (BUG-013) — permite compor esta criação dentro da mesma
- * transação do orquestrador de atendimento (wizard.ts). */
+/**
+ * `db` opcional (BUG-013) — permite compor esta criação dentro da mesma
+ * transação do orquestrador de atendimento (wizard.ts).
+ *
+ * Fase 1.2O: quando `tenantId` é informado, valida que `clientId`/`processId`
+ * pertencem ao MESMO tenant antes de criar — nunca confia que uma FK válida
+ * (o cliente/processo existe) implica mesmo tenant (docs/legispro/
+ * MULTITENANCY_SECURITY.md, "FK não é suficiente").
+ */
 export async function createAttendance(
   input: AttendanceCreateInput,
+  tenantId: string | null,
   userId?: number,
   db: PrismaClient | Prisma.TransactionClient = prisma,
 ): Promise<AttendanceDTO> {
+  if (tenantId) {
+    const client = await db.client.findFirst({
+      where: { id: input.clientId, tenantId },
+      select: { id: true },
+    });
+    if (!client) {
+      throw new AttendanceCrossTenantError("Cliente não encontrado.");
+    }
+    if (input.processId) {
+      const process = await db.process.findFirst({
+        where: { id: input.processId, tenantId },
+        select: { id: true },
+      });
+      if (!process) {
+        throw new AttendanceCrossTenantError("Processo não encontrado.");
+      }
+    }
+  }
+
   const a = await db.attendance.create({
     data: {
       clientId: input.clientId,
@@ -103,11 +143,16 @@ export async function createAttendance(
       estimatedValue: input.estimatedValue ?? null,
       notes: input.notes ?? null,
       processId: input.processId ?? null,
+      tenantId,
       createdById: userId ?? null,
     },
     include: relInclude,
   });
   return toAttendanceDTO(a);
+}
+
+export class AttendanceCrossTenantError extends Error {
+  status = 404;
 }
 
 /**
@@ -119,10 +164,11 @@ export async function createAttendance(
  */
 export async function deleteAttendance(
   id: number,
+  tenantId: string,
   actorId?: number,
 ): Promise<void> {
-  const existing = await prisma.attendance.findUnique({
-    where: { id },
+  const existing = await prisma.attendance.findFirst({
+    where: { id, tenantId },
     select: { clientId: true, area: true, processId: true },
   });
   if (!existing) return;

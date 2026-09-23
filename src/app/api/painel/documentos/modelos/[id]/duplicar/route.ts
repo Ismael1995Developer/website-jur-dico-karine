@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
+import { requireTenantPermission } from "@/lib/tenant/context";
 import { handleApiError } from "@/lib/api";
 import {
   getTemplate,
@@ -14,10 +14,13 @@ type Params = { params: Promise<{ id: string }> };
 /** POST /api/painel/documentos/modelos/[id]/duplicar — duplica um modelo. */
 export async function POST(req: NextRequest, { params }: Params) {
   try {
-    const { user } = await requirePermission("documents", "CREATE");
+    const { user, tenant } = await requireTenantPermission(
+      "documents",
+      "CREATE",
+    );
     const { id } = await params;
 
-    const original = await getTemplate(Number(id));
+    const original = await getTemplate(Number(id), tenant.tenantId);
     if (!original) {
       return NextResponse.json(
         { error: "Modelo não encontrado." },
@@ -31,7 +34,12 @@ export async function POST(req: NextRequest, { params }: Params) {
         ? body.name.trim()
         : `${original.name} (cópia)`;
 
-    const template = await duplicateTemplate(Number(id), newName, user.id);
+    const template = await duplicateTemplate(
+      Number(id),
+      tenant.tenantId,
+      newName,
+      user.id,
+    );
     return NextResponse.json({ template }, { status: 201 });
   } catch (error) {
     return handleApiError(error);

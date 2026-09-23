@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireProfitabilityAccess } from "@/lib/auth";
+import { requireTenantPermission } from "@/lib/tenant/context";
 import { handleApiError } from "@/lib/api";
 import { parseRentabilidadeQuery } from "@/lib/rentabilidade/query-params";
 import { dateKeyInSaoPaulo } from "@/lib/dashboard/date";
@@ -14,7 +14,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireProfitabilityAccess();
+    const { tenant } = await requireTenantPermission("profitability", "VIEW");
     const { id } = await params;
     const campaignId = Number(id);
     if (!Number.isInteger(campaignId) || campaignId <= 0) {
@@ -43,6 +43,7 @@ export async function GET(
 
     const rows = await getMetaCampaignDrillDown(
       campaignId,
+      tenant.tenantId,
       level,
       since,
       until,

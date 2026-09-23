@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireProfitabilityAccess } from "@/lib/auth";
+import { requireTenantPermission } from "@/lib/tenant/context";
 import { handleApiError } from "@/lib/api";
 import { parseBrazilDate } from "@/lib/acordos/status";
 import {
@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    await requireProfitabilityAccess();
+    const { tenant } = await requireTenantPermission("profitability", "VIEW");
     const url = new URL(req.url);
     const raw = Object.fromEntries(url.searchParams.entries());
     const parsed = marketingInvestmentFiltersSchema.safeParse(raw);
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
         { status: 400 },
       );
     }
-    const investments = await listMarketingInvestments({
+    const investments = await listMarketingInvestments(tenant.tenantId, {
       from: parsed.data.from ? parseBrazilDate(parsed.data.from) : undefined,
       to: parsed.data.to ? parseBrazilDate(parsed.data.to) : undefined,
       channel: parsed.data.channel,
@@ -39,7 +39,10 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await requireProfitabilityAccess();
+    const { user, tenant } = await requireTenantPermission(
+      "profitability",
+      "VIEW",
+    );
     const parsed = createMarketingInvestmentSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json(
@@ -47,7 +50,11 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
-    const investment = await createMarketingInvestment(parsed.data, user.id);
+    const investment = await createMarketingInvestment(
+      parsed.data,
+      tenant.tenantId,
+      user.id,
+    );
     return NextResponse.json({ investment }, { status: 201 });
   } catch (error) {
     return handleApiError(error);

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
+import { requireTenantPermission } from "@/lib/tenant/context";
 import { handleApiError, parsePositiveId } from "@/lib/api";
 import {
   deleteFeeConfiguration,
@@ -14,7 +14,7 @@ type Params = { params: Promise<{ id: string; feeId: string }> };
 
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
-    const { user } = await requirePermission("processes", "EDIT");
+    const { user, tenant } = await requireTenantPermission("processes", "EDIT");
     const values = await params;
     const processId = parsePositiveId(values.id, "Processo");
     const feeId = parsePositiveId(values.feeId, "Configuração de honorários");
@@ -28,6 +28,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const fee = await updateFeeConfiguration(
       processId,
       feeId,
+      tenant.tenantId,
       parsed.data,
       user.id,
     );
@@ -39,11 +40,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
 export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
-    const { user } = await requirePermission("processes", "EDIT");
+    const { user, tenant } = await requireTenantPermission("processes", "EDIT");
     const values = await params;
     const processId = parsePositiveId(values.id, "Processo");
     const feeId = parsePositiveId(values.feeId, "Configuração de honorários");
-    await deleteFeeConfiguration(processId, feeId, user.id);
+    await deleteFeeConfiguration(processId, feeId, tenant.tenantId, user.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error);

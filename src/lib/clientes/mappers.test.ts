@@ -5,6 +5,7 @@ import { bookingToClientInput, leadToClientInput } from "./mappers";
 function makeBooking(overrides: Partial<Booking> = {}): Booking {
   return {
     id: 1,
+    tenantId: null,
     clientName: "João Pereira",
     clientEmail: "joao@example.com",
     clientPhone: "51999990000",
@@ -36,6 +37,7 @@ function makeBooking(overrides: Partial<Booking> = {}): Booking {
 function makeLead(overrides: Partial<Lead> = {}): Lead {
   return {
     id: 10,
+    tenantId: null,
     trackingCode: "abcdef12-3456-7890-abcd-ef1234567890",
     name: "Ana Souza",
     email: "ana@example.com",

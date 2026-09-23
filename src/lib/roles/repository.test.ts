@@ -192,7 +192,8 @@ describe("createRole/updateRole/deleteRole — BUG-021/022 (atomicidade)", () =>
   });
 
   it("createRole: role.create, sincronização de permissões e audit acontecem dentro de UMA ÚNICA $transaction", async () => {
-    prismaMock.role.findUnique.mockResolvedValueOnce(null); // checagem de nome duplicado: livre
+    // checagem de nome duplicado agora é role.findFirst (compound unique
+    // [tenantId, name], Fase 1.1) — já mockado como null no beforeEach.
     prismaMock.role.create.mockResolvedValue({ id: 5, name: "Financeiro" });
     mockGetRoleReturn({ id: 5, name: "Financeiro" }); // getRole() final
 

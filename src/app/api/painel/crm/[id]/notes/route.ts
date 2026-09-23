@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/auth";
-import { getDepartmentPeerIds } from "@/lib/permissions/repository";
+import { requireTenantPermission } from "@/lib/tenant/context";
 import { isOwnerInScope } from "@/lib/permissions/scope-filters";
 import { handleApiError } from "@/lib/api";
 
@@ -13,11 +12,14 @@ type Params = { params: Promise<{ id: string }> };
 /** POST /api/painel/crm/[id]/notes — adiciona uma anotação ao lead. */
 export async function POST(req: NextRequest, { params }: Params) {
   try {
-    const { user, scope } = await requirePermission("crm", "EDIT");
+    const { user, tenant, scope, scopeCtx } = await requireTenantPermission(
+      "crm",
+      "EDIT",
+    );
     const { id } = await params;
 
-    const lead = await prisma.lead.findUnique({
-      where: { id: Number(id) },
+    const lead = await prisma.lead.findFirst({
+      where: { id: Number(id), tenantId: tenant.tenantId },
       select: { assignedToId: true },
     });
     if (!lead) {
@@ -26,14 +28,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         { status: 404 },
       );
     }
-    const departmentPeerIds =
-      scope === "DEPARTMENT" ? await getDepartmentPeerIds(user.id) : [];
-    if (
-      !isOwnerInScope(scope, lead.assignedToId, {
-        userId: user.id,
-        departmentPeerIds,
-      })
-    ) {
+    if (!isOwnerInScope(scope, lead.assignedToId, scopeCtx)) {
       return NextResponse.json(
         { error: "Você não tem permissão sobre este lead." },
         { status: 403 },

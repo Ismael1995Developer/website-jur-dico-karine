@@ -48,16 +48,22 @@ export async function createOption(input: {
     where: { kind: input.kind },
     _max: { sortOrder: true },
   });
-  const created = await prisma.systemOption.upsert({
-    where: { kind_value: { kind: input.kind, value } },
-    update: { label: input.label.trim(), active: true },
-    create: {
-      kind: input.kind,
-      value,
-      label: input.label.trim(),
-      sortOrder: (max._max.sortOrder ?? 0) + 1,
-    },
+  const existingOption = await prisma.systemOption.findFirst({
+    where: { kind: input.kind, value },
   });
+  const created = existingOption
+    ? await prisma.systemOption.update({
+        where: { id: existingOption.id },
+        data: { label: input.label.trim(), active: true },
+      })
+    : await prisma.systemOption.create({
+        data: {
+          kind: input.kind,
+          value,
+          label: input.label.trim(),
+          sortOrder: (max._max.sortOrder ?? 0) + 1,
+        },
+      });
   return toDTO(created);
 }
 

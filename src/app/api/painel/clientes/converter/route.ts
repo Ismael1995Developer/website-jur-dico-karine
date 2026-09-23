@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
+import { requireTenantPermission } from "@/lib/tenant/context";
 import { handleApiError } from "@/lib/api";
 import {
   createClientFromBooking,
@@ -16,19 +16,27 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: NextRequest) {
   try {
-    const { user } = await requirePermission("clients", "CREATE");
+    const { user, tenant } = await requireTenantPermission("clients", "CREATE");
     const body = await req.json();
 
     const bookingId = Number(body?.bookingId);
     const leadId = Number(body?.leadId);
 
     if (body?.bookingId != null && Number.isInteger(bookingId)) {
-      const result = await createClientFromBooking(bookingId, user.id);
+      const result = await createClientFromBooking(
+        bookingId,
+        tenant.tenantId,
+        user.id,
+      );
       return NextResponse.json(result, { status: result.created ? 201 : 200 });
     }
 
     if (body?.leadId != null && Number.isInteger(leadId)) {
-      const result = await createClientFromLead(leadId, user.id);
+      const result = await createClientFromLead(
+        leadId,
+        tenant.tenantId,
+        user.id,
+      );
       return NextResponse.json(result, { status: result.created ? 201 : 200 });
     }
 

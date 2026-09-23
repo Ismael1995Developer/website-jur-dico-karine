@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
-import { getDepartmentPeerIds } from "@/lib/permissions/repository";
-import {
-  contractScopeWhere,
-  type ScopeContext,
-} from "@/lib/permissions/scope-filters";
+import { requireTenantPermission } from "@/lib/tenant/context";
+import { contractScopeWhere } from "@/lib/permissions/scope-filters";
 import { handleApiError } from "@/lib/api";
 import {
   signContract,
@@ -17,20 +13,19 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const { user, scope } = await requirePermission("contracts", "VIEW");
+    const { tenant, scope, scopeCtx } = await requireTenantPermission(
+      "contracts",
+      "VIEW",
+    );
     const clientId = Number(new URL(req.url).searchParams.get("clientId"));
     if (!Number.isInteger(clientId) || clientId <= 0) {
       return NextResponse.json({ error: "Informe clientId" }, { status: 400 });
     }
-    const ctx: ScopeContext = {
-      userId: user.id,
-      departmentPeerIds:
-        scope === "DEPARTMENT" ? await getDepartmentPeerIds(user.id) : [],
-    };
     return NextResponse.json({
       contracts: await listContractsByClient(
         clientId,
-        contractScopeWhere(scope, ctx),
+        tenant.tenantId,
+        contractScopeWhere(scope, scopeCtx),
       ),
     });
   } catch (error) {
@@ -42,7 +37,10 @@ export async function GET(req: NextRequest) {
  * inicial" + Pré-processo + Lembrete (transacional, ver signContract). */
 export async function POST(req: NextRequest) {
   try {
-    const { user } = await requirePermission("contracts", "CREATE");
+    const { user, tenant } = await requireTenantPermission(
+      "contracts",
+      "CREATE",
+    );
     const parsed = signContractSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json(
@@ -50,7 +48,7 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
-    const contract = await signContract(parsed.data, user.id);
+    const contract = await signContract(parsed.data, tenant.tenantId, user.id);
     return NextResponse.json({ contract }, { status: 201 });
   } catch (error) {
     return handleApiError(error);

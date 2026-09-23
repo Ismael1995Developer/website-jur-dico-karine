@@ -216,7 +216,7 @@ export async function createLegalAction(
   let stageId = input.stageId;
   if (!stageId) {
     stageId = (
-      await prisma.legalActionStage.findUnique({ where: { key: "NOVA" } })
+      await prisma.legalActionStage.findFirst({ where: { key: "NOVA" } })
     )?.id;
   }
   if (!stageId)

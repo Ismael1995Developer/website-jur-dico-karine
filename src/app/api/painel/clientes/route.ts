@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
+import { requireTenantPermission } from "@/lib/tenant/context";
+import { clientScopeWhere } from "@/lib/permissions/scope-filters";
 import { handleApiError } from "@/lib/api";
 import { listClients, createClient } from "@/lib/clientes/client-repository";
 import { createClientSchema } from "@/lib/clientes/validation";
@@ -13,8 +14,13 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   try {
     // BUG-003: antes bastava estar autenticado (requireAuth) — agora exige
-    // clients:VIEW no cargo/override.
-    await requirePermission("clients", "VIEW");
+    // clients:VIEW no cargo/override. Fase 1.2: tenant resolvido pelo
+    // servidor (nunca aceito do request) + escopo ASSIGNED/DEPARTMENT
+    // (Client.responsibleLawyerId, Fase 1.1) finalmente conectado ao RBAC.
+    const { tenant, scope, scopeCtx } = await requireTenantPermission(
+      "clients",
+      "VIEW",
+    );
 
     const { searchParams } = new URL(req.url);
     const q = searchParams.get("q")?.trim() || undefined;
@@ -36,14 +42,11 @@ export async function GET(req: NextRequest) {
       : undefined;
     const createdTo = isDateKey(createdToParam) ? createdToParam : undefined;
 
-    const result = await listClients({
-      q,
-      type,
-      isActive,
-      createdFrom,
-      createdTo,
-      page,
-    });
+    const result = await listClients(
+      { q, type, isActive, createdFrom, createdTo, page },
+      tenant.tenantId,
+      clientScopeWhere(scope, scopeCtx),
+    );
     return NextResponse.json(result);
   } catch (error) {
     return handleApiError(error);
@@ -53,7 +56,7 @@ export async function GET(req: NextRequest) {
 /** POST /api/painel/clientes — cria um novo cliente. */
 export async function POST(req: NextRequest) {
   try {
-    const { user } = await requirePermission("clients", "CREATE");
+    const { user, tenant } = await requireTenantPermission("clients", "CREATE");
     const body = await req.json();
 
     const parsed = createClientSchema.safeParse(body);
@@ -64,7 +67,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const client = await createClient(parsed.data, user.id);
+    const client = await createClient(parsed.data, tenant.tenantId, user.id);
     return NextResponse.json({ client }, { status: 201 });
   } catch (error) {
     return handleApiError(error);

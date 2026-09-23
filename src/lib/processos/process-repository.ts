@@ -171,11 +171,12 @@ export async function getProcessOwner(
 
 export async function listProcesses(
   filters: ProcessListFilters,
+  tenantId: string,
   scopeWhere?: Prisma.ProcessWhereInput,
 ): Promise<ProcessListResult> {
   const page = Math.max(1, filters.page ?? 1);
 
-  const where: Prisma.ProcessWhereInput = {};
+  const where: Prisma.ProcessWhereInput = { tenantId };
   if (filters.clientId) where.clientId = filters.clientId;
   if (filters.area) where.area = filters.area;
   if (filters.status) where.status = filters.status;
@@ -201,6 +202,12 @@ export async function listProcesses(
   const scopedWhere: Prisma.ProcessWhereInput = scopeWhere
     ? { AND: [where, scopeWhere] }
     : where;
+  // Fase 1.2: base para os contadores de estatística abaixo — sempre
+  // tenantId + escopo, nunca só escopo (senão viraria estatística
+  // cross-tenant), independente do texto livre digitado na busca.
+  const statsBaseWhere: Prisma.ProcessWhereInput = scopeWhere
+    ? { AND: [{ tenantId }, scopeWhere] }
+    : { tenantId };
 
   const [total, rows, statsTotal, emAndamento, arquivado, finalizado] =
     await Promise.all([
@@ -225,21 +232,15 @@ export async function listProcesses(
           },
         },
       }),
-      prisma.process.count({ where: scopeWhere }),
+      prisma.process.count({ where: statsBaseWhere }),
       prisma.process.count({
-        where: scopeWhere
-          ? { AND: [{ status: "em_andamento" }, scopeWhere] }
-          : { status: "em_andamento" },
+        where: { AND: [statsBaseWhere, { status: "em_andamento" }] },
       }),
       prisma.process.count({
-        where: scopeWhere
-          ? { AND: [{ status: "arquivado" }, scopeWhere] }
-          : { status: "arquivado" },
+        where: { AND: [statsBaseWhere, { status: "arquivado" }] },
       }),
       prisma.process.count({
-        where: scopeWhere
-          ? { AND: [{ status: "finalizado" }, scopeWhere] }
-          : { status: "finalizado" },
+        where: { AND: [statsBaseWhere, { status: "finalizado" }] },
       }),
     ]);
 
@@ -265,9 +266,10 @@ export async function listProcesses(
 
 export async function getProcessDetail(
   id: number,
+  tenantId: string | null,
 ): Promise<ProcessDetailDTO | null> {
-  const p = await prisma.process.findUnique({
-    where: { id },
+  const p = await prisma.process.findFirst({
+    where: tenantId ? { id, tenantId } : { id },
     include: {
       client: { select: { name: true } },
       responsibleLawyer: { select: { name: true } },
@@ -296,14 +298,25 @@ export async function getProcessDetail(
 
 export async function createProcess(
   input: ProcessCreateInput,
+  tenantId: string | null,
   userId?: number,
   db: ProcessDb = prisma,
 ): Promise<ProcessDTO> {
   assertProcessNumberRule(input.status ?? "em_andamento", input.processNumber);
+  if (tenantId) {
+    // Fase 1.2O: cliente precisa pertencer ao MESMO tenant — FK sozinha só
+    // garante que o cliente existe, não que é deste tenant.
+    const client = await db.client.findFirst({
+      where: { id: input.clientId, tenantId },
+      select: { id: true },
+    });
+    if (!client) throw new NotFoundError("Cliente não encontrado");
+  }
   const { adversePartyIds, tagIds, ...data } = input;
   const p = await db.process.create({
     data: {
       ...data,
+      tenantId,
       createdById: userId ?? null,
       ...(adversePartyIds && adversePartyIds.length
         ? { adverseParties: { connect: adversePartyIds.map((id) => ({ id })) } }
@@ -324,11 +337,20 @@ export async function createProcess(
 
 export async function updateProcess(
   id: number,
+  tenantId: string | null,
   input: ProcessUpdateInput | Prisma.ProcessUncheckedUpdateInput,
   db: ProcessDb = prisma,
 ): Promise<ProcessDTO> {
   const { adversePartyIds, tagIds, ...data } = input as ProcessUpdateInput &
     Prisma.ProcessUncheckedUpdateInput;
+
+  if (tenantId) {
+    const owned = await db.process.findFirst({
+      where: { id, tenantId },
+      select: { id: true },
+    });
+    if (!owned) throw new NotFoundError("Processo não encontrado");
+  }
 
   if (data.status !== undefined || data.processNumber !== undefined) {
     const existing = await db.process.findUnique({
@@ -431,7 +453,7 @@ export async function protocolProcess(
     });
     if (!legalAction) return;
 
-    const stage = await tx.legalActionStage.findUnique({
+    const stage = await tx.legalActionStage.findFirst({
       where: { key: "PROTOCOLADA" },
       select: { id: true },
     });
@@ -463,7 +485,7 @@ export async function protocolProcess(
     await resolveRemindersByTarget("LEGAL_ACTION", legalAction.id, actorId, tx);
   });
 
-  const result = await getProcessDetail(id);
+  const result = await getProcessDetail(id, null);
   if (!result) throw new NotFoundError("Processo não encontrado");
   return result;
 }
@@ -473,9 +495,12 @@ export async function protocolProcess(
  * `onDelete` do banco); a rota manual de exclusão nunca chamou esse caminho
  * sem confirmação, mas a reversão de importação em massa precisa da checagem
  * explícita para nunca apagar um processo que já ganhou vínculos. */
-export async function countProcessDependents(id: number): Promise<number> {
-  const process = await prisma.process.findUnique({
-    where: { id },
+export async function countProcessDependents(
+  id: number,
+  tenantId: string | null,
+): Promise<number> {
+  const process = await prisma.process.findFirst({
+    where: tenantId ? { id, tenantId } : { id },
     select: {
       _count: {
         select: {
@@ -500,15 +525,16 @@ export async function countProcessDependents(id: number): Promise<number> {
 
 export async function deleteProcess(
   id: number,
+  tenantId: string | null,
   actorId?: number,
 ): Promise<void> {
-  const process = await prisma.process.findUnique({
-    where: { id },
+  const process = await prisma.process.findFirst({
+    where: tenantId ? { id, tenantId } : { id },
     select: { processNumber: true },
   });
   if (!process) throw new NotFoundError("Processo não encontrado");
 
-  const linked = await countProcessDependents(id);
+  const linked = await countProcessDependents(id, tenantId);
   if (linked > 0) {
     throw new ProcessConflictError(
       "O processo possui vínculos (prazos, audiências, financeiro, documentos, acordos, etc.). Não é possível excluir.",

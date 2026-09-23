@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
-import { getDepartmentPeerIds } from "@/lib/permissions/repository";
+import { requireTenantPermission } from "@/lib/tenant/context";
 import { isOwnerInScope } from "@/lib/permissions/scope-filters";
 import { handleApiError, parsePositiveId } from "@/lib/api";
 import { cancelAgreement, getAgreement } from "@/lib/acordos/repository";
@@ -16,24 +15,20 @@ type Params = { params: Promise<{ id: string }> };
  * parcelas já pagas são preservadas. */
 export async function POST(req: NextRequest, { params }: Params) {
   try {
-    const { user, scope } = await requirePermission("agreements", "EDIT");
+    const { user, tenant, scope, scopeCtx } = await requireTenantPermission(
+      "agreements",
+      "EDIT",
+    );
     const id = parsePositiveId((await params).id, "Acordo");
 
-    const existing = await getAgreement(id);
+    const existing = await getAgreement(id, tenant.tenantId);
     if (!existing) {
       return NextResponse.json(
         { error: "Acordo não encontrado" },
         { status: 404 },
       );
     }
-    const departmentPeerIds =
-      scope === "DEPARTMENT" ? await getDepartmentPeerIds(user.id) : [];
-    if (
-      !isOwnerInScope(scope, existing.responsibleId, {
-        userId: user.id,
-        departmentPeerIds,
-      })
-    ) {
+    if (!isOwnerInScope(scope, existing.responsibleId, scopeCtx)) {
       return NextResponse.json(
         { error: "Você não tem permissão sobre este acordo." },
         { status: 403 },
@@ -47,7 +42,12 @@ export async function POST(req: NextRequest, { params }: Params) {
         { status: 400 },
       );
     }
-    const agreement = await cancelAgreement(id, parsed.data.reason, user.id);
+    const agreement = await cancelAgreement(
+      id,
+      tenant.tenantId,
+      parsed.data.reason,
+      user.id,
+    );
     return NextResponse.json({ agreement });
   } catch (error) {
     return handleApiError(error);

@@ -51,7 +51,7 @@ export async function createTag(
   input: TagCreateInput,
   actorId?: number,
 ): Promise<TagDTO> {
-  const existing = await prisma.tag.findUnique({
+  const existing = await prisma.tag.findFirst({
     where: { name: input.name },
   });
   if (existing) throw new TagError("Já existe uma tag com esse nome");
@@ -79,7 +79,7 @@ export async function updateTag(
   const existing = await prisma.tag.findUnique({ where: { id } });
   if (!existing) throw new TagError("Tag não encontrada", 404);
   if (input.name && input.name !== existing.name) {
-    const clash = await prisma.tag.findUnique({ where: { name: input.name } });
+    const clash = await prisma.tag.findFirst({ where: { name: input.name } });
     if (clash) throw new TagError("Já existe uma tag com esse nome");
   }
   const tag = await prisma.tag.update({

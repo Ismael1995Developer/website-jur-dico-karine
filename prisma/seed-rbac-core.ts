@@ -44,7 +44,12 @@ export async function seedRoles(prisma: PrismaClient): Promise<void> {
   );
 
   for (const template of ROLE_TEMPLATES) {
-    const existing = await prisma.role.findUnique({
+    // `Role.name` era `@unique` sozinho — virou composto com `tenantId`
+    // (LegisPro Fase 1.1: cada tenant terá seus próprios cargos). Os
+    // presets seguem semeados com `tenantId: null` — nenhum tenant real
+    // existe ainda em produção/dev normal, então `findFirst` sem tenantId
+    // continua encontrando o cargo global de sempre.
+    const existing = await prisma.role.findFirst({
       where: { name: template.name },
     });
     if (existing) {
@@ -94,12 +99,16 @@ export async function seedRoles(prisma: PrismaClient): Promise<void> {
 }
 
 export async function seedDepartments(prisma: PrismaClient): Promise<void> {
+  // `code`/`name` eram `@unique` sozinhos — mesma mudança do Role acima
+  // (viram compostos com `tenantId`), por isso `findFirst`+`create` em vez
+  // de `upsert` (que precisaria da chave composta completa).
   for (const dept of INITIAL_DEPARTMENTS) {
-    await prisma.department.upsert({
+    const existing = await prisma.department.findFirst({
       where: { code: dept.code },
-      update: {},
-      create: dept,
     });
+    if (!existing) {
+      await prisma.department.create({ data: dept });
+    }
   }
   console.log(
     `✅ Departamentos: ${INITIAL_DEPARTMENTS.length} semeados/confirmados.`,

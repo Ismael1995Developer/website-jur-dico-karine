@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
+import { requireTenantPermission } from "@/lib/tenant/context";
 import { handleApiError, parsePositiveId } from "@/lib/api";
 import {
   getEntry,
@@ -17,9 +17,12 @@ type Params = { params: Promise<{ id: string }> };
 /** GET /api/painel/financeiro/[id] — lançamento + parcelas do título (se houver). */
 export async function GET(_req: NextRequest, { params }: Params) {
   try {
-    await requirePermission("finance", "VIEW");
+    const { tenant } = await requireTenantPermission("finance", "VIEW");
     const { id } = await params;
-    const result = await getEntry(parsePositiveId(id, "Lançamento"));
+    const result = await getEntry(
+      parsePositiveId(id, "Lançamento"),
+      tenant.tenantId,
+    );
     if (!result) {
       return NextResponse.json(
         { error: "Lançamento não encontrado." },
@@ -35,7 +38,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 /** PATCH /api/painel/financeiro/[id] — edita ou dá baixa/reabre (via `paid`). */
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
-    const { user } = await requirePermission("finance", "EDIT");
+    const { user, tenant } = await requireTenantPermission("finance", "EDIT");
     const { id } = await params;
     const body = await req.json();
 
@@ -49,6 +52,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     const entry = await updateEntry(
       parsePositiveId(id, "Lançamento"),
+      tenant.tenantId,
       parsed.data,
       user.id,
     );
@@ -66,13 +70,21 @@ export async function PATCH(req: NextRequest, { params }: Params) {
  */
 export async function DELETE(req: NextRequest, { params }: Params) {
   try {
-    const { user } = await requirePermission("finance", "DELETE");
+    const { user, tenant } = await requireTenantPermission("finance", "DELETE");
     const { id } = await params;
     const { searchParams } = new URL(req.url);
     if (searchParams.get("scope") === "title") {
-      await deleteTitle(parsePositiveId(id, "Lançamento"), user.id);
+      await deleteTitle(
+        parsePositiveId(id, "Lançamento"),
+        tenant.tenantId,
+        user.id,
+      );
     } else {
-      await deleteEntry(parsePositiveId(id, "Lançamento"), user.id);
+      await deleteEntry(
+        parsePositiveId(id, "Lançamento"),
+        tenant.tenantId,
+        user.id,
+      );
     }
     return NextResponse.json({ ok: true });
   } catch (error) {

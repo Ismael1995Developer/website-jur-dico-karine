@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
-import { getDepartmentPeerIds } from "@/lib/permissions/repository";
+import { requireTenantPermission } from "@/lib/tenant/context";
 import { isOwnerInScope } from "@/lib/permissions/scope-filters";
 import { handleApiError, parsePositiveId } from "@/lib/api";
 import {
@@ -16,26 +15,22 @@ type Params = { params: Promise<{ id: string; parcelaId: string }> };
 
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
-    const { user, scope } = await requirePermission("agreements", "EDIT");
+    const { user, tenant, scope, scopeCtx } = await requireTenantPermission(
+      "agreements",
+      "EDIT",
+    );
     const values = await params;
     const agreementId = parsePositiveId(values.id, "Acordo");
     const installmentId = parsePositiveId(values.parcelaId, "Parcela");
 
-    const existing = await getAgreement(agreementId);
+    const existing = await getAgreement(agreementId, tenant.tenantId);
     if (!existing) {
       return NextResponse.json(
         { error: "Acordo não encontrado" },
         { status: 404 },
       );
     }
-    const departmentPeerIds =
-      scope === "DEPARTMENT" ? await getDepartmentPeerIds(user.id) : [];
-    if (
-      !isOwnerInScope(scope, existing.responsibleId, {
-        userId: user.id,
-        departmentPeerIds,
-      })
-    ) {
+    if (!isOwnerInScope(scope, existing.responsibleId, scopeCtx)) {
       return NextResponse.json(
         { error: "Você não tem permissão sobre este acordo." },
         { status: 403 },
@@ -52,6 +47,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const installment = await updateAgreementInstallment(
       agreementId,
       installmentId,
+      tenant.tenantId,
       parsed.data,
       user.id,
     );

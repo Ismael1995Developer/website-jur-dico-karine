@@ -6,7 +6,7 @@
 import { prisma } from "@/lib/prisma";
 
 export async function getSetting(key: string): Promise<string | null> {
-  const row = await prisma.setting.findUnique({ where: { key } });
+  const row = await prisma.setting.findFirst({ where: { key } });
   return row?.value ?? null;
 }
 
@@ -18,11 +18,15 @@ export async function getSettings(
 }
 
 export async function setSetting(key: string, value: string): Promise<void> {
-  await prisma.setting.upsert({
-    where: { key },
-    update: { value },
-    create: { key, value },
-  });
+  const existing = await prisma.setting.findFirst({ where: { key } });
+  if (existing) {
+    await prisma.setting.update({
+      where: { id: existing.id },
+      data: { value },
+    });
+  } else {
+    await prisma.setting.create({ data: { key, value } });
+  }
 }
 
 export async function deleteSetting(key: string): Promise<void> {

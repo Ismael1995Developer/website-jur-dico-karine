@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission } from "@/lib/auth";
+import { requireTenantPermission } from "@/lib/tenant/context";
+import { isOwnerInScope } from "@/lib/permissions/scope-filters";
 import { handleApiError } from "@/lib/api";
 import { getAttendance, deleteAttendance } from "@/lib/atendimentos/repository";
 
@@ -11,13 +12,22 @@ type Params = { params: Promise<{ id: string }> };
 /** GET /api/painel/atendimentos/[id] — um atendimento (com respostas). */
 export async function GET(_req: NextRequest, { params }: Params) {
   try {
-    await requirePermission("attendances", "VIEW");
+    const { tenant, scope, scopeCtx } = await requireTenantPermission(
+      "attendances",
+      "VIEW",
+    );
     const { id } = await params;
-    const attendance = await getAttendance(Number(id));
+    const attendance = await getAttendance(Number(id), tenant.tenantId);
     if (!attendance) {
       return NextResponse.json(
         { error: "Atendimento não encontrado." },
         { status: 404 },
+      );
+    }
+    if (!isOwnerInScope(scope, attendance.responsibleLawyerId, scopeCtx)) {
+      return NextResponse.json(
+        { error: "Você não tem permissão sobre este atendimento." },
+        { status: 403 },
       );
     }
     return NextResponse.json({ attendance });
@@ -29,21 +39,32 @@ export async function GET(_req: NextRequest, { params }: Params) {
 /**
  * DELETE /api/painel/atendimentos/[id] — exclui o registro.
  *
- * Antes exigia `requireAdmin()` (só ADMIN legado). Rodada RBAC AÇÃO+ESCOPO:
- * ação DELETE foi adicionada ao catálogo para `attendances` — migrado para
- * `requirePermission`, mesmo padrão de VIEW/CREATE acima. `Attendance` não
- * tem campo de responsável real no schema (só `createdById`, que a regra
- * desta rodada proíbe usar como fonte de escopo) — por isso não há checagem
- * de `isOwnerInScope` aqui: quem tiver `attendances:DELETE` concedido exclui
- * qualquer atendimento, independente do escopo configurado no cargo (mesmo
- * comportamento de hoje para os outros módulos ainda sem campo de dono,
- * documentado em docs/FASE_2_CORRECOES.md).
+ * Antes exigia `requireAdmin()` (só ADMIN legado), depois `requirePermission`
+ * sem checagem de escopo (Attendance não tinha campo de responsável real —
+ * ver docs/FASE_2_CORRECOES.md). Fase 1.1 adicionou `responsibleLawyerId`;
+ * Fase 1.2 conecta ao RBAC aqui também, mesmo padrão de GET acima.
  */
 export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
-    const { user } = await requirePermission("attendances", "DELETE");
+    const { user, tenant, scope, scopeCtx } = await requireTenantPermission(
+      "attendances",
+      "DELETE",
+    );
     const { id } = await params;
-    await deleteAttendance(Number(id), user.id);
+    const existing = await getAttendance(Number(id), tenant.tenantId);
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Atendimento não encontrado." },
+        { status: 404 },
+      );
+    }
+    if (!isOwnerInScope(scope, existing.responsibleLawyerId, scopeCtx)) {
+      return NextResponse.json(
+        { error: "Você não tem permissão sobre este atendimento." },
+        { status: 403 },
+      );
+    }
+    await deleteAttendance(Number(id), tenant.tenantId, user.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error);

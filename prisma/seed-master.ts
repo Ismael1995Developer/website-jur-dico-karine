@@ -81,7 +81,10 @@ async function main(): Promise<void> {
     // cargo já existente (mesma função usada por `npm run db:seed-rbac`).
     await seedRbac(prisma);
 
-    const adminRole = await prisma.role.findUnique({
+    // `Role.name` é `@@unique([tenantId, name])` (LegisPro Fase 1.1) — não
+    // dá mais para usar `findUnique` com só `name`. Sem tenant real ainda em
+    // produção/dev normal, o cargo semeado é sempre `tenantId: null`.
+    const adminRole = await prisma.role.findFirst({
       where: { name: ADMIN_ROLE_NAME },
       select: { id: true },
     });

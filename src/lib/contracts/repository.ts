@@ -73,16 +73,19 @@ export function resolveReminderDueDate(
 
 export async function signContract(
   input: SignContractInput,
+  tenantId: string | null,
   actorId: number,
 ): Promise<ContractDTO> {
-  const client = await prisma.client.findUnique({
-    where: { id: input.clientId },
+  const client = await prisma.client.findFirst({
+    where: tenantId ? { id: input.clientId, tenantId } : { id: input.clientId },
     select: { id: true, name: true },
   });
   if (!client) throw new ContractError("Cliente não encontrado", 404);
 
-  const stage = await prisma.legalActionStage.findUnique({
-    where: { key: "PROTOCOLAR_INICIAL" },
+  const stage = await prisma.legalActionStage.findFirst({
+    where: tenantId
+      ? { key: "PROTOCOLAR_INICIAL", tenantId }
+      : { key: "PROTOCOLAR_INICIAL" },
     select: { id: true },
   });
   if (!stage) {
@@ -108,6 +111,7 @@ export async function signContract(
         responsibleLawyerId: input.responsibleLawyerId ?? null,
         signedAt,
         notes: input.notes ?? null,
+        tenantId,
         createdById: actorId,
       },
     });
@@ -136,6 +140,7 @@ export async function signContract(
         responsibleLawyerId: input.responsibleLawyerId ?? null,
         description: input.description ?? null,
         contractId: contract.id,
+        tenantId,
         createdById: actorId,
       },
     });
@@ -163,6 +168,7 @@ export async function signContract(
         responsibleId: input.responsibleLawyerId ?? null,
         stageId: stage.id,
         contractId: contract.id,
+        tenantId,
         createdById: actorId,
       },
     });
@@ -192,6 +198,7 @@ export async function signContract(
         description: "Prazo para protocolar a petição inicial deste contrato.",
         assignedUserId: input.responsibleLawyerId ?? actorId,
         dueAt: reminderDueAt,
+        tenantId,
         createdById: actorId,
       },
     });
@@ -209,14 +216,17 @@ export async function signContract(
     return contract.id;
   });
 
-  const result = await getContract(contractId);
+  const result = await getContract(contractId, tenantId);
   if (!result) throw new ContractError("Contrato não encontrado", 404);
   return result;
 }
 
-export async function getContract(id: number): Promise<ContractDTO | null> {
-  const row = await prisma.contract.findUnique({
-    where: { id },
+export async function getContract(
+  id: number,
+  tenantId: string | null,
+): Promise<ContractDTO | null> {
+  const row = await prisma.contract.findFirst({
+    where: tenantId ? { id, tenantId } : { id },
     include: contractInclude,
   });
   return row ? toDTO(row) : null;
@@ -224,10 +234,11 @@ export async function getContract(id: number): Promise<ContractDTO | null> {
 
 export async function listContractsByClient(
   clientId: number,
+  tenantId: string,
   scopeWhere?: Prisma.ContractWhereInput,
 ): Promise<ContractDTO[]> {
   const rows = await prisma.contract.findMany({
-    where: { clientId, ...scopeWhere },
+    where: { clientId, tenantId, ...scopeWhere },
     include: contractInclude,
     orderBy: { signedAt: "desc" },
   });
@@ -240,10 +251,13 @@ export async function listContractsByClient(
  * chamada de criação aqui para duplicar. */
 export async function updateContract(
   id: number,
+  tenantId: string | null,
   input: UpdateContractInput,
   actorId: number,
 ): Promise<ContractDTO> {
-  const existing = await prisma.contract.findUnique({ where: { id } });
+  const existing = await prisma.contract.findFirst({
+    where: tenantId ? { id, tenantId } : { id },
+  });
   if (!existing) throw new ContractError("Contrato não encontrado", 404);
 
   await prisma.$transaction(async (tx) => {
@@ -260,7 +274,7 @@ export async function updateContract(
     );
   });
 
-  const result = await getContract(id);
+  const result = await getContract(id, tenantId);
   if (!result) throw new ContractError("Contrato não encontrado", 404);
   return result;
 }

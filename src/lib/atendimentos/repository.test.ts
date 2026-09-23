@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const attendance = vi.hoisted(() => ({
-  findUnique: vi.fn(),
+  findFirst: vi.fn(),
   delete: vi.fn(),
 }));
 const $transaction = vi.hoisted(() =>
@@ -14,17 +14,19 @@ vi.mock("@/lib/audit", () => ({ recordAudit }));
 
 import { deleteAttendance } from "./repository";
 
+const TENANT = "karine";
+
 describe("deleteAttendance — BUG-015 (exclusão sem trilha de auditoria)", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("registra snapshot mínimo no AuditLog antes de apagar, na mesma transação", async () => {
-    attendance.findUnique.mockResolvedValue({
+    attendance.findFirst.mockResolvedValue({
       clientId: 5,
       area: "trabalhista",
       processId: 10,
     });
 
-    await deleteAttendance(1, 9);
+    await deleteAttendance(1, TENANT, 9);
 
     expect(recordAudit).toHaveBeenCalledWith(
       {
@@ -40,41 +42,54 @@ describe("deleteAttendance — BUG-015 (exclusão sem trilha de auditoria)", () 
   });
 
   it("sem actorId, apaga sem tentar auditar (nunca lança por falta de ator)", async () => {
-    attendance.findUnique.mockResolvedValue({
+    attendance.findFirst.mockResolvedValue({
       clientId: 5,
       area: "civil",
       processId: null,
     });
 
-    await deleteAttendance(1);
+    await deleteAttendance(1, TENANT);
 
     expect(recordAudit).not.toHaveBeenCalled();
     expect(attendance.delete).toHaveBeenCalledWith({ where: { id: 1 } });
   });
 
   it("registro inexistente: não lança, não chama delete nem audit", async () => {
-    attendance.findUnique.mockResolvedValue(null);
+    attendance.findFirst.mockResolvedValue(null);
 
-    await expect(deleteAttendance(999, 9)).resolves.toBeUndefined();
+    await expect(deleteAttendance(999, TENANT, 9)).resolves.toBeUndefined();
     expect(attendance.delete).not.toHaveBeenCalled();
     expect(recordAudit).not.toHaveBeenCalled();
   });
 
   it("não busca/guarda as respostas do checklist no audit (podem ter dado sensível)", async () => {
-    attendance.findUnique.mockResolvedValue({
+    attendance.findFirst.mockResolvedValue({
       clientId: 5,
       area: "criminal",
       processId: null,
     });
 
-    await deleteAttendance(1, 9);
+    await deleteAttendance(1, TENANT, 9);
 
-    const [findArgs] = attendance.findUnique.mock.calls[0];
+    const [findArgs] = attendance.findFirst.mock.calls[0];
     expect(findArgs.select).not.toHaveProperty("answers");
     expect(findArgs.select).not.toHaveProperty("summary");
     expect(findArgs.select).not.toHaveProperty("notes");
 
     const [[{ changes }]] = recordAudit.mock.calls;
     expect(changes).not.toHaveProperty("answers");
+  });
+
+  it("Fase 1.2: filtra por tenantId — nunca só por id (anti-IDOR)", async () => {
+    attendance.findFirst.mockResolvedValue({
+      clientId: 5,
+      area: "civil",
+      processId: null,
+    });
+
+    await deleteAttendance(1, TENANT, 9);
+
+    const [findArgs] = attendance.findFirst.mock.calls[0];
+    expect(findArgs.where).toEqual({ id: 1, tenantId: TENANT });
   });
 });

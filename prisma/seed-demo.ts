@@ -917,6 +917,7 @@ async function main() {
           succumbencyFeeAmount: installment.succumbencyFeeAmount,
         })),
       },
+      null,
       actorId,
     );
     agreementCount += 1;
@@ -935,6 +936,7 @@ async function main() {
       await updateAgreementInstallment(
         agreement.id,
         installment.id,
+        null,
         {
           paid: true,
           paidAt: dateKey(daysFromNow(installmentSeed.paidOffsetDays)),

@@ -68,9 +68,13 @@ export interface ExecutiveFinance {
   participacaoParceiros: number;
 }
 
-async function sumPaidReceita(range: { gte: Date; lt: Date }): Promise<number> {
+async function sumPaidReceita(
+  range: { gte: Date; lt: Date },
+  tenantId: string,
+): Promise<number> {
   const rows = await prisma.financialEntry.findMany({
     where: {
+      tenantId,
       type: "receita",
       canceledAt: null,
       paidAt: range,
@@ -80,9 +84,13 @@ async function sumPaidReceita(range: { gte: Date; lt: Date }): Promise<number> {
   return rows.reduce((sum, row) => sum + officeNetRevenuePaidAmount(row), 0);
 }
 
-async function sumPaidDespesa(range: { gte: Date; lt: Date }): Promise<number> {
+async function sumPaidDespesa(
+  range: { gte: Date; lt: Date },
+  tenantId: string,
+): Promise<number> {
   const rows = await prisma.financialEntry.findMany({
     where: {
+      tenantId,
       type: "despesa",
       canceledAt: null,
       paidAt: range,
@@ -101,6 +109,7 @@ async function sumPaidDespesa(range: { gte: Date; lt: Date }): Promise<number> {
 
 export async function computeExecutiveFinance(
   range: DashboardPeriodRange,
+  tenantId: string,
 ): Promise<ExecutiveFinance> {
   const currentPaid = { gte: range.start, lt: range.end };
   const previousPaid = { gte: range.previousStart, lt: range.previousEnd };
@@ -114,19 +123,20 @@ export async function computeExecutiveFinance(
     vencidas,
     previstasNoPeriodo,
   ] = await Promise.all([
-    sumPaidReceita(currentPaid),
-    sumPaidDespesa(currentPaid),
-    sumPaidReceita(previousPaid),
+    sumPaidReceita(currentPaid, tenantId),
+    sumPaidDespesa(currentPaid, tenantId),
+    sumPaidReceita(previousPaid, tenantId),
     prisma.financialEntry.findMany({
-      where: { type: "receita", paidAt: null, canceledAt: null },
+      where: { tenantId, type: "receita", paidAt: null, canceledAt: null },
       select: { amount: true, ...officeRevenueRelation },
     }),
     prisma.financialEntry.aggregate({
       _sum: { amount: true },
-      where: { type: "despesa", paidAt: null, canceledAt: null },
+      where: { tenantId, type: "despesa", paidAt: null, canceledAt: null },
     }),
     prisma.financialEntry.findMany({
       where: {
+        tenantId,
         type: "receita",
         paidAt: null,
         canceledAt: null,
@@ -140,6 +150,7 @@ export async function computeExecutiveFinance(
     // pagamento (caixa) e carteira aberta (sem recorte de período).
     prisma.financialEntry.findMany({
       where: {
+        tenantId,
         type: "receita",
         canceledAt: null,
         dueDate: { gte: range.start, lt: range.end },
@@ -222,6 +233,7 @@ export interface ExecutiveCommercial {
 
 export async function computeExecutiveCommercial(
   range: DashboardPeriodRange,
+  tenantId: string,
 ): Promise<ExecutiveCommercial> {
   const currentCreated = { gte: range.start, lt: range.end };
   const previousCreated = { gte: range.previousStart, lt: range.previousEnd };
@@ -243,30 +255,37 @@ export async function computeExecutiveCommercial(
     processosCriados,
     acoesCriadas,
   ] = await Promise.all([
-    prisma.client.count({ where: { createdAt: currentCreated } }),
-    prisma.client.count({ where: { createdAt: previousCreated } }),
+    prisma.client.count({ where: { tenantId, createdAt: currentCreated } }),
+    prisma.client.count({ where: { tenantId, createdAt: previousCreated } }),
     prisma.client.count({
-      where: { createdAt: currentCreated, ...convertedFilter },
+      where: { tenantId, createdAt: currentCreated, ...convertedFilter },
     }),
     prisma.client.count({
-      where: { createdAt: previousCreated, ...convertedFilter },
+      where: { tenantId, createdAt: previousCreated, ...convertedFilter },
     }),
-    prisma.client.count({ where: { isActive: true } }),
+    prisma.client.count({ where: { tenantId, isActive: true } }),
     prisma.lead.count({
-      where: { status: { in: ["EM_CONTATO", "QUALIFICADO"] }, isBot: false },
+      where: {
+        tenantId,
+        status: { in: ["EM_CONTATO", "QUALIFICADO"] },
+        isBot: false,
+      },
     }),
-    prisma.process.count({ where: { status: "em_andamento" } }),
-    prisma.agreement.count({ where: { createdAt: currentCreated } }),
+    prisma.process.count({ where: { tenantId, status: "em_andamento" } }),
+    prisma.agreement.count({ where: { tenantId, createdAt: currentCreated } }),
     prisma.agreement.count({
       where: {
+        tenantId,
         installments: {
           some: { financialEntry: { paidAt: null, canceledAt: null } },
         },
       },
     }),
-    prisma.attendance.count({ where: { createdAt: currentCreated } }),
-    prisma.process.count({ where: { createdAt: currentCreated } }),
-    prisma.legalAction.count({ where: { createdAt: currentCreated } }),
+    prisma.attendance.count({ where: { tenantId, createdAt: currentCreated } }),
+    prisma.process.count({ where: { tenantId, createdAt: currentCreated } }),
+    prisma.legalAction.count({
+      where: { tenantId, createdAt: currentCreated },
+    }),
   ]);
 
   return {
@@ -319,11 +338,12 @@ function seriesBounds(months: { year: number; month: number }[]): {
  * memória (Épico 09.1). */
 async function fetchFinancePointsForMonths(
   months: { year: number; month: number }[],
+  tenantId: string,
 ): Promise<MonthlyFinancePoint[]> {
   const bounds = seriesBounds(months);
   const [receitaRows, despesaRows] = await Promise.all([
     prisma.financialEntry.findMany({
-      where: { type: "receita", canceledAt: null, paidAt: bounds },
+      where: { tenantId, type: "receita", canceledAt: null, paidAt: bounds },
       select: {
         amount: true,
         paidAmount: true,
@@ -333,6 +353,7 @@ async function fetchFinancePointsForMonths(
     }),
     prisma.financialEntry.findMany({
       where: {
+        tenantId,
         type: "despesa",
         canceledAt: null,
         paidAt: bounds,
@@ -370,8 +391,9 @@ async function fetchFinancePointsForMonths(
  * (12 no ano, 3 no trimestre, últimos 6 terminando no mês selecionado). */
 export async function getRevenueSeries(
   range: DashboardPeriodRange,
+  tenantId: string,
 ): Promise<MonthlyFinancePoint[]> {
-  return fetchFinancePointsForMonths(monthsInPeriod(range));
+  return fetchFinancePointsForMonths(monthsInPeriod(range), tenantId);
 }
 
 export interface MonthlyCommercialPoint {
@@ -383,10 +405,11 @@ export interface MonthlyCommercialPoint {
 
 async function fetchCommercialPointsForMonths(
   months: { year: number; month: number }[],
+  tenantId: string,
 ): Promise<MonthlyCommercialPoint[]> {
   const bounds = seriesBounds(months);
   const clients = await prisma.client.findMany({
-    where: { createdAt: bounds },
+    where: { tenantId, createdAt: bounds },
     select: { createdAt: true, convertedFromLeadId: true },
   });
 
@@ -415,8 +438,9 @@ async function fetchCommercialPointsForMonths(
  * inteiro, agrupada por mês em memória. */
 export async function getCommercialSeries(
   range: DashboardPeriodRange,
+  tenantId: string,
 ): Promise<MonthlyCommercialPoint[]> {
-  return fetchCommercialPointsForMonths(monthsInPeriod(range));
+  return fetchCommercialPointsForMonths(monthsInPeriod(range), tenantId);
 }
 
 export interface QuarterlyEstimate {
@@ -438,6 +462,7 @@ export interface QuarterlyEstimate {
  * próximo mês. Sem modelo estatístico além da média — deliberadamente
  * simples (Épico 04.4: "não criar modelo preditivo complexo"). */
 export async function computeQuarterlyEstimate(
+  tenantId: string,
   now = new Date(),
 ): Promise<QuarterlyEstimate> {
   const [year, month] = now
@@ -458,8 +483,8 @@ export async function computeQuarterlyEstimate(
   }
 
   const [financePoints, commercialPoints] = await Promise.all([
-    fetchFinancePointsForMonths(months),
-    fetchCommercialPointsForMonths(months),
+    fetchFinancePointsForMonths(months, tenantId),
+    fetchCommercialPointsForMonths(months, tenantId),
   ]);
 
   const avg = (values: number[]) =>
@@ -499,16 +524,17 @@ export interface ExecutiveDashboardData {
  * As 5 consultas rodam em paralelo (nenhuma depende do resultado da outra). */
 export async function getExecutiveDashboard(
   input: DashboardPeriodInput,
+  tenantId: string,
   now = new Date(),
 ): Promise<ExecutiveDashboardData> {
   const period = resolveDashboardPeriod(input, now);
   const [finance, commercial, revenueSeries, commercialSeries, estimate] =
     await Promise.all([
-      computeExecutiveFinance(period),
-      computeExecutiveCommercial(period),
-      getRevenueSeries(period),
-      getCommercialSeries(period),
-      computeQuarterlyEstimate(now),
+      computeExecutiveFinance(period, tenantId),
+      computeExecutiveCommercial(period, tenantId),
+      getRevenueSeries(period, tenantId),
+      getCommercialSeries(period, tenantId),
+      computeQuarterlyEstimate(tenantId, now),
     ]);
   return {
     period,
