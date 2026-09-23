@@ -1,7 +1,8 @@
 /**
  * Seed do sistema de RBAC (Administração → Usuários).
  *
- * Idempotente — seguro rodar de novo. Faz 4 coisas:
+ * Idempotente — seguro rodar de novo. Faz 4 coisas (ver `seed-rbac-core.ts`
+ * para a implementação — este arquivo é só o ponto de entrada de CLI):
  *  1. Semeia o catálogo de permissões (RESOURCE:ACTION) a partir de
  *     `src/lib/permissions/catalog.ts` — upsert (permissão não muda depois
  *     de criada, só resource+action, então reaplicar é sempre seguro).
@@ -24,150 +25,11 @@
  * `add_rbac_roles_departments` — inclusive em staging/produção.
  */
 import { PrismaClient } from "@prisma/client";
-import { allPermissionPairs } from "../src/lib/permissions/catalog";
-import { ROLE_TEMPLATES } from "../src/lib/permissions/role-templates";
+import { seedRbac } from "./seed-rbac-core";
 
 const prisma = new PrismaClient();
 
-const INITIAL_DEPARTMENTS = [
-  { name: "Advocacia", code: "ADVOCACIA" },
-  { name: "Financeiro", code: "FINANCEIRO" },
-  { name: "Comercial", code: "COMERCIAL" },
-  { name: "Administrativo", code: "ADMINISTRATIVO" },
-  { name: "Atendimento", code: "ATENDIMENTO" },
-];
-
-async function seedPermissions() {
-  const pairs = allPermissionPairs();
-  for (const { resource, action } of pairs) {
-    await prisma.permission.upsert({
-      where: { resource_action: { resource, action } },
-      update: {},
-      create: { resource, action },
-    });
-  }
-  console.log(`✅ Permissões: ${pairs.length} semeadas/confirmadas.`);
-}
-
-async function seedRoles() {
-  const allPermissions = await prisma.permission.findMany();
-  const permissionIdByKey = new Map(
-    allPermissions.map((p) => [`${p.resource}:${p.action}`, p.id]),
-  );
-
-  for (const template of ROLE_TEMPLATES) {
-    const existing = await prisma.role.findUnique({
-      where: { name: template.name },
-    });
-    if (existing) {
-      console.log(
-        `↷ Cargo "${template.name}" já existe (id ${existing.id}) — preservado sem alterações.`,
-      );
-      continue;
-    }
-
-    const role = await prisma.role.create({
-      data: {
-        name: template.name,
-        description: template.description,
-        isSystem: true,
-      },
-    });
-
-    // Administrador: acesso total — todas as permissões, escopo ALL.
-    const grants =
-      template.name === "Administrador"
-        ? allPermissionPairs().map((p) => ({
-            resource: p.resource,
-            actions: [p.action],
-            scope: "ALL" as const,
-          }))
-        : template.grants;
-
-    for (const grant of grants) {
-      for (const action of grant.actions) {
-        const permissionId = permissionIdByKey.get(
-          `${grant.resource}:${action}`,
-        );
-        if (!permissionId) continue;
-        await prisma.rolePermission.create({
-          data: {
-            roleId: role.id,
-            permissionId,
-            scope: grant.scope ?? "ALL",
-          },
-        });
-      }
-    }
-    console.log(
-      `✅ Cargo "${template.name}" criado (id ${role.id}) com permissões padrão.`,
-    );
-  }
-}
-
-async function seedDepartments() {
-  for (const dept of INITIAL_DEPARTMENTS) {
-    await prisma.department.upsert({
-      where: { code: dept.code },
-      update: {},
-      create: dept,
-    });
-  }
-  console.log(
-    `✅ Departamentos: ${INITIAL_DEPARTMENTS.length} semeados/confirmados.`,
-  );
-}
-
-/** Preenche roleId/status dos usuários existentes a partir do role/active
- * legados — nunca altera role/active em si (ver auth.ts sobre a sincronia). */
-async function backfillExistingUsers() {
-  const roles = await prisma.role.findMany({
-    where: { isSystem: true },
-    select: { id: true, name: true },
-  });
-  const roleIdByName = new Map(roles.map((r) => [r.name, r.id]));
-
-  const adminRoleId = roleIdByName.get("Administrador");
-  const lawyerRoleId = roleIdByName.get("Advogado");
-  const authorBackfillRoleId = roleIdByName.get("Editor do Blog");
-
-  const users = await prisma.user.findMany({
-    where: { roleId: null },
-    select: { id: true, role: true, active: true },
-  });
-
-  let updated = 0;
-  for (const user of users) {
-    const roleId =
-      user.role === "ADMIN"
-        ? adminRoleId
-        : user.role === "LAWYER"
-          ? lawyerRoleId
-          : authorBackfillRoleId;
-    if (!roleId) continue;
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        roleId,
-        status: user.active ? "ACTIVE" : "INACTIVE",
-      },
-    });
-    updated++;
-  }
-  console.log(
-    `✅ Backfill: ${updated} usuário(s) existente(s) associados a um cargo.`,
-  );
-}
-
-async function main() {
-  await seedPermissions();
-  await seedRoles();
-  await seedDepartments();
-  await backfillExistingUsers();
-}
-
-main()
+seedRbac(prisma)
   .then(() => prisma.$disconnect())
   .catch(async (e) => {
     console.error(e);

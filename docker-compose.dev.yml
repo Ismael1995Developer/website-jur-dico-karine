@@ -1,9 +1,15 @@
 # Postgres para desenvolvimento local.
-# Suba com:  docker compose -f docker-compose.dev.yml up -d
-# (ou use o Makefile: `make db-up` / `make dev`)
+# Suba com:  npm run db:up   (ou `docker compose -f docker-compose.dev.yml up -d`)
+# Atalhos equivalentes no Makefile: `make db-up` / `make dev`.
+#
+# PORTA: 5433 no host por padrão, não 5432. Outro projeto desta máquina
+# (container `leadforge_db_dev`) já ocupa a 5432, e dois containers não podem
+# publicar a mesma porta. Se a 5432 estiver livre na sua máquina e você
+# preferir usá-la, defina KARINE_DB_PORT=5432 no .env — o DATABASE_URL abaixo
+# precisa apontar para a mesma porta.
 #
 # DATABASE_URL local correspondente (coloque no seu .env):
-#   postgresql://karine:karine_dev_pw@localhost:5432/karine_dev?schema=public
+#   postgresql://karine:karine_dev_pw@localhost:5433/karine_dev?schema=public
 
 services:
   postgres:
@@ -15,7 +21,7 @@ services:
       POSTGRES_PASSWORD: karine_dev_pw
       POSTGRES_DB: karine_dev
     ports:
-      - "5432:5432"
+      - "${KARINE_DB_PORT:-5433}:5432"
     volumes:
       - karine_pg_dev_data:/var/lib/postgresql/data
     healthcheck:
