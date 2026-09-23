@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import {
+  computeContractualFeeBase,
   computeGrossFees,
   computeSuccumbencyBase,
 } from "@/lib/processos/fee-repository";
@@ -203,10 +204,19 @@ export async function listPartnerLawyers(
 export async function financialSummary(
   processId: number,
 ): Promise<PartnerFinancialSummary> {
-  const partners = await listPartnerLawyers(processId);
-  const grossFees = await computeGrossFees(processId);
+  const [partners, feeBase] = await Promise.all([
+    listPartnerLawyers(processId),
+    computeContractualFeeBase(processId),
+  ]);
   const partnerShare = partners.reduce((sum, p) => sum + p.estimatedShare, 0);
-  return { grossFees, partnerShare, netFees: grossFees - partnerShare };
+  return {
+    grossFees: feeBase.effective,
+    partnerShare,
+    netFees: feeBase.effective - partnerShare,
+    estimatedFees: feeBase.estimated,
+    agreementFees: feeBase.agreement,
+    replacedByAgreement: feeBase.replacedByAgreement,
+  };
 }
 
 export async function createPartnerLawyer(

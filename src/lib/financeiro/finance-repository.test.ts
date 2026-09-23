@@ -49,7 +49,26 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
         { amount: 500, paidAmount: null, agreementInstallment: null },
       ]) // receitasPagas
       .mockResolvedValueOnce([{ amount: 200, agreementInstallment: null }]) // receitasAbertas
-      .mockResolvedValueOnce([]); // despesasPagas
+      .mockResolvedValueOnce([]) // despesasPagas
+      .mockResolvedValueOnce([
+        // periodo (carteira inteira, sem from/to): mesmas duas receitas,
+        // agora com paidAt/dueDate — é a fonte do bloco "previsto do período".
+        {
+          amount: 500,
+          paidAmount: null,
+          paidAt: new Date("2026-08-01T12:00:00-03:00"),
+          dueDate: new Date("2026-07-25T12:00:00-03:00"),
+          agreementInstallment: null,
+        },
+        {
+          amount: 200,
+          paidAmount: null,
+          paidAt: null,
+          dueDate: new Date("2099-01-01T12:00:00-03:00"),
+          agreementInstallment: null,
+        },
+      ]) // periodo — receitas
+      .mockResolvedValueOnce([]); // periodo — despesas
     financialEntry.aggregate.mockResolvedValueOnce({ _sum: { amount: 0 } }); // aPagar
 
     await expect(computeSummary()).resolves.toEqual({
@@ -58,6 +77,19 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
       aPagar: 0,
       pago: 0,
       saldo: 500,
+      periodo: {
+        bruto: 700,
+        parceiros: 0,
+        previsto: 700,
+        recebido: 500,
+        aReceber: 200,
+        atrasado: 0,
+        despesas: 0,
+        despesasPagas: 0,
+        saldo: 500,
+        from: null,
+        to: null,
+      },
     });
   });
 
@@ -80,7 +112,29 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
           },
         },
       ])
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce([]) // despesasPagas
+      .mockResolvedValueOnce([
+        // periodo: mesma parcela paga (feeAmount 9k) + a mesma parcela em
+        // aberto (feeAmount 9k + sucumbência 1k) — nunca o bruto de R$30k.
+        {
+          amount: 30_000,
+          paidAmount: 30_000,
+          paidAt: new Date("2026-08-01T12:00:00-03:00"),
+          dueDate: new Date("2026-07-20T12:00:00-03:00"),
+          agreementInstallment: { feeAmount: 9_000, succumbencyFeeAmount: 0 },
+        },
+        {
+          amount: 30_000,
+          paidAmount: null,
+          paidAt: null,
+          dueDate: new Date("2099-01-01T12:00:00-03:00"),
+          agreementInstallment: {
+            feeAmount: 9_000,
+            succumbencyFeeAmount: 1_000,
+          },
+        },
+      ]) // periodo — receitas
+      .mockResolvedValueOnce([]); // periodo — despesas
     financialEntry.aggregate.mockResolvedValueOnce({ _sum: { amount: 0 } });
 
     await expect(computeSummary()).resolves.toEqual({
@@ -89,6 +143,19 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
       aPagar: 0,
       pago: 0,
       saldo: 9_000,
+      periodo: {
+        bruto: 19_000,
+        parceiros: 0,
+        previsto: 19_000,
+        recebido: 9_000,
+        aReceber: 10_000,
+        atrasado: 0,
+        despesas: 0,
+        despesasPagas: 0,
+        saldo: 9_000,
+        from: null,
+        to: null,
+      },
     });
   });
 

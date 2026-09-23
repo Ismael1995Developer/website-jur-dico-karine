@@ -19,7 +19,13 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
-import { officeRevenueRelation } from "@/lib/financeiro/office-revenue";
+import {
+  nonPartnerPayoutExpenseWhere,
+  officeRevenueRelation,
+  partnerShareAmount,
+  type RevenueEntryLike,
+} from "@/lib/financeiro/office-revenue";
+import { partnerShareOnInstallment } from "@/lib/parceiros/agreement-share";
 import {
   monthsInRentabilidadePeriod,
   type RentabilidadePeriodRange,
@@ -55,47 +61,72 @@ import type {
 
 /* ------------------------------ core helpers ----------------------------- */
 
-interface RevenueEntryForSplit {
-  amount: Prisma.Decimal;
+type RevenueEntryForSplit = RevenueEntryLike & {
   paidAmount: Prisma.Decimal | null;
   category: string | null;
-  agreementInstallment: {
-    feeAmount: Prisma.Decimal;
-    succumbencyFeeAmount: Prisma.Decimal;
-  } | null;
-}
+};
 
 const HONORARIOS_CATEGORIES = new Set([
   "honorarios_contratuais",
   "honorarios_exito",
 ]);
-const SUCUMBENCIA_CATEGORIES = new Set(["honorarios_sucumbenciais"]);
+// "sucumbenciais" é a chave legada usada por parcelas de acordo antigas —
+// mantida aqui para não perder o histórico já gravado com ela.
+const SUCUMBENCIA_CATEGORIES = new Set([
+  "honorarios_sucumbenciais",
+  "sucumbenciais",
+]);
 
 /** Receita real de UM lançamento, já separada em honorários/sucumbência/
  * outras. Nunca usa o `amount` bruto de uma parcela de acordo com repasse —
- * a mesma regra de `officeRevenuePaidAmount`, só que itemizada. */
+ * a mesma regra de `officeNetRevenuePaidAmount`, só que itemizada.
+ *
+ * `honorarios`/`sucumbencia` são BRUTOS (o que o acordo destina ao
+ * escritório); `parceiros` é a fatia dos advogados parceiros e `total` já
+ * vem líquido dela — rentabilidade, resultado e margem só podem enxergar o
+ * que realmente fica no escritório. */
 function splitOfficeRevenue(entry: RevenueEntryForSplit): RevenueSplit {
   if (entry.agreementInstallment) {
     const honorarios = decimalToNumber(entry.agreementInstallment.feeAmount);
     const sucumbencia = decimalToNumber(
       entry.agreementInstallment.succumbencyFeeAmount,
     );
+    const parceiros = partnerShareAmount(entry);
     return {
       honorarios,
       sucumbencia,
       outras: 0,
-      total: honorarios + sucumbencia,
+      parceiros,
+      total: Math.max(0, honorarios + sucumbencia - parceiros),
     };
   }
   const amount =
     decimalToNumberOrNull(entry.paidAmount) ?? decimalToNumber(entry.amount);
   if (entry.category && HONORARIOS_CATEGORIES.has(entry.category)) {
-    return { honorarios: amount, sucumbencia: 0, outras: 0, total: amount };
+    return {
+      honorarios: amount,
+      sucumbencia: 0,
+      outras: 0,
+      parceiros: 0,
+      total: amount,
+    };
   }
   if (entry.category && SUCUMBENCIA_CATEGORIES.has(entry.category)) {
-    return { honorarios: 0, sucumbencia: amount, outras: 0, total: amount };
+    return {
+      honorarios: 0,
+      sucumbencia: amount,
+      outras: 0,
+      parceiros: 0,
+      total: amount,
+    };
   }
-  return { honorarios: 0, sucumbencia: 0, outras: amount, total: amount };
+  return {
+    honorarios: 0,
+    sucumbencia: 0,
+    outras: amount,
+    parceiros: 0,
+    total: amount,
+  };
 }
 
 function sumSplits(splits: RevenueSplit[]): RevenueSplit {
@@ -104,9 +135,10 @@ function sumSplits(splits: RevenueSplit[]): RevenueSplit {
       honorarios: acc.honorarios + s.honorarios,
       sucumbencia: acc.sucumbencia + s.sucumbencia,
       outras: acc.outras + s.outras,
+      parceiros: acc.parceiros + s.parceiros,
       total: acc.total + s.total,
     }),
-    { honorarios: 0, sucumbencia: 0, outras: 0, total: 0 },
+    { honorarios: 0, sucumbencia: 0, outras: 0, parceiros: 0, total: 0 },
   );
 }
 
@@ -225,6 +257,10 @@ async function fetchPeriodEntries(
         paidAt,
         ...clientWhere,
         ...(process ? { process } : {}),
+        // Repasse a parceiro percentual já foi deduzido da receita
+        // (`splitOfficeRevenue`) — contar também como despesa seria a mesma
+        // saída duas vezes, derrubando resultado e margem sem motivo.
+        ...nonPartnerPayoutExpenseWhere,
       },
       select: expenseSelect,
     }),
@@ -292,6 +328,21 @@ export async function getProfitabilitySummary(
         feeAmount: true,
         succumbencyFeeAmount: true,
         financialEntry: { select: { paidAt: true } },
+        agreement: {
+          select: {
+            process: {
+              select: {
+                partnerLawyers: {
+                  select: {
+                    participationType: true,
+                    percentage: true,
+                    includeSuccumbency: true,
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     }),
     prisma.marketingInvestment.aggregate({
@@ -320,6 +371,29 @@ export async function getProfitabilitySummary(
   const sucumbenciaRecebidoPrevisto = allAgreementInstallments
     .filter((i) => i.financialEntry.paidAt !== null)
     .reduce((s, i) => s + decimalToNumber(i.succumbencyFeeAmount), 0);
+
+  // Participação dos parceiros sobre os honorários que VENCEM no período
+  // (competência) — o par "previsto x repassado" dos blocos de honorários e
+  // sucumbência, para o escritório enxergar quanto do previsto é dele.
+  const partnerShareOf = (
+    installment: (typeof allAgreementInstallments)[number],
+  ) =>
+    partnerShareOnInstallment(
+      decimalToNumber(installment.feeAmount),
+      decimalToNumber(installment.succumbencyFeeAmount),
+      (installment.agreement.process?.partnerLawyers ?? []).map((partner) => ({
+        participationType: partner.participationType,
+        percentage: decimalToNumberOrNull(partner.percentage),
+        includeSuccumbency: partner.includeSuccumbency,
+      })),
+    );
+  const parceirosPrevisto = allAgreementInstallments.reduce(
+    (s, i) => s + partnerShareOf(i),
+    0,
+  );
+  const parceirosRecebido = allAgreementInstallments
+    .filter((i) => i.financialEntry.paidAt !== null)
+    .reduce((s, i) => s + partnerShareOf(i), 0);
 
   // Investimento total = lançamentos manuais + gasto real sincronizado da
   // Meta (Épico 21: soma direto de MarketingCampaignInsight, nunca duplica —
@@ -367,6 +441,17 @@ export async function getProfitabilitySummary(
         sucumbenciaPrevisto,
       ),
     },
+    parceiros: {
+      previsto: parceirosPrevisto,
+      recebido: parceirosRecebido,
+      percentual: calculatePercentReceived(
+        parceirosRecebido,
+        parceirosPrevisto,
+      ),
+    },
+    receitaBruta:
+      revenueSplit.honorarios + revenueSplit.sucumbencia + revenueSplit.outras,
+    participacaoParceiros: revenueSplit.parceiros,
   };
 }
 
@@ -410,12 +495,14 @@ export async function getRevenueSeries(
       honorarios: 0,
       sucumbencia: 0,
       outras: 0,
+      parceiros: 0,
       total: 0,
     };
     receitaByMonth.set(key, {
       honorarios: current.honorarios + split.honorarios,
       sucumbencia: current.sucumbencia + split.sucumbencia,
       outras: current.outras + split.outras,
+      parceiros: current.parceiros + split.parceiros,
       total: current.total + split.total,
     });
   }
@@ -435,6 +522,7 @@ export async function getRevenueSeries(
       honorarios: 0,
       sucumbencia: 0,
       outras: 0,
+      parceiros: 0,
       total: 0,
     };
     const despesas = despesaByMonth.get(key) ?? 0;
@@ -584,6 +672,7 @@ export async function getClientProfitabilityDetail(
         type: "despesa",
         canceledAt: null,
         paidAt: { gte: range.start, lt: range.end },
+        ...nonPartnerPayoutExpenseWhere,
       },
       select: { ...expenseSelect, description: true },
     }),
@@ -644,6 +733,7 @@ export async function getClientProfitabilityDetail(
             type: "despesa",
             canceledAt: null,
             paidAt: { gte: range.start, lt: range.end },
+            ...nonPartnerPayoutExpenseWhere,
           },
           select: expenseSelect,
         }),
@@ -823,6 +913,7 @@ export async function getProcessProfitabilityDetail(
         type: "despesa",
         canceledAt: null,
         paidAt: { gte: range.start, lt: range.end },
+        ...nonPartnerPayoutExpenseWhere,
       },
       select: expenseSelect,
     }),

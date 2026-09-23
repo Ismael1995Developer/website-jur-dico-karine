@@ -91,12 +91,46 @@ export interface EntryListFilters {
 }
 
 /** Visão de caixa (somatórios globais). */
+/**
+ * Recorte do período selecionado na tela, sempre por data de VENCIMENTO —
+ * é o que faz parcela futura de acordo aparecer no mês em que vence, e não
+ * só quando (e se) for paga.
+ *
+ * `previsto = recebido + aReceber + atrasado` (mesmo eixo nos quatro).
+ * Todos já líquidos de parceiros: `previsto = bruto - parceiros`.
+ */
+export interface FinancePeriodSummary {
+  /** Honorários brutos do escritório no período (antes dos parceiros). */
+  bruto: number;
+  /** Participação dos advogados parceiros — não é receita do escritório. */
+  parceiros: number;
+  /** Receita líquida esperada no período (bruto - parceiros). */
+  previsto: number;
+  /** Parte do previsto que já foi recebida. */
+  recebido: number;
+  /** Ainda não recebida e ainda não vencida. */
+  aReceber: number;
+  /** Vencida sem recebimento. */
+  atrasado: number;
+  /** Despesas com vencimento no período (exclui repasse a parceiro). */
+  despesas: number;
+  despesasPagas: number;
+  /** recebido - despesasPagas. */
+  saldo: number;
+  /** Eco do período aplicado (YYYY-MM-DD) — null = carteira inteira. */
+  from: string | null;
+  to: string | null;
+}
+
 export interface FinanceSummary {
+  /** Carteira inteira (sem recorte de período) — "o que falta receber". */
   aReceber: number;
   recebido: number;
   aPagar: number;
   pago: number;
   saldo: number;
+  /** Os mesmos números recortados pelo período selecionado. */
+  periodo: FinancePeriodSummary;
 }
 
 /** Resumo de um título parcelado (Épico 04) — agregado sobre TODAS as

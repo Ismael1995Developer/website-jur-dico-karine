@@ -200,10 +200,11 @@ export async function deleteFeeConfiguration(
   }
 }
 
-/** Honorários brutos estimados do processo — soma das configurações ativas.
- * Recorrente sem quantidade definida de cobranças conta só 1 período (chão
- * conservador; não há como prever "para sempre"). Nunca é um valor faturado. */
-export async function computeGrossFees(processId: number): Promise<number> {
+/** Honorários brutos ESTIMADOS pelo cadastro de honorários do processo —
+ * soma das configurações ativas. Recorrente sem quantidade definida de
+ * cobranças conta só 1 período (chão conservador; não há como prever "para
+ * sempre"). Nunca é um valor faturado. */
+async function computeEstimatedFees(processId: number): Promise<number> {
   const [claimValue, fees] = await Promise.all([
     getClaimValue(processId),
     prisma.feeConfiguration.findMany({ where: { processId, active: true } }),
@@ -222,6 +223,73 @@ export async function computeGrossFees(processId: number): Promise<number> {
     }
     return sum;
   }, 0);
+}
+
+/** Honorários contratuais que o processo tem EFETIVAMENTE acordados — soma
+ * do `feeAmount` das parcelas de acordo ainda vigentes (parcela cancelada no
+ * Financeiro não conta; parcela paga conta, é histórico real). */
+async function computeAgreementFees(processId: number): Promise<{
+  total: number;
+  installmentCount: number;
+}> {
+  const rows = await prisma.agreementInstallment.findMany({
+    where: {
+      agreement: { processId },
+      financialEntry: { canceledAt: null },
+    },
+    select: { feeAmount: true },
+  });
+  return {
+    total: rows.reduce((sum, row) => sum + decimalToNumber(row.feeAmount), 0),
+    installmentCount: rows.length,
+  };
+}
+
+export interface ContractualFeeBase {
+  /** Previsão original do cadastro de honorários (preservada sempre). */
+  estimated: number;
+  /** Honorários contratuais das parcelas de acordo vigentes. */
+  agreement: number;
+  /** O que vale hoje para o financeiro do processo. */
+  effective: number;
+  /** `true` quando o acordo assumiu o lugar da previsão original. */
+  replacedByAgreement: boolean;
+}
+
+/**
+ * Base de honorários contratuais do processo, com a regra de substituição:
+ * quando existe acordo VIGENTE (ao menos uma parcela não cancelada), o
+ * acordo passa a ser a fonte financeira efetiva e a previsão original deixa
+ * de compor qualquer expectativa de receita — senão o sistema mostraria a
+ * previsão da causa E o acordo, inventando receita que não existe
+ * (R$ 18.000 previstos + R$ 10.000 do acordo = R$ 28.000 fictícios).
+ *
+ * A previsão anterior NÃO é apagada: o registro de FeeConfiguration fica
+ * intacto para histórico/auditoria e volta a valer sozinho se todas as
+ * parcelas do acordo forem canceladas.
+ */
+export async function computeContractualFeeBase(
+  processId: number,
+): Promise<ContractualFeeBase> {
+  const [estimated, agreement] = await Promise.all([
+    computeEstimatedFees(processId),
+    computeAgreementFees(processId),
+  ]);
+  const replacedByAgreement = agreement.installmentCount > 0;
+  return {
+    estimated,
+    agreement: agreement.total,
+    effective: replacedByAgreement ? agreement.total : estimated,
+    replacedByAgreement,
+  };
+}
+
+/** Honorários brutos do processo que valem HOJE — ver
+ * `computeContractualFeeBase`. Mantido com a mesma assinatura de antes
+ * porque é a base de cálculo da participação dos parceiros. */
+export async function computeGrossFees(processId: number): Promise<number> {
+  const base = await computeContractualFeeBase(processId);
+  return base.effective;
 }
 
 /* ----------------------------- SuccumbencyFee ---------------------------- */

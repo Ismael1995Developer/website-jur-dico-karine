@@ -17,15 +17,24 @@ import type { FinancialEntry, Prisma, PrismaClient } from "@prisma/client";
 import { computeEntryStatus } from "./entry-status";
 import { generateInstallments } from "./installments";
 import {
+  nonPartnerPayoutExpenseWhere,
+  officeNetRevenueAmount,
+  officeNetRevenuePaidAmount,
   officeRevenueAmount,
-  officeRevenuePaidAmount,
   officeRevenueRelation,
+  partnerShareAmount,
 } from "./office-revenue";
+import { closeProcessIfAgreementsSettled } from "@/lib/acordos/process-closure";
+import {
+  CLIENT_CASE_RECEIPT_SOURCE,
+  syncClientCaseReceipt,
+} from "./client-case-receipt";
 import type {
   EntryDetailResult,
   EntryDTO,
   EntryListFilters,
   EntryListResult,
+  FinancePeriodSummary,
   FinanceSummary,
   InstallmentGroupSummary,
 } from "./types";
@@ -106,12 +115,14 @@ async function sumAmount(
 
 export async function computeSummary(
   clientId?: number,
+  from?: string,
+  to?: string,
 ): Promise<FinanceSummary> {
   const base: Prisma.FinancialEntryWhereInput = {
     ...(clientId ? { clientId } : {}),
     canceledAt: null,
   };
-  const [receitasPagas, receitasAbertas, despesasPagas, aPagar] =
+  const [receitasPagas, receitasAbertas, despesasPagas, aPagar, periodo] =
     await Promise.all([
       prisma.financialEntry.findMany({
         where: { ...base, type: "receita", paidAt: { not: null } },
@@ -125,17 +136,25 @@ export async function computeSummary(
         select: { amount: true, ...officeRevenueRelation },
       }),
       prisma.financialEntry.findMany({
-        where: { ...base, type: "despesa", paidAt: { not: null } },
+        where: {
+          ...base,
+          type: "despesa",
+          paidAt: { not: null },
+          // Repasse a parceiro percentual já foi deduzido da receita — contar
+          // também como despesa seria a mesma saída duas vezes.
+          ...nonPartnerPayoutExpenseWhere,
+        },
         select: { amount: true, paidAmount: true },
       }),
       sumAmount({ ...base, type: "despesa", paidAt: null }),
+      computePeriodSummary(base, from, to),
     ]);
   const recebido = receitasPagas.reduce(
-    (sum, entry) => sum + officeRevenuePaidAmount(entry),
+    (sum, entry) => sum + officeNetRevenuePaidAmount(entry),
     0,
   );
   const aReceber = receitasAbertas.reduce(
-    (sum, entry) => sum + officeRevenueAmount(entry),
+    (sum, entry) => sum + officeNetRevenueAmount(entry),
     0,
   );
   const pago = despesasPagas.reduce(
@@ -145,7 +164,90 @@ export async function computeSummary(
         decimalToNumber(entry.amount)),
     0,
   );
-  return { aReceber, recebido, aPagar, pago, saldo: recebido - pago };
+  return { aReceber, recebido, aPagar, pago, saldo: recebido - pago, periodo };
+}
+
+/**
+ * Recorte do período selecionado na tela, SEMPRE por data de VENCIMENTO
+ * (competência da parcela), nunca por data de pagamento.
+ *
+ * É isso que faz uma parcela de acordo com vencimento em 10/10/2026 aparecer
+ * em Outubro/2026 como valor previsto — antes, o resumo era só "carteira
+ * inteira" (sem recorte nenhum) e o resto do painel só olhava pagamento,
+ * então acordo futuro simplesmente não existia em nenhum indicador do mês.
+ *
+ * Invariante: `previsto = recebido + aReceber + atrasado`, porque os quatro
+ * usam o mesmo eixo (vencimento no período). Mesma regra já usada nos
+ * indicadores da tela de Acordos.
+ */
+async function computePeriodSummary(
+  base: Prisma.FinancialEntryWhereInput,
+  from?: string,
+  to?: string,
+): Promise<FinancePeriodSummary> {
+  const range = saoPauloDateRange(from, to);
+  const hasRange = Object.keys(range).length > 0;
+  const dueDate = hasRange ? range : undefined;
+  const today = startOfToday();
+
+  const [receitas, despesas] = await Promise.all([
+    prisma.financialEntry.findMany({
+      where: { ...base, type: "receita", ...(dueDate ? { dueDate } : {}) },
+      select: {
+        amount: true,
+        paidAmount: true,
+        paidAt: true,
+        dueDate: true,
+        ...officeRevenueRelation,
+      },
+    }),
+    prisma.financialEntry.findMany({
+      where: {
+        ...base,
+        type: "despesa",
+        ...(dueDate ? { dueDate } : {}),
+        ...nonPartnerPayoutExpenseWhere,
+      },
+      select: { amount: true, paidAmount: true, paidAt: true },
+    }),
+  ]);
+
+  const result: FinancePeriodSummary = {
+    bruto: 0,
+    parceiros: 0,
+    previsto: 0,
+    recebido: 0,
+    aReceber: 0,
+    atrasado: 0,
+    despesas: 0,
+    despesasPagas: 0,
+    saldo: 0,
+    from: from ?? null,
+    to: to ?? null,
+  };
+
+  for (const entry of receitas) {
+    const bruto = officeRevenueAmount(entry);
+    const parceiros = partnerShareAmount(entry);
+    const liquido = Math.max(0, bruto - parceiros);
+    result.bruto += bruto;
+    result.parceiros += parceiros;
+    result.previsto += liquido;
+    if (entry.paidAt) result.recebido += liquido;
+    else if (entry.dueDate.getTime() < today.getTime())
+      result.atrasado += liquido;
+    else result.aReceber += liquido;
+  }
+
+  for (const entry of despesas) {
+    const amount =
+      decimalToNumberOrNull(entry.paidAmount) ?? decimalToNumber(entry.amount);
+    result.despesas += amount;
+    if (entry.paidAt) result.despesasPagas += amount;
+  }
+
+  result.saldo = result.recebido - result.despesasPagas;
+  return result;
 }
 
 export async function listEntries(
@@ -180,7 +282,7 @@ export async function listEntries(
       take: PAGE_SIZE,
       include: relInclude,
     }),
-    computeSummary(filters.clientId),
+    computeSummary(filters.clientId, filters.from, filters.to),
   ]);
 
   const groupIds = [
@@ -389,7 +491,22 @@ export async function updateEntry(
   input: EntryUpdateInput,
   actorId?: number,
 ): Promise<EntryDTO> {
-  const existing = await prisma.financialEntry.findUnique({ where: { id } });
+  const existing = await prisma.financialEntry.findUnique({
+    where: { id },
+    include: {
+      // Um lançamento que É parcela de acordo tem efeitos colaterais
+      // próprios ao ser baixado/cancelado por esta tela (repasse ao cliente
+      // e encerramento do processo) — os mesmos do módulo Acordos, para os
+      // dois caminhos não divergirem.
+      agreementInstallment: {
+        select: {
+          id: true,
+          feeAmount: true,
+          agreement: { select: { clientId: true, processId: true } },
+        },
+      },
+    },
+  });
   if (!existing) throw new FinanceError("Lançamento não encontrado", 404);
   const targetClientId = input.clientId ?? existing.clientId;
   // Receita sempre precisa de cliente vinculado (regra preservada). Despesa
@@ -465,6 +582,35 @@ export async function updateEntry(
         },
         tx,
       );
+    }
+
+    const installment = existing.agreementInstallment;
+    if (installment) {
+      // Mantém o recebimento do cliente colado na parcela (antes, baixar
+      // pelo Financeiro deixava o ClientCaseReceipt eternamente em aberto,
+      // enquanto baixar pela tela de Acordos o atualizava).
+      await syncClientCaseReceipt(tx, {
+        sourceType: CLIENT_CASE_RECEIPT_SOURCE.AGREEMENT_INSTALLMENT,
+        sourceId: installment.id,
+        agreementInstallmentId: installment.id,
+        clientId: installment.agreement.clientId,
+        processId: installment.agreement.processId,
+        clientAmount: Math.max(
+          0,
+          decimalToNumber(updated.amount) -
+            decimalToNumber(installment.feeAmount),
+        ),
+        dueDate: updated.dueDate,
+        paidAt: updated.paidAt,
+        canceledAt: updated.canceledAt,
+      });
+      if (input.paid === true) {
+        await closeProcessIfAgreementsSettled(
+          tx,
+          installment.agreement.processId,
+          actorId,
+        );
+      }
     }
     return updated;
   });

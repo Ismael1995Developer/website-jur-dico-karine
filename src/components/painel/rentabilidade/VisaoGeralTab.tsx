@@ -73,6 +73,19 @@ export default function VisaoGeralTab({ query }: { query: string }) {
           previous={summary.receitaAnterior}
           tone="emerald"
         />
+        {summary.participacaoParceiros > 0 && (
+          <>
+            <KpiCard
+              label="Receita bruta"
+              value={formatBRL(summary.receitaBruta)}
+            />
+            <KpiCard
+              label="Participação parceiros"
+              value={formatBRL(summary.participacaoParceiros)}
+              tone="danger"
+            />
+          </>
+        )}
         <KpiCard
           label="Resultado"
           value={formatBRL(summary.resultado)}
@@ -133,6 +146,15 @@ export default function VisaoGeralTab({ query }: { query: string }) {
           percentual={summary.sucumbencia.percentual}
           colorClass="bg-violet-600"
         />
+        {summary.parceiros.previsto > 0 && (
+          <PrevistoRecebidoBar
+            label="Parceiros — previsto x repassado"
+            previsto={summary.parceiros.previsto}
+            recebido={summary.parceiros.recebido}
+            percentual={summary.parceiros.percentual}
+            colorClass="bg-amber-600"
+          />
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

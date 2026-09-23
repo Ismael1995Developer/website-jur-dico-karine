@@ -18,6 +18,8 @@ import type {
   AgreementInstallmentDTO,
 } from "@/lib/acordos/types";
 import type { AgreementStatus } from "@/lib/acordos/status";
+import type { ParticipationType } from "@/lib/parceiros/types";
+import { PARTICIPATION_LABELS } from "@/lib/parceiros/labels";
 import { formatBRL } from "@/lib/financeiro/labels";
 import { Select } from "@/components/ui/Select";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
@@ -312,7 +314,14 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
     (sum, i) => sum + i.succumbencyFeeAmount,
     0,
   );
-  const officeRevenueTotal = feeTotal + succumbencyTotal;
+  // Participação dos parceiros vem do backend (regra do PROCESSO herdada
+  // pelo acordo) — nunca é cadastrada aqui.
+  const partnerShareTotal = activeInstallments.reduce(
+    (sum, i) => sum + i.partnerShareAmount,
+    0,
+  );
+  const officeGrossTotal = feeTotal + succumbencyTotal;
+  const officeRevenueTotal = Math.max(0, officeGrossTotal - partnerShareTotal);
   const clientTotal = activeInstallments.reduce(
     (sum, i) => sum + i.clientAmount,
     0,
@@ -447,6 +456,17 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
               Bônus — não desconta do cliente
             </p>
           </div>
+          {partnerShareTotal > 0 && (
+            <div className="rounded-lg bg-amber-50 p-3">
+              <p className="text-xs text-amber-700">Advogados parceiros</p>
+              <p className="mt-1 text-lg font-bold text-amber-900">
+                {formatBRL(partnerShareTotal)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-amber-600">
+                Participação herdada do processo
+              </p>
+            </div>
+          )}
           <div className="rounded-lg bg-brand-primary/10 p-3">
             <p className="text-xs text-brand-primary-active">
               Receita do escritório
@@ -454,6 +474,11 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
             <p className="mt-1 text-lg font-bold text-brand-primary-active">
               {formatBRL(officeRevenueTotal)}
             </p>
+            {partnerShareTotal > 0 && (
+              <p className="mt-0.5 text-[11px] text-brand-primary-active/70">
+                Líquido — {formatBRL(officeGrossTotal)} bruto menos os parceiros
+              </p>
+            )}
           </div>
           <div className="rounded-lg bg-emerald-50 p-3">
             <p className="text-xs text-emerald-700">Valor do cliente</p>
@@ -463,6 +488,65 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
           </div>
         </div>
       </section>
+
+      {agreement.partners.length > 0 && (
+        <section className="rounded-xl border border-gray-200 bg-white p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+              Advogados parceiros
+            </h2>
+            <p className="text-xs text-gray-400">
+              Participação herdada do processo — para alterar percentuais, edite
+              os parceiros no processo.
+            </p>
+          </div>
+          <ul className="mt-3 divide-y divide-gray-100">
+            {agreement.partners.map((partner) => (
+              <li
+                key={partner.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
+                <div>
+                  <p className="text-sm font-medium text-gray-900">
+                    {partner.lawyerName}
+                    {partner.lawyerOab && (
+                      <span className="ml-2 text-xs text-gray-400">
+                        OAB {partner.lawyerOab}
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {PARTICIPATION_LABELS[
+                      partner.participationType as ParticipationType
+                    ] ?? partner.participationType}
+                    {partner.percentage != null &&
+                      ` · ${partner.percentage.toLocaleString("pt-BR")}%`}
+                  </p>
+                </div>
+                {partner.participationType === "fixo" ? (
+                  <p className="max-w-[16rem] text-right text-xs text-gray-500">
+                    Valor fixo do processo — não é rateado por parcela nem
+                    deduzido automaticamente; lance o repasse no Financeiro.
+                  </p>
+                ) : (
+                  <p className="text-sm font-semibold text-amber-800">
+                    {formatBRL(partner.shareAmount)}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-sm">
+            <span className="text-gray-500">
+              Honorários brutos {formatBRL(officeGrossTotal)} − parceiros{" "}
+              {formatBRL(partnerShareTotal)}
+            </span>
+            <span className="font-semibold text-brand-primary-active">
+              Líquido do escritório: {formatBRL(officeRevenueTotal)}
+            </span>
+          </div>
+        </section>
+      )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border border-gray-200 bg-white p-4">
           <p className="text-xs uppercase tracking-wide text-gray-400">Tipo</p>

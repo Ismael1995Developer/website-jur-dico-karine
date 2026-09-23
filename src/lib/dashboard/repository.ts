@@ -4,8 +4,9 @@ import { computeDeadlineStatus } from "@/lib/processos/deadline-status";
 import { TERMINAL_ACTION_STAGE_KEYS } from "@/lib/acoes/constants";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import {
-  officeRevenueAmount,
-  officeRevenuePaidAmount,
+  nonPartnerPayoutExpenseWhere,
+  officeNetRevenueAmount,
+  officeNetRevenuePaidAmount,
   officeRevenueRelation,
 } from "@/lib/financeiro/office-revenue";
 import {
@@ -34,48 +35,73 @@ export async function computeDashboardFinance(
   };
   // Receita própria do escritório: parcelas de acordo com repasse ao cliente
   // têm `amount` bruto (o valor do acordo) — só honorários + honorários
-  // sucumbenciais contam como receita (ver officeRevenueAmount). Por isso
+  // sucumbenciais contam como receita, e ainda descontada a participação dos
+  // advogados parceiros (ver officeNetRevenueAmount). Por isso
   // aReceber/vencido usam findMany + redução em vez de `sumAmount` (aggregate
   // não sabe distinguir bruto de receita real).
-  const [receitasAbertas, receitasPagas, aPagar, despesasPagas, vencidas] =
-    await Promise.all([
-      prisma.financialEntry.findMany({
-        where: { type: "receita", paidAt: null, canceledAt: null },
-        select: { amount: true, ...officeRevenueRelation },
-      }),
-      prisma.financialEntry.findMany({
-        where: {
-          type: "receita",
-          paidAt: paidThisMonth,
-          canceledAt: null,
-        },
-        select: { amount: true, paidAmount: true, ...officeRevenueRelation },
-      }),
-      sumAmount({ type: "despesa", paidAt: null, canceledAt: null }),
-      prisma.financialEntry.findMany({
-        where: {
-          type: "despesa",
-          paidAt: paidThisMonth,
-          canceledAt: null,
-        },
-        select: { amount: true, paidAmount: true },
-      }),
-      prisma.financialEntry.findMany({
-        where: {
-          type: "receita",
-          paidAt: null,
-          canceledAt: null,
-          dueDate: { lt: periods.todayStart },
-        },
-        select: { amount: true, ...officeRevenueRelation },
-      }),
-    ]);
+  const [
+    receitasAbertas,
+    receitasPagas,
+    aPagar,
+    despesasPagas,
+    vencidas,
+    previstas,
+  ] = await Promise.all([
+    prisma.financialEntry.findMany({
+      where: { type: "receita", paidAt: null, canceledAt: null },
+      select: { amount: true, ...officeRevenueRelation },
+    }),
+    prisma.financialEntry.findMany({
+      where: {
+        type: "receita",
+        paidAt: paidThisMonth,
+        canceledAt: null,
+      },
+      select: { amount: true, paidAmount: true, ...officeRevenueRelation },
+    }),
+    sumAmount({ type: "despesa", paidAt: null, canceledAt: null }),
+    prisma.financialEntry.findMany({
+      where: {
+        type: "despesa",
+        paidAt: paidThisMonth,
+        canceledAt: null,
+        // Repasse a parceiro percentual já saiu da receita — não volta
+        // como despesa (seria a mesma saída contada duas vezes).
+        ...nonPartnerPayoutExpenseWhere,
+      },
+      select: { amount: true, paidAmount: true },
+    }),
+    prisma.financialEntry.findMany({
+      where: {
+        type: "receita",
+        paidAt: null,
+        canceledAt: null,
+        dueDate: { lt: periods.todayStart },
+      },
+      select: { amount: true, ...officeRevenueRelation },
+    }),
+    // Previsto do mês: tudo que VENCE no mês corrente, pago ou não — é o
+    // indicador que enxerga parcela futura de acordo (os outros só olham
+    // pagamento ou carteira inteira).
+    prisma.financialEntry.findMany({
+      where: {
+        type: "receita",
+        canceledAt: null,
+        dueDate: paidThisMonth,
+      },
+      select: { amount: true, ...officeRevenueRelation },
+    }),
+  ]);
   const aReceber = receitasAbertas.reduce(
-    (total, entry) => total + officeRevenueAmount(entry),
+    (total, entry) => total + officeNetRevenueAmount(entry),
     0,
   );
   const recebido = receitasPagas.reduce(
-    (total, entry) => total + officeRevenuePaidAmount(entry),
+    (total, entry) => total + officeNetRevenuePaidAmount(entry),
+    0,
+  );
+  const previstoMes = previstas.reduce(
+    (total, entry) => total + officeNetRevenueAmount(entry),
     0,
   );
   const despesaPaga = despesasPagas.reduce(
@@ -86,7 +112,7 @@ export async function computeDashboardFinance(
     0,
   );
   const vencido = vencidas.reduce(
-    (total, entry) => total + officeRevenueAmount(entry),
+    (total, entry) => total + officeNetRevenueAmount(entry),
     0,
   );
   return {
@@ -95,6 +121,7 @@ export async function computeDashboardFinance(
     aPagar,
     saldo: recebido - despesaPaga,
     vencido,
+    previstoMes,
   };
 }
 

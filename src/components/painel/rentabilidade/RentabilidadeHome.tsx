@@ -9,6 +9,7 @@ import RentabilidadeFilterBar, {
   rentabilidadeFiltersToQuery,
   type RentabilidadeFilterState,
 } from "./RentabilidadeFilterBar";
+import type { PeriodFilterState } from "@/components/painel/PeriodFilter";
 import VisaoGeralTab from "./VisaoGeralTab";
 import ClientesTab from "./ClientesTab";
 import ProcessosTab from "./ProcessosTab";
@@ -26,22 +27,33 @@ type TabKey = (typeof TABS)[number]["key"];
 
 export default function RentabilidadeHome({
   embedded = false,
+  period,
 }: {
   /** Renderizado dentro da página Financeiro (Épico 05) — esconde o
    * cabeçalho/link de volta redundantes. Não altera dados nem cálculos. */
   embedded?: boolean;
+  /** Período comandado pela página que embute este componente. Quando vem
+   * preenchido, o seletor próprio some e a Rentabilidade passa a mostrar
+   * exatamente o mesmo mês/intervalo dos indicadores de cima — antes eram
+   * dois períodos independentes na mesma tela. */
+  period?: PeriodFilterState;
 } = {}) {
   const [tab, setTab] = useState<TabKey>("visao-geral");
   const [filters, setFilters] = useState<RentabilidadeFilterState>(
     defaultRentabilidadeFilters,
   );
+  // O período de fora vence o local; os demais filtros (responsável, área,
+  // canal) continuam sendo desta tela.
+  const effectiveFilters: RentabilidadeFilterState = period
+    ? { ...filters, ...period }
+    : filters;
   const [access, setAccess] = useState<"checking" | "allowed" | "denied">(
     "checking",
   );
 
   const query = useMemo(
-    () => rentabilidadeFiltersToQuery(filters).toString(),
-    [filters],
+    () => rentabilidadeFiltersToQuery(effectiveFilters).toString(),
+    [effectiveFilters],
   );
 
   useEffect(() => {
@@ -120,7 +132,11 @@ export default function RentabilidadeHome({
         </div>
       )}
 
-      <RentabilidadeFilterBar value={filters} onChange={setFilters} />
+      <RentabilidadeFilterBar
+        value={effectiveFilters}
+        onChange={setFilters}
+        hidePeriod={Boolean(period)}
+      />
 
       <div
         className="flex gap-1 overflow-x-auto rounded-lg border border-gray-200 bg-gray-50 p-1"

@@ -37,7 +37,7 @@ const NOW = new Date("2026-08-10T15:00:00-03:00");
 describe("computeExecutiveFinance", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("receita usa officeRevenueAmount — repasse ao cliente nunca conta", async () => {
+  it("receita usa officeNetRevenueAmount — repasse ao cliente nunca conta", async () => {
     const range = resolveDashboardPeriod({ kind: "month" }, NOW);
     financialEntry.findMany
       .mockResolvedValueOnce([
@@ -51,7 +51,18 @@ describe("computeExecutiveFinance", () => {
       .mockResolvedValueOnce([]) // sumPaidDespesa (mês atual)
       .mockResolvedValueOnce([]) // sumPaidReceita (mês anterior)
       .mockResolvedValueOnce([]) // receitasAbertas
-      .mockResolvedValueOnce([]); // vencidas
+      .mockResolvedValueOnce([]) // vencidas
+      .mockResolvedValueOnce([
+        // previsto do período (competência): uma parcela de R$5k ainda não
+        // paga vencendo dentro do range — é o indicador que enxerga acordo
+        // futuro antes do recebimento.
+        {
+          amount: 5_000,
+          paidAt: null,
+          dueDate: range.start,
+          agreementInstallment: { feeAmount: 5_000, succumbencyFeeAmount: 0 },
+        },
+      ]); // previstasNoPeriodo
     financialEntry.aggregate.mockResolvedValueOnce({ _sum: { amount: 0 } });
 
     const result = await computeExecutiveFinance(range);
@@ -60,6 +71,10 @@ describe("computeExecutiveFinance", () => {
     expect(result.lucro).toBe(9_000);
     expect(result.saldo).toBe(9_000);
     expect(result.fluxoCaixa).toEqual({ entradas: 9_000, saidas: 0 });
+    expect(result.previsto).toBe(5_000);
+    expect(result.previstoAReceber).toBe(5_000);
+    expect(result.brutoPrevisto).toBe(5_000);
+    expect(result.participacaoParceiros).toBe(0);
   });
 
   it("compara com o período anterior (receitaAnterior)", async () => {
@@ -72,8 +87,9 @@ describe("computeExecutiveFinance", () => {
       .mockResolvedValueOnce([
         { amount: 800, paidAmount: 800, agreementInstallment: null },
       ]) // receita mês anterior
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce([]) // receitasAbertas
+      .mockResolvedValueOnce([]) // vencidas
+      .mockResolvedValueOnce([]); // previstasNoPeriodo
     financialEntry.aggregate.mockResolvedValueOnce({ _sum: { amount: 0 } });
 
     const result = await computeExecutiveFinance(range);

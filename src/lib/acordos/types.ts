@@ -20,6 +20,13 @@ export interface AgreementInstallmentDTO {
   /** Derivado: amount - feeAmount - succumbencyFeeAmount. Nunca é receita do
    * escritório — é o valor repassado ao cliente (ver ClientCaseReceipt). */
   clientAmount: number;
+  /** Participação dos advogados parceiros nos honorários desta parcela —
+   * herdada do PROCESSO (ver `partnerShareOnInstallment`). Também não é
+   * receita do escritório. */
+  partnerShareAmount: number;
+  /** honorários + sucumbência - participação dos parceiros: o que fica de
+   * fato com o escritório. */
+  officeNetAmount: number;
   dueDate: string;
   paidAt: string | null;
   paidAmount: number | null;
@@ -27,6 +34,19 @@ export interface AgreementInstallmentDTO {
   status: AgreementStatus;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Advogado parceiro do PROCESSO do acordo, com a fatia que lhe cabe nos
+ * honorários deste acordo. O acordo não tem cadastro próprio de parceiro —
+ * a participação é sempre herdada do processo. */
+export interface AgreementPartnerDTO {
+  id: number;
+  lawyerName: string;
+  lawyerOab: string | null;
+  participationType: string;
+  percentage: number | null;
+  includeSuccumbency: boolean;
+  shareAmount: number;
 }
 
 export interface AgreementDTO {
@@ -44,6 +64,15 @@ export interface AgreementDTO {
   createdAt: string;
   updatedAt: string;
   installments: AgreementInstallmentDTO[];
+  /** Parceiros herdados do processo (vazio quando não há) — escritório com
+   * 100% dos honorários é exatamente esta lista vazia. */
+  partners: AgreementPartnerDTO[];
+  /** Honorários contratuais das parcelas vigentes (exclui canceladas). */
+  feeTotal: number;
+  /** Sucumbência das parcelas vigentes. */
+  succumbencyTotal: number;
+  /** Soma das participações dos parceiros sobre esses honorários. */
+  partnerShareTotal: number;
 }
 
 /** Uma linha da listagem de Acordos = UM acordo (agrupando todas as suas
@@ -84,12 +113,15 @@ export interface AgreementTotals {
 }
 
 /** Indicadores da listagem de Acordos, sempre separados por natureza
- * financeira (nunca um total bruto misturando os dois) — ver
+ * financeira (nunca um total bruto misturando as três) — ver
  * `office-revenue.ts`. `office` = honorários contratuais + sucumbenciais
- * (receita real do escritório); `client` = restante, repassado ao cliente. */
+ * MENOS a participação dos parceiros (receita real do escritório);
+ * `partner` = a fatia dos advogados parceiros; `client` = restante,
+ * repassado ao cliente. Os três somados = valor bruto dos acordos. */
 export interface AgreementSplitTotals {
   office: AgreementTotals;
   client: AgreementTotals;
+  partner: AgreementTotals;
 }
 
 export interface AgreementPeriod {

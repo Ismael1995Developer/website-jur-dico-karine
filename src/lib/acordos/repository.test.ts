@@ -149,6 +149,8 @@ describe("listAgreements — indicadores separados por natureza (escritório x c
       {
         feeAmount: 300,
         succumbencyFeeAmount: 100,
+        // Processo sem advogado parceiro — escritório fica com 100%.
+        agreement: { process: null },
         financialEntry: {
           amount: 1000,
           dueDate: new Date("2026-08-05T12:00:00-03:00"),
@@ -173,6 +175,7 @@ describe("listAgreements — indicadores separados por natureza (escritório x c
         // Vencida (sem pagamento) — cai em "atrasado".
         feeAmount: 200,
         succumbencyFeeAmount: 0,
+        agreement: { process: null },
         financialEntry: {
           amount: 500,
           dueDate: new Date("2020-01-01T12:00:00-03:00"),

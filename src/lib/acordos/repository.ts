@@ -10,6 +10,11 @@ import { recordAudit } from "@/lib/audit";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import { officeRevenueAmount } from "@/lib/financeiro/office-revenue";
 import {
+  partnerShareOnInstallment,
+  type PartnerParticipationLike,
+} from "@/lib/parceiros/agreement-share";
+import { closeProcessIfAgreementsSettled } from "./process-closure";
+import {
   CLIENT_CASE_RECEIPT_SOURCE,
   syncClientCaseReceipt,
 } from "@/lib/financeiro/client-case-receipt";
@@ -46,12 +51,30 @@ export class AgreementError extends Error {
   }
 }
 
+/** Participação dos parceiros do processo — a regra vive no PROCESSO e o
+ * acordo só a herda (nunca há percentual cadastrado no próprio acordo). */
+const partnerLawyersSelect = {
+  select: {
+    id: true,
+    participationType: true,
+    percentage: true,
+    includeSuccumbency: true,
+    lawyer: { select: { name: true, oab: true } },
+  },
+  orderBy: { createdAt: "asc" },
+} satisfies Prisma.Process$partnerLawyersArgs;
+
 const installmentInclude = {
   financialEntry: true,
   agreement: {
     include: {
       client: { select: { name: true, company: true } },
-      process: { select: { processNumber: true } },
+      process: {
+        select: {
+          processNumber: true,
+          partnerLawyers: partnerLawyersSelect,
+        },
+      },
       responsible: { select: { name: true } },
     },
   },
@@ -68,6 +91,21 @@ function installmentClientAmount(amount: number, feeAmount: number): number {
   return Math.max(0, amount - feeAmount);
 }
 
+/** Normaliza as participações vindas do Prisma para o cálculo puro. */
+function toParticipations(
+  partners: {
+    participationType: string;
+    percentage: Prisma.Decimal | null;
+    includeSuccumbency: boolean;
+  }[],
+): PartnerParticipationLike[] {
+  return partners.map((partner) => ({
+    participationType: partner.participationType,
+    percentage: decimalToNumberOrNull(partner.percentage),
+    includeSuccumbency: partner.includeSuccumbency,
+  }));
+}
+
 function toInstallmentDTO(
   row: InstallmentWithRelations,
 ): AgreementInstallmentDTO {
@@ -75,6 +113,11 @@ function toInstallmentDTO(
   const amount = decimalToNumber(entry.amount);
   const feeAmount = decimalToNumber(row.feeAmount);
   const succumbencyFeeAmount = decimalToNumber(row.succumbencyFeeAmount);
+  const partnerShare = partnerShareOnInstallment(
+    feeAmount,
+    succumbencyFeeAmount,
+    toParticipations(row.agreement.process?.partnerLawyers ?? []),
+  );
   return {
     id: row.id,
     agreementId: row.agreementId,
@@ -90,6 +133,11 @@ function toInstallmentDTO(
     feeAmount,
     succumbencyFeeAmount,
     clientAmount: installmentClientAmount(amount, feeAmount),
+    partnerShareAmount: partnerShare,
+    officeNetAmount: Math.max(
+      0,
+      feeAmount + succumbencyFeeAmount - partnerShare,
+    ),
     dueDate: entry.dueDate.toISOString(),
     paidAt: entry.paidAt?.toISOString() ?? null,
     paidAmount: decimalToNumberOrNull(entry.paidAmount),
@@ -341,6 +389,11 @@ export async function listAgreements(
         financialEntry: true,
         feeAmount: true,
         succumbencyFeeAmount: true,
+        agreement: {
+          select: {
+            process: { select: { partnerLawyers: partnerLawyersSelect } },
+          },
+        },
       },
     }),
   ]);
@@ -370,10 +423,12 @@ export async function listAgreements(
   });
   const office = emptyTotals();
   const client = emptyTotals();
+  const partner = emptyTotals();
   for (const {
     financialEntry: entry,
     feeAmount,
     succumbencyFeeAmount,
+    agreement,
   } of values) {
     const status = computeAgreementStatus(
       entry.dueDate,
@@ -382,10 +437,19 @@ export async function listAgreements(
     );
     if (status === "cancelado") continue;
 
-    const officeAmount = officeRevenueAmount({
+    const grossOfficeAmount = officeRevenueAmount({
       amount: entry.amount,
       agreementInstallment: { feeAmount, succumbencyFeeAmount },
     });
+    // Participação do parceiro é dinheiro que só transita pelo escritório —
+    // sai do bloco "Escritório" e ganha bloco próprio (regra herdada do
+    // processo; sem parceiro, escritório fica com 100%).
+    const partnerAmount = partnerShareOnInstallment(
+      decimalToNumber(feeAmount),
+      decimalToNumber(succumbencyFeeAmount),
+      toParticipations(agreement.process?.partnerLawyers ?? []),
+    );
+    const officeAmount = Math.max(0, grossOfficeAmount - partnerAmount);
     const clientAmount = installmentClientAmount(
       decimalToNumber(entry.amount),
       decimalToNumber(feeAmount),
@@ -393,21 +457,25 @@ export async function listAgreements(
 
     office.previsto += officeAmount;
     client.previsto += clientAmount;
+    partner.previsto += partnerAmount;
     if (status === "pago") {
       office.pago += officeAmount;
       client.pago += clientAmount;
+      partner.pago += partnerAmount;
     } else if (status === "previsto" || status === "pendente") {
       office.pendente += officeAmount;
       client.pendente += clientAmount;
+      partner.pendente += partnerAmount;
     } else if (status === "atrasado") {
       office.atrasado += officeAmount;
       client.atrasado += clientAmount;
+      partner.atrasado += partnerAmount;
     }
   }
 
   return {
     rows,
-    totals: { office, client },
+    totals: { office, client, partner },
     total,
     page: filters.page,
     pageSize: PAGE_SIZE,
@@ -514,7 +582,7 @@ export async function createAgreement(
             dueDate: parseBrazilDate(item.dueDate),
             category:
               succumbencyFeeAmount > 0 && feeAmount === 0
-                ? "sucumbenciais"
+                ? "honorarios_sucumbenciais"
                 : "honorarios_contratuais",
             notes: input.notes ?? null,
             clientId: input.clientId,
@@ -586,7 +654,12 @@ export async function getAgreement(id: number): Promise<AgreementDTO | null> {
     where: { id },
     include: {
       client: { select: { name: true, company: true } },
-      process: { select: { processNumber: true } },
+      process: {
+        select: {
+          processNumber: true,
+          partnerLawyers: partnerLawyersSelect,
+        },
+      },
       responsible: { select: { name: true } },
       installments: {
         include: installmentInclude,
@@ -595,6 +668,37 @@ export async function getAgreement(id: number): Promise<AgreementDTO | null> {
     },
   });
   if (!agreement) return null;
+
+  // Participação por parceiro sobre os honorários VIGENTES deste acordo
+  // (parcelas canceladas ficam de fora) — é a mesma base usada no
+  // Financeiro, só apresentada por advogado.
+  const activeInstallments = agreement.installments.filter(
+    (installment) => installment.financialEntry.canceledAt === null,
+  );
+  const feeTotal = activeInstallments.reduce(
+    (sum, installment) => sum + decimalToNumber(installment.feeAmount),
+    0,
+  );
+  const succumbencyTotal = activeInstallments.reduce(
+    (sum, installment) =>
+      sum + decimalToNumber(installment.succumbencyFeeAmount),
+    0,
+  );
+  const partners = (agreement.process?.partnerLawyers ?? []).map((partner) => {
+    const participation = toParticipations([partner])[0];
+    return {
+      id: partner.id,
+      lawyerName: partner.lawyer.name,
+      lawyerOab: partner.lawyer.oab,
+      participationType: partner.participationType,
+      percentage: decimalToNumberOrNull(partner.percentage),
+      includeSuccumbency: partner.includeSuccumbency,
+      shareAmount: partnerShareOnInstallment(feeTotal, succumbencyTotal, [
+        participation,
+      ]),
+    };
+  });
+
   return {
     id: agreement.id,
     agreementNumber: agreement.agreementNumber,
@@ -610,6 +714,13 @@ export async function getAgreement(id: number): Promise<AgreementDTO | null> {
     createdAt: agreement.createdAt.toISOString(),
     updatedAt: agreement.updatedAt.toISOString(),
     installments: agreement.installments.map(toInstallmentDTO),
+    partners,
+    feeTotal,
+    succumbencyTotal,
+    partnerShareTotal: partners.reduce(
+      (sum, partner) => sum + partner.shareAmount,
+      0,
+    ),
   };
 }
 
@@ -809,6 +920,18 @@ export async function updateAgreementInstallment(
       },
       tx,
     );
+
+    // Quitou a última obrigação do acordo? O processo encerra junto, na
+    // MESMA transação da baixa (nunca "meio encerrado"). Pagamento parcial
+    // não dispara nada — a regra olha o acordo inteiro.
+    if (input.paid === true) {
+      await closeProcessIfAgreementsSettled(
+        tx,
+        row.agreement.processId,
+        actorId,
+      );
+    }
+
     return tx.agreementInstallment.findUniqueOrThrow({
       where: { id: installmentId },
       include: installmentInclude,

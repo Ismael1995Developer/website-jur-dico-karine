@@ -16,6 +16,9 @@ export interface DashboardFinance {
   aPagar: number;
   saldo: number;
   vencido: number;
+  /** Receita líquida do escritório que VENCE no mês corrente (paga ou não) —
+   * único indicador daqui que enxerga parcela de acordo ainda não recebida. */
+  previstoMes: number;
 }
 
 export interface DashboardDeadlineItem {

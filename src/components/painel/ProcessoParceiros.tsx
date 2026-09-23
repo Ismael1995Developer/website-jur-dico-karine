@@ -11,13 +11,7 @@ import type {
   PartnerFinancialSummary,
   ProcessPartnerLawyerDTO,
 } from "@/lib/parceiros/types";
-
-const PARTICIPATION_LABELS: Record<ParticipationType, string> = {
-  percentual_contratual: "Percentual sobre honorários contratuais",
-  percentual_sucumbencia: "Percentual sobre sucumbência",
-  percentual_ambos: "Percentual sobre ambos",
-  fixo: "Valor fixo",
-};
+import { PARTICIPATION_LABELS } from "@/lib/parceiros/labels";
 
 const inputClass =
   "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -163,24 +157,40 @@ export default function ProcessoParceiros({
       </div>
 
       {summary && (
-        <div className="grid grid-cols-3 gap-2 rounded-lg bg-gray-50 p-3 text-xs">
-          <div>
-            <p className="text-gray-400">Honorários brutos (estimado)</p>
-            <p className="text-sm font-semibold text-gray-800">
-              {formatBRL(summary.grossFees)}
+        <div className="space-y-2 rounded-lg bg-gray-50 p-3 text-xs">
+          {summary.replacedByAgreement && (
+            <p className="rounded-md bg-blue-50 px-2 py-1.5 text-[11px] leading-snug text-blue-800">
+              Há acordo vigente neste processo: os honorários do acordo (
+              {formatBRL(summary.agreementFees)}) passaram a ser a base
+              financeira efetiva. A previsão original do cadastro de honorários
+              ({formatBRL(summary.estimatedFees)}) foi preservada para
+              histórico, mas não compõe mais nenhuma expectativa de receita —
+              evita somar previsão e acordo em duplicidade.
             </p>
-          </div>
-          <div>
-            <p className="text-gray-400">Participação dos parceiros</p>
-            <p className="text-sm font-semibold text-gray-800">
-              {formatBRL(summary.partnerShare)}
-            </p>
-          </div>
-          <div>
-            <p className="text-gray-400">Honorários líquidos</p>
-            <p className="text-sm font-semibold text-gray-800">
-              {formatBRL(summary.netFees)}
-            </p>
+          )}
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <p className="text-gray-400">
+                {summary.replacedByAgreement
+                  ? "Honorários brutos (do acordo)"
+                  : "Honorários brutos (estimado)"}
+              </p>
+              <p className="text-sm font-semibold text-gray-800">
+                {formatBRL(summary.grossFees)}
+              </p>
+            </div>
+            <div>
+              <p className="text-gray-400">Participação dos parceiros</p>
+              <p className="text-sm font-semibold text-gray-800">
+                {formatBRL(summary.partnerShare)}
+              </p>
+            </div>
+            <div>
+              <p className="text-gray-400">Honorários líquidos</p>
+              <p className="text-sm font-semibold text-gray-800">
+                {formatBRL(summary.netFees)}
+              </p>
+            </div>
           </div>
         </div>
       )}

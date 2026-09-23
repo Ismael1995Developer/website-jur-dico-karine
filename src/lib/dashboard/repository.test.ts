@@ -27,7 +27,7 @@ import { computeDashboardFinance, getDashboard } from "./repository";
 describe("computeDashboardFinance", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("separa carteira aberta, pagos no mês, saldo e recebíveis vencidos", async () => {
+  it("separa carteira aberta, pagos no mês, saldo, recebíveis vencidos e previsto do mês", async () => {
     financialEntry.findMany
       .mockResolvedValueOnce([{ amount: 1_000, agreementInstallment: null }]) // receitasAbertas (aReceber)
       .mockResolvedValueOnce([
@@ -35,7 +35,8 @@ describe("computeDashboardFinance", () => {
         { amount: 120, paidAmount: null, agreementInstallment: null },
       ]) // receitasPagas (recebido)
       .mockResolvedValueOnce([{ amount: 90, paidAmount: 80 }]) // despesasPagas
-      .mockResolvedValueOnce([{ amount: 250, agreementInstallment: null }]); // vencidas
+      .mockResolvedValueOnce([{ amount: 250, agreementInstallment: null }]) // vencidas
+      .mockResolvedValueOnce([{ amount: 500, agreementInstallment: null }]); // previstas (previstoMes)
     financialEntry.aggregate.mockResolvedValueOnce({
       _sum: { amount: 400 },
     }); // aPagar
@@ -47,6 +48,7 @@ describe("computeDashboardFinance", () => {
       aPagar: 400,
       saldo: 320,
       vencido: 250,
+      previstoMes: 500,
     });
 
     expect(financialEntry.findMany).toHaveBeenNthCalledWith(
@@ -67,6 +69,17 @@ describe("computeDashboardFinance", () => {
         where: expect.objectContaining({
           type: "receita",
           dueDate: { lt: periods.todayStart },
+        }),
+      }),
+    );
+    // Previsto do mês: por VENCIMENTO no mês corrente, pago ou não — é o que
+    // faz uma parcela de acordo futura aparecer antes de ser recebida.
+    expect(financialEntry.findMany).toHaveBeenNthCalledWith(
+      5,
+      expect.objectContaining({
+        where: expect.objectContaining({
+          type: "receita",
+          dueDate: { gte: periods.monthStart, lt: periods.nextMonthStart },
         }),
       }),
     );
@@ -94,7 +107,15 @@ describe("computeDashboardFinance", () => {
         },
       ])
       .mockResolvedValueOnce([]) // despesasPagas
-      .mockResolvedValueOnce([]); // vencidas
+      .mockResolvedValueOnce([]) // vencidas
+      .mockResolvedValueOnce([
+        // previstas: mesma parcela de acordo vencendo no mês — previstoMes
+        // também respeita a regra (nunca o bruto).
+        {
+          amount: 30_000,
+          agreementInstallment: { feeAmount: 9_000, succumbencyFeeAmount: 0 },
+        },
+      ]);
     financialEntry.aggregate.mockResolvedValueOnce({ _sum: { amount: 0 } });
 
     const periods = dashboardPeriods(new Date("2026-08-05T15:00:00.000Z"));
@@ -104,6 +125,7 @@ describe("computeDashboardFinance", () => {
       aPagar: 0,
       saldo: 10_000,
       vencido: 0,
+      previstoMes: 9_000,
     });
   });
 });

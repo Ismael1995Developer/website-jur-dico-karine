@@ -40,7 +40,16 @@ export interface ProcessPartnerLawyerDTO {
 }
 
 export interface PartnerFinancialSummary {
+  /** Base de honorários que vale HOJE (acordo vigente substitui a previsão
+   * do cadastro — ver `computeContractualFeeBase`). */
   grossFees: number;
   partnerShare: number;
   netFees: number;
+  /** Previsão original do cadastro de honorários — preservada mesmo quando
+   * o acordo assume o lugar dela. */
+  estimatedFees: number;
+  /** Honorários contratuais das parcelas de acordo vigentes. */
+  agreementFees: number;
+  /** `true` quando o acordo substituiu a previsão original. */
+  replacedByAgreement: boolean;
 }
