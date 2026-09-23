@@ -9,6 +9,7 @@ import { recordAudit } from "@/lib/audit";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import {
   assertProcessTenant,
+  computeContractualFeeBase,
   computeGrossFees,
   computeSuccumbencyBase,
 } from "@/lib/processos/fee-repository";
@@ -212,10 +213,19 @@ export async function financialSummary(
   processId: number,
   tenantId: string,
 ): Promise<PartnerFinancialSummary> {
-  const partners = await listPartnerLawyers(processId, tenantId);
-  const grossFees = await computeGrossFees(processId, tenantId);
+  const [partners, feeBase] = await Promise.all([
+    listPartnerLawyers(processId, tenantId),
+    computeContractualFeeBase(processId, tenantId),
+  ]);
   const partnerShare = partners.reduce((sum, p) => sum + p.estimatedShare, 0);
-  return { grossFees, partnerShare, netFees: grossFees - partnerShare };
+  return {
+    grossFees: feeBase.effective,
+    partnerShare,
+    netFees: feeBase.effective - partnerShare,
+    estimatedFees: feeBase.estimated,
+    agreementFees: feeBase.agreement,
+    replacedByAgreement: feeBase.replacedByAgreement,
+  };
 }
 
 export async function createPartnerLawyer(

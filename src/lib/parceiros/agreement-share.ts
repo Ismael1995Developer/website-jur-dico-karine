@@ -1,0 +1,90 @@
+/**
+ * Participação de advogados parceiros aplicada aos honorários de UMA parcela
+ * de acordo — função pura, sem banco.
+ *
+ * A regra de participação vive no PROCESSO (`ProcessPartnerLawyer`), nunca no
+ * acordo: o acordo apenas herda o percentual do processo ao qual está
+ * vinculado (Processo -> Parceiro -> % -> Acordo -> Parcelas -> Financeiro).
+ * Por isso aqui não existe nenhum campo novo de percentual — só a aplicação
+ * do que já está cadastrado.
+ *
+ * O que é participação do parceiro NÃO é receita do escritório: entra como
+ * dedução da receita bruta (`officeNetRevenueAmount`), do mesmo jeito que o
+ * repasse ao cliente já era tratado (ClientCaseReceipt).
+ *
+ * LIMITE DELIBERADO — participação do tipo `fixo` não é deduzida aqui.
+ * Um valor fixo é do PROCESSO inteiro, não de cada parcela, e ratear esse
+ * valor entre as parcelas exigiria uma regra de rateio que o sistema não
+ * tem. Continua como sempre foi: lançamento de repasse manual no Financeiro
+ * (ver `createPartnerPayout`).
+ */
+
+export interface PartnerParticipationLike {
+  participationType: string;
+  /** 0-100. Decimal do Prisma já convertido, ou null. */
+  percentage: number | null;
+  includeSuccumbency: boolean;
+}
+
+const CONTRACTUAL_TYPES = new Set([
+  "percentual_contratual",
+  "percentual_ambos",
+]);
+const SUCCUMBENCY_TYPES = new Set([
+  "percentual_sucumbencia",
+  "percentual_ambos",
+]);
+
+function clampPercent(value: number): number {
+  return Math.min(100, Math.max(0, value));
+}
+
+/** Soma dos percentuais que incidem sobre os honorários CONTRATUAIS, com
+ * teto de 100% (a validação de cadastro já impede passar disso — o teto
+ * aqui é defesa para dados legados/importados). */
+export function contractualPartnerPercent(
+  partners: PartnerParticipationLike[],
+): number {
+  return clampPercent(
+    partners.reduce(
+      (sum, partner) =>
+        CONTRACTUAL_TYPES.has(partner.participationType)
+          ? sum + (partner.percentage ?? 0)
+          : sum,
+      0,
+    ),
+  );
+}
+
+/** Soma dos percentuais que incidem sobre a SUCUMBÊNCIA. Só entra quem tem
+ * regra explícita para isso: tipo `percentual_sucumbencia`/`percentual_ambos`,
+ * ou `percentual_contratual` com `includeSuccumbency` marcado no cadastro.
+ * Sucumbência nunca é rateada por suposição (ver seção 12 da tarefa). */
+export function succumbencyPartnerPercent(
+  partners: PartnerParticipationLike[],
+): number {
+  return clampPercent(
+    partners.reduce((sum, partner) => {
+      const explicit = SUCCUMBENCY_TYPES.has(partner.participationType);
+      const optedIn =
+        partner.participationType === "percentual_contratual" &&
+        partner.includeSuccumbency;
+      return explicit || optedIn ? sum + (partner.percentage ?? 0) : sum;
+    }, 0),
+  );
+}
+
+/** Participação total dos parceiros sobre os honorários de uma parcela.
+ * `feeAmount` = honorários contratuais; `succumbencyFeeAmount` = sucumbência.
+ * O restante da parcela (repasse ao cliente) nunca entra nesta conta. */
+export function partnerShareOnInstallment(
+  feeAmount: number,
+  succumbencyFeeAmount: number,
+  partners: PartnerParticipationLike[],
+): number {
+  if (partners.length === 0) return 0;
+  const contractual = feeAmount * (contractualPartnerPercent(partners) / 100);
+  const succumbency =
+    succumbencyFeeAmount * (succumbencyPartnerPercent(partners) / 100);
+  return contractual + succumbency;
+}

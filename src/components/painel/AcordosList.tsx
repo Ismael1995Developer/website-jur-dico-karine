@@ -248,6 +248,35 @@ function officeIndicatorItems(totals: AgreementTotals | undefined) {
   ];
 }
 
+function partnerIndicatorItems(totals: AgreementTotals | undefined) {
+  return [
+    {
+      label: "Previsto",
+      value: totals?.previsto ?? 0,
+      icon: HandCoins,
+      tone: "text-blue-700",
+    },
+    {
+      label: "Repassado (parcela paga)",
+      value: totals?.pago ?? 0,
+      icon: CheckCircle2,
+      tone: "text-emerald-700",
+    },
+    {
+      label: "Pendente",
+      value: totals?.pendente ?? 0,
+      icon: Clock3,
+      tone: "text-amber-700",
+    },
+    {
+      label: "Atrasado",
+      value: totals?.atrasado ?? 0,
+      icon: AlertTriangle,
+      tone: "text-red-700",
+    },
+  ];
+}
+
 function clientIndicatorItems(totals: AgreementTotals | undefined) {
   return [
     {
@@ -662,6 +691,9 @@ export default function AcordosList({
           <div>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
               Escritório
+              <span className="ml-2 font-normal normal-case tracking-normal text-gray-400">
+                receita líquida, já sem a participação dos parceiros
+              </span>
             </h3>
             <IndicatorCards
               items={officeIndicatorItems(data?.totals.office)}
@@ -669,6 +701,22 @@ export default function AcordosList({
               hasData={Boolean(data)}
             />
           </div>
+          {(data?.totals.partner.previsto ?? 0) > 0 && (
+            <div>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                Advogados parceiros
+                <span className="ml-2 font-normal normal-case tracking-normal text-gray-400">
+                  participação herdada do processo — já descontada do bloco
+                  Escritório
+                </span>
+              </h3>
+              <IndicatorCards
+                items={partnerIndicatorItems(data?.totals.partner)}
+                loading={loading}
+                hasData={Boolean(data)}
+              />
+            </div>
+          )}
           <div>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
               Cliente

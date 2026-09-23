@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireTenantPermission } from "@/lib/tenant/context";
 import { handleApiError, parsePositiveId } from "@/lib/api";
 import {
+  computeContractualFeeBase,
   createFeeConfiguration,
   listFeeConfigurations,
 } from "@/lib/processos/fee-repository";
@@ -17,8 +18,14 @@ export async function GET(_req: NextRequest, { params }: Params) {
   try {
     const { tenant } = await requireTenantPermission("processes", "VIEW");
     const processId = parsePositiveId((await params).id, "Processo");
-    const fees = await listFeeConfigurations(processId, tenant.tenantId);
-    return NextResponse.json({ fees });
+    const [fees, feeBase] = await Promise.all([
+      listFeeConfigurations(processId, tenant.tenantId),
+      // Diz à tela se há acordo vigente substituindo esta previsão — o
+      // cadastro continua aqui (histórico), só deixa de valer como
+      // expectativa de receita.
+      computeContractualFeeBase(processId, tenant.tenantId),
+    ]);
+    return NextResponse.json({ fees, feeBase });
   } catch (error) {
     return handleApiError(error);
   }

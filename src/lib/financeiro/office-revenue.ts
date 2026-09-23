@@ -11,27 +11,84 @@
  * repassado ao cliente (ClientCaseReceipt) e NUNCA deve ser somado aqui —
  * é exatamente esse o bug que este módulo corrige nos agregados do
  * Financeiro geral, do Dashboard e da ficha do cliente.
+ *
+ * Duas camadas, deliberadamente separadas:
+ * - `officeRevenueAmount` = honorários BRUTOS do escritório (o que o acordo
+ *   destina ao escritório, antes de parceiros);
+ * - `officeNetRevenueAmount` = o que sobra depois da participação dos
+ *   advogados parceiros do processo (`partnerShareAmount`). É essa a
+ *   "receita do escritório" de dashboard, rentabilidade, resultado e margem
+ *   — dinheiro que só transita para terceiros não é receita.
  */
 
 import type { Prisma } from "@prisma/client";
-import { decimalToNumber } from "@/lib/money";
+import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
+import {
+  partnerShareOnInstallment,
+  type PartnerParticipationLike,
+} from "@/lib/parceiros/agreement-share";
+
+interface PartnerRelationLike {
+  participationType: string;
+  percentage: Prisma.Decimal | number | null;
+  includeSuccumbency: boolean;
+}
 
 export interface RevenueEntryLike {
   amount: Prisma.Decimal;
   agreementInstallment: {
     feeAmount: Prisma.Decimal;
     succumbencyFeeAmount: Prisma.Decimal;
+    /** Participação herdada do processo do acordo. Ausente em selects
+     * antigos que não pediram a relação — nesse caso a participação é
+     * tratada como zero (comportamento anterior, nunca um erro). */
+    agreement?: {
+      process: { partnerLawyers: PartnerRelationLike[] } | null;
+    } | null;
   } | null;
 }
 
+/** Participações do processo do acordo, já normalizadas para o cálculo puro. */
+function partnersOf(entry: RevenueEntryLike): PartnerParticipationLike[] {
+  const partners =
+    entry.agreementInstallment?.agreement?.process?.partnerLawyers;
+  if (!partners) return [];
+  return partners.map((partner) => ({
+    participationType: partner.participationType,
+    percentage: decimalToNumberOrNull(partner.percentage),
+    includeSuccumbency: partner.includeSuccumbency,
+  }));
+}
+
 /** Inclui/select mínimo necessário para calcular a receita real de um
- * FinancialEntry — reutilizar em toda query que soma "receita". */
+ * FinancialEntry — reutilizar em toda query que soma "receita". Traz junto
+ * a participação dos parceiros do processo (regra do PROCESSO, herdada pelo
+ * acordo) para que nenhum agregado precise de uma segunda consulta. */
 export const officeRevenueRelation = {
   agreementInstallment: {
-    select: { feeAmount: true, succumbencyFeeAmount: true },
+    select: {
+      feeAmount: true,
+      succumbencyFeeAmount: true,
+      agreement: {
+        select: {
+          process: {
+            select: {
+              partnerLawyers: {
+                select: {
+                  participationType: true,
+                  percentage: true,
+                  includeSuccumbency: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   },
 } satisfies Prisma.FinancialEntrySelect;
 
+/** Honorários BRUTOS do escritório (antes da participação de parceiros). */
 export function officeRevenueAmount(entry: RevenueEntryLike): number {
   if (entry.agreementInstallment) {
     return (
@@ -40,6 +97,26 @@ export function officeRevenueAmount(entry: RevenueEntryLike): number {
     );
   }
   return decimalToNumber(entry.amount);
+}
+
+/** Participação dos advogados parceiros nos honorários deste lançamento.
+ * Só existe para parcela de acordo cujo PROCESSO tem parceiro com
+ * participação percentual — registros sem parceiro (ou sem processo)
+ * devolvem 0, ou seja, escritório com 100%. */
+export function partnerShareAmount(entry: RevenueEntryLike): number {
+  const installment = entry.agreementInstallment;
+  if (!installment) return 0;
+  return partnerShareOnInstallment(
+    decimalToNumber(installment.feeAmount),
+    decimalToNumber(installment.succumbencyFeeAmount),
+    partnersOf(entry),
+  );
+}
+
+/** Receita líquida do escritório = honorários brutos - participação dos
+ * parceiros. É o valor que representa dinheiro que fica no escritório. */
+export function officeNetRevenueAmount(entry: RevenueEntryLike): number {
+  return Math.max(0, officeRevenueAmount(entry) - partnerShareAmount(entry));
 }
 
 /** Mesma regra aplicada ao valor já recebido (`paidAmount`). Para parcelas de
@@ -56,3 +133,38 @@ export function officeRevenuePaidAmount(
     ? decimalToNumber(entry.paidAmount)
     : decimalToNumber(entry.amount);
 }
+
+/** Receita líquida efetivamente recebida (bruto recebido - parceiros). */
+export function officeNetRevenuePaidAmount(
+  entry: RevenueEntryLike & { paidAmount: Prisma.Decimal | null },
+): number {
+  return Math.max(
+    0,
+    officeRevenuePaidAmount(entry) - partnerShareAmount(entry),
+  );
+}
+
+/** Tipos de participação cuja fatia JÁ é deduzida da receita (acima). O
+ * lançamento de repasse desses parceiros não pode ser contado também como
+ * despesa operacional — seria a mesma saída duas vezes (uma reduzindo a
+ * receita, outra somando despesa). Participação `fixo` fica de fora: não é
+ * deduzida da receita, então o repasse dela continua sendo despesa normal. */
+export const PERCENTAGE_PARTICIPATION_TYPES = [
+  "percentual_contratual",
+  "percentual_sucumbencia",
+  "percentual_ambos",
+] as const;
+
+/** Condição a aplicar em toda query de DESPESA que alimenta resultado/lucro/
+ * margem: exclui o repasse já deduzido da receita. "A pagar" (obrigação em
+ * aberto) continua incluindo esses lançamentos — eles são, sim, uma conta a
+ * pagar; só não são custo operacional do escritório. */
+export const nonPartnerPayoutExpenseWhere = {
+  NOT: {
+    partnerLawyer: {
+      is: {
+        participationType: { in: [...PERCENTAGE_PARTICIPATION_TYPES] },
+      },
+    },
+  },
+} satisfies Prisma.FinancialEntryWhereInput;

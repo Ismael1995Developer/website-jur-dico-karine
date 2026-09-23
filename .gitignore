@@ -214,6 +214,9 @@ docs/*
 # token) — operacional, não uma nota de trabalho — versionada
 !docs/integrations/
 !docs/integrations/*
+# Plano de extração site-only da Karine (Fase de organização local) —
+# referência de produto, não nota de trabalho — versionada
+!docs/KARINE_SITE_ONLY_PLAN.md
 # Documentação oficial do produto LegisPro (arquitetura/plano mestre) —
 # referência de produto, não nota de trabalho — versionada
 !docs/legispro/

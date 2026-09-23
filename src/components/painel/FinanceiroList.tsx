@@ -28,6 +28,12 @@ import type {
 import { Button } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/Select";
 import RentabilidadeHome from "@/components/painel/rentabilidade/RentabilidadeHome";
+import PeriodFilter, {
+  defaultPeriodFilters,
+  periodLabel,
+  periodRange,
+  type PeriodFilterState,
+} from "@/components/painel/PeriodFilter";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", { dateStyle: "short" });
@@ -39,8 +45,12 @@ export default function FinanceiroList() {
   const [type, setType] = useState("");
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  // Período único da tela: comanda os indicadores, a tabela e a
+  // Rentabilidade embutida. Antes eram dois seletores independentes (datas
+  // aqui + período próprio da Rentabilidade logo abaixo), que podiam mostrar
+  // meses diferentes na mesma tela.
+  const [period, setPeriod] = useState<PeriodFilterState>(defaultPeriodFilters);
+  const { from, to } = periodRange(period);
   const [page, setPage] = useState(1);
 
   // Agrupamento de parcelas (Épico 04) — parcelas carregadas sob demanda ao
@@ -64,8 +74,19 @@ export default function FinanceiroList() {
       initialStatus === "aberto"
     )
       setStatus(initialStatus);
-    setFrom(params.get("from") ?? "");
-    setTo(params.get("to") ?? "");
+    // Link externo com ?from/&to (ex.: vindo de um card) vira período
+    // personalizado — o seletor mensal não tem como representar um intervalo
+    // arbitrário.
+    const initialFrom = params.get("from") ?? "";
+    const initialTo = params.get("to") ?? "";
+    if (initialFrom || initialTo) {
+      setPeriod((current) => ({
+        ...current,
+        kind: "custom",
+        from: initialFrom,
+        to: initialTo,
+      }));
+    }
   }, []);
 
   const load = useCallback(async () => {
@@ -86,6 +107,12 @@ export default function FinanceiroList() {
       setLoading(false);
     }
   }, [type, status, q, from, to, page]);
+
+  // Trocar de período recomeça na primeira página (senão a tela pode abrir
+  // numa página que não existe mais no novo recorte).
+  useEffect(() => {
+    setPage(1);
+  }, [from, to]);
 
   useEffect(() => {
     const t = setTimeout(load, 300);
@@ -176,27 +203,87 @@ export default function FinanceiroList() {
         </Button>
       </div>
 
+      {/* 2. Período — um só para toda a tela. */}
+      <div className="bg-white rounded-xl border border-gray-200 p-3">
+        <PeriodFilter value={period} onChange={setPeriod} loading={loading} />
+      </div>
+
       {data && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <SummaryCard
-            label="A receber"
-            value={data.summary.aReceber}
-            tone="amber"
-          />
-          <SummaryCard
-            label="Recebido"
-            value={data.summary.recebido}
-            tone="emerald"
-          />
-          <SummaryCard label="A pagar" value={data.summary.aPagar} tone="red" />
-          <SummaryCard label="Saldo" value={data.summary.saldo} tone="slate" />
+        <div className="space-y-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+            {periodLabel(period)}
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <SummaryCard
+              label="Previsto no período"
+              value={data.summary.periodo.previsto}
+              tone="blue"
+              hint="Receita do escritório que vence neste período — inclui parcela de acordo ainda não recebida."
+            />
+            <SummaryCard
+              label="Recebido"
+              value={data.summary.periodo.recebido}
+              tone="emerald"
+            />
+            <SummaryCard
+              label="A receber"
+              value={data.summary.periodo.aReceber}
+              tone="amber"
+              hint="Vence neste período e ainda não venceu."
+            />
+            <SummaryCard
+              label="Atrasado"
+              value={data.summary.periodo.atrasado}
+              tone="red"
+              hint="Venceu neste período e não foi recebido."
+            />
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <SummaryCard
+              label="Honorários brutos"
+              value={data.summary.periodo.bruto}
+              tone="slate"
+              hint="Antes da participação dos advogados parceiros."
+            />
+            <SummaryCard
+              label="Participação parceiros"
+              value={data.summary.periodo.parceiros}
+              tone="violet"
+              hint="Fatia dos advogados parceiros — só transita, não é receita do escritório."
+            />
+            <SummaryCard
+              label="Despesas no período"
+              value={data.summary.periodo.despesas}
+              tone="red"
+            />
+            <SummaryCard
+              label="Saldo do período"
+              value={data.summary.periodo.saldo}
+              tone="slate"
+              hint="Recebido menos despesas pagas no período."
+            />
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <SummaryCard
+              label="A receber (carteira total)"
+              value={data.summary.aReceber}
+              tone="amber"
+              hint="Tudo que falta receber, sem recorte de período."
+            />
+            <SummaryCard
+              label="A pagar (carteira total)"
+              value={data.summary.aPagar}
+              tone="red"
+            />
+          </div>
         </div>
       )}
 
-      {/* 2. Rentabilidade — mesmo componente/cálculos, só reposicionado. */}
-      <RentabilidadeHome embedded />
+      {/* 3. Rentabilidade — mesmo componente/cálculos, seguindo o período
+          escolhido acima (sem seletor próprio). */}
+      <RentabilidadeHome embedded period={period} />
 
-      {/* 3. Filtros */}
+      {/* 4. Filtros da tabela */}
       <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap items-center gap-3">
         <FilterSelect
           aria-label="Tipo de lançamento"
@@ -227,27 +314,6 @@ export default function FinanceiroList() {
           <option value="cancelado">Cancelados</option>
         </FilterSelect>
 
-        <input
-          type="date"
-          aria-label="Período a partir de"
-          value={from}
-          onChange={(event) => {
-            setFrom(event.target.value);
-            setPage(1);
-          }}
-          className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
-        />
-        <input
-          type="date"
-          aria-label="Período até"
-          value={to}
-          onChange={(event) => {
-            setTo(event.target.value);
-            setPage(1);
-          }}
-          className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
-        />
-
         <div className="relative flex-1 min-w-[200px]">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -262,7 +328,7 @@ export default function FinanceiroList() {
         </div>
       </div>
 
-      {/* 4. Lançamentos */}
+      {/* 5. Lançamentos */}
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -600,16 +666,22 @@ const TONE: Record<string, string> = {
   emerald: "text-emerald-600",
   red: "text-red-600",
   slate: "text-gray-900",
+  blue: "text-blue-700",
+  violet: "text-violet-700",
 };
 
 function SummaryCard({
   label,
   value,
   tone,
+  hint,
 }: {
   label: string;
   value: number;
   tone: string;
+  /** Explica de onde vem o número — o vocabulário financeiro daqui
+   * (previsto x a receber x atrasado) não é óbvio sem isso. */
+  hint?: string;
 }) {
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-4">
@@ -619,6 +691,9 @@ function SummaryCard({
       <p className={`text-xl font-bold ${TONE[tone] || "text-gray-900"}`}>
         {formatBRL(value)}
       </p>
+      {hint && (
+        <p className="mt-1 text-[11px] leading-snug text-gray-400">{hint}</p>
+      )}
     </div>
   );
 }

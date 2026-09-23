@@ -48,13 +48,19 @@
     "clean:cache": "rm -rf .next/cache",
     "performance": "node scripts/check-performance.js",
     "seo:remove-urls": "node scripts/generate-google-removal-urls.js",
+    "db:up": "docker compose -f docker-compose.dev.yml up -d",
+    "db:down": "docker compose -f docker-compose.dev.yml down",
+    "db:logs": "docker compose -f docker-compose.dev.yml logs -f postgres",
+    "db:migrate": "prisma migrate deploy",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "db:seed-demo": "tsx prisma/seed-demo.ts",
     "db:seed-rbac": "tsx prisma/seed-rbac.ts",
+    "db:seed-master": "tsx prisma/seed-master.ts",
     "db:import": "tsx prisma/import-real-data.ts",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "dev:setup": "npm run db:up && npm run db:migrate && npm run db:seed-master"
   },
   "dependencies": {
     "@axe-core/react": "^4.10.2",

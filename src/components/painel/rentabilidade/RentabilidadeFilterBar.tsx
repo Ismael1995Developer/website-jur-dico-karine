@@ -2,50 +2,28 @@
 
 import { useEffect, useState } from "react";
 import { Select } from "@/components/ui/Select";
-import { cn } from "@/lib/utils";
 import { AREA_LABELS } from "@/lib/processos/labels";
 import { PROCESS_AREAS } from "@/lib/processos/types";
 import {
   MARKETING_CHANNELS,
   MARKETING_CHANNEL_LABELS,
 } from "@/lib/marketing/channels";
+import PeriodFilter, {
+  defaultPeriodFilters,
+  type PeriodFilterState,
+} from "@/components/painel/PeriodFilter";
 
-const MONTHS_PT = [
-  "Janeiro",
-  "Fevereiro",
-  "Março",
-  "Abril",
-  "Maio",
-  "Junho",
-  "Julho",
-  "Agosto",
-  "Setembro",
-  "Outubro",
-  "Novembro",
-  "Dezembro",
-];
-
-export interface RentabilidadeFilterState {
-  kind: "month" | "quarter" | "year" | "custom";
-  year: number;
-  month: number;
-  quarter: number;
-  from: string;
-  to: string;
+/** O período é exatamente o `PeriodFilterState` compartilhado (mesmo
+ * seletor da tela do Financeiro) + os filtros que só existem aqui. */
+export interface RentabilidadeFilterState extends PeriodFilterState {
   responsibleId: string;
   area: string;
   channel: string;
 }
 
 export function defaultRentabilidadeFilters(): RentabilidadeFilterState {
-  const now = new Date();
   return {
-    kind: "month",
-    year: now.getFullYear(),
-    month: now.getMonth() + 1,
-    quarter: Math.floor(now.getMonth() / 3) + 1,
-    from: "",
-    to: "",
+    ...defaultPeriodFilters(),
     responsibleId: "",
     area: "",
     channel: "",
@@ -71,28 +49,20 @@ export function rentabilidadeFiltersToQuery(
   return params;
 }
 
-const KIND_OPTIONS: {
-  value: RentabilidadeFilterState["kind"];
-  label: string;
-}[] = [
-  { value: "month", label: "Mensal" },
-  { value: "quarter", label: "Trimestral" },
-  { value: "year", label: "Anual" },
-  { value: "custom", label: "Personalizado" },
-];
-
 export default function RentabilidadeFilterBar({
   value,
   onChange,
   loading,
+  hidePeriod = false,
 }: {
   value: RentabilidadeFilterState;
   onChange: (value: RentabilidadeFilterState) => void;
   loading?: boolean;
+  /** Embutida no Financeiro, a Rentabilidade herda o período da página —
+   * mostrar um segundo seletor só confundiria (dois períodos na mesma tela). */
+  hidePeriod?: boolean;
 }) {
   const [users, setUsers] = useState<{ id: number; name: string }[]>([]);
-  const baseYear = new Date().getFullYear();
-  const yearOptions = Array.from({ length: 6 }, (_, i) => baseYear - 4 + i);
 
   useEffect(() => {
     fetch("/api/painel/advogados")
@@ -103,102 +73,21 @@ export default function RentabilidadeFilterBar({
 
   return (
     <div className="space-y-3 rounded-xl border border-gray-200 bg-white p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex overflow-hidden rounded-lg border border-gray-200">
-          {KIND_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => onChange({ ...value, kind: option.value })}
-              className={cn(
-                "px-3 py-1.5 text-sm font-medium transition-colors",
-                value.kind === option.value
-                  ? "bg-brand-primary text-white"
-                  : "bg-white text-gray-600 hover:bg-gray-50",
-              )}
-              aria-pressed={value.kind === option.value}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+      {!hidePeriod && (
+        <PeriodFilter
+          value={value}
+          onChange={(next) => onChange({ ...value, ...next })}
+          loading={loading}
+        />
+      )}
 
-        {value.kind === "month" && (
-          <Select
-            aria-label="Mês"
-            compact
-            placeholder=""
-            value={String(value.month)}
-            onChange={(e) =>
-              onChange({ ...value, month: Number(e.target.value) })
-            }
-          >
-            {MONTHS_PT.map((label, i) => (
-              <option key={label} value={i + 1}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        )}
-        {value.kind === "quarter" && (
-          <Select
-            aria-label="Trimestre"
-            compact
-            placeholder=""
-            value={String(value.quarter)}
-            onChange={(e) =>
-              onChange({ ...value, quarter: Number(e.target.value) })
-            }
-          >
-            <option value="1">1º trimestre</option>
-            <option value="2">2º trimestre</option>
-            <option value="3">3º trimestre</option>
-            <option value="4">4º trimestre</option>
-          </Select>
-        )}
-        {value.kind !== "custom" && (
-          <Select
-            aria-label="Ano"
-            compact
-            placeholder=""
-            value={String(value.year)}
-            onChange={(e) =>
-              onChange({ ...value, year: Number(e.target.value) })
-            }
-          >
-            {yearOptions.map((year) => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </Select>
-        )}
-        {value.kind === "custom" && (
-          <>
-            <input
-              type="date"
-              aria-label="Data inicial"
-              value={value.from}
-              onChange={(e) => onChange({ ...value, from: e.target.value })}
-              className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm"
-            />
-            <span className="text-sm text-gray-400">→</span>
-            <input
-              type="date"
-              aria-label="Data final"
-              value={value.to}
-              onChange={(e) => onChange({ ...value, to: e.target.value })}
-              className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm"
-            />
-          </>
-        )}
-
-        {loading && (
-          <span className="ml-auto text-xs text-gray-400">Atualizando…</span>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+      <div
+        className={
+          hidePeriod
+            ? "flex flex-wrap items-center gap-2"
+            : "flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3"
+        }
+      >
         <Select
           aria-label="Responsável"
           compact

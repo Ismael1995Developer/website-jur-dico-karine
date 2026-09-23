@@ -13,19 +13,28 @@ export interface RentabilidadeFilters {
   channel?: MarketingChannel;
 }
 
-/** Receita já separada em honorários/sucumbência/outras — sempre soma
- * honorarios+sucumbencia+outras=total, e total é sempre receita REAL (nunca
- * o valor bruto de acordo/causa). Ver `splitOfficeRevenue` em repository.ts. */
+/** Receita já separada em honorários/sucumbência/outras. `honorarios` e
+ * `sucumbencia` são BRUTOS; `parceiros` é a participação dos advogados
+ * parceiros e `total` = honorarios+sucumbencia+outras-parceiros, ou seja, a
+ * receita REAL do escritório (nunca o valor bruto de acordo/causa, nunca
+ * dinheiro que só transita). Ver `splitOfficeRevenue` em repository.ts. */
 export interface RevenueSplit {
   honorarios: number;
   sucumbencia: number;
   outras: number;
+  parceiros: number;
   total: number;
 }
 
 export interface ProfitabilitySummaryDTO {
   period: RentabilidadePeriodRange;
+  /** Receita LÍQUIDA do escritório (já sem repasse ao cliente e sem a
+   * participação dos parceiros) — é ela que alimenta resultado e margem. */
   receita: number;
+  /** Receita antes da participação dos parceiros. */
+  receitaBruta: number;
+  /** Quanto da receita bruta pertence aos advogados parceiros. */
+  participacaoParceiros: number;
   receitaAnterior: number;
   despesas: number;
   resultado: number;
@@ -44,6 +53,13 @@ export interface ProfitabilitySummaryDTO {
   roas: number | null;
   honorarios: { previsto: number; recebido: number; percentual: number | null };
   sucumbencia: {
+    previsto: number;
+    recebido: number;
+    percentual: number | null;
+  };
+  /** Participação dos parceiros sobre os honorários que VENCEM no período —
+   * mesmo eixo (competência) de `honorarios`/`sucumbencia`. */
+  parceiros: {
     previsto: number;
     recebido: number;
     percentual: number | null;

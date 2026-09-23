@@ -2,6 +2,7 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   Briefcase,
+  CalendarClock,
   Handshake,
   Landmark,
   Scale,
@@ -117,6 +118,20 @@ export default function ExecutiveCards({
           />
         }
         href="/painel/financeiro?type=receita&status=pago"
+      />
+      <Card
+        icon={CalendarClock}
+        tone="bg-blue-600"
+        label="Previsto no período"
+        value={formatBRL(finance.previsto)}
+        sub={
+          <span className="text-xs text-gray-500">
+            {formatBRL(finance.previstoAReceber)} ainda a receber
+            {finance.participacaoParceiros > 0
+              ? ` · ${formatBRL(finance.participacaoParceiros)} de parceiros`
+              : ""}
+          </span>
+        }
       />
       <Card
         icon={Landmark}

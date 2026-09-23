@@ -7,6 +7,7 @@ import { CurrencyInput } from "@/components/ui/CurrencyInput";
 import { Select } from "@/components/ui/Select";
 import { formatBRL } from "@/lib/financeiro/labels";
 import type { FeeConfigurationDTO, FeeKind } from "@/lib/processos/fee-types";
+import type { ContractualFeeBase } from "@/lib/processos/fee-repository";
 
 const KIND_LABELS: Record<FeeKind, string> = {
   percentual: "Percentual sobre o valor da causa",
@@ -44,6 +45,7 @@ export default function ProcessoHonorarios({
   clientId: number;
 }) {
   const [fees, setFees] = useState<FeeConfigurationDTO[] | null>(null);
+  const [feeBase, setFeeBase] = useState<ContractualFeeBase | null>(null);
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<FeeKind>("percentual");
   // 30% já pré-selecionado — divisão mais comum na prática do escritório.
@@ -60,7 +62,10 @@ export default function ProcessoHonorarios({
   function load() {
     fetch(`/api/painel/processos/${processId}/honorarios`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setFees(d?.fees ?? []))
+      .then((d) => {
+        setFees(d?.fees ?? []);
+        setFeeBase(d?.feeBase ?? null);
+      })
       .catch(() => setFees([]));
   }
 
@@ -121,6 +126,18 @@ export default function ProcessoHonorarios({
           <Plus className="h-4 w-4" /> Adicionar modalidade
         </button>
       </div>
+
+      {feeBase?.replacedByAgreement && (
+        <p className="mb-3 rounded-lg bg-blue-50 px-3 py-2 text-xs leading-snug text-blue-800">
+          <strong>Substituído pelo acordo.</strong> Este processo tem acordo
+          vigente ({formatBRL(feeBase.agreement)} em honorários), que passou a
+          ser a fonte financeira efetiva. A previsão abaixo (
+          {formatBRL(feeBase.estimated)}) continua registrada para histórico,
+          mas não entra mais em contas a receber, previsão, rentabilidade nem
+          nos indicadores do painel — do contrário, previsão e acordo seriam
+          somados como se fossem duas receitas.
+        </p>
+      )}
 
       {adding && (
         <div className="mb-3 space-y-3 rounded-lg border border-gray-100 bg-gray-50 p-3">
