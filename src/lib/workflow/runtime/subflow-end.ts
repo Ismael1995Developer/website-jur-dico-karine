@@ -26,9 +26,9 @@
  *   declara o closeReason; o pai filtra `outcome` nas próprias transições
  *   SUBFLOW_ENDED) — o runtime não conhece nenhum resultado jurídico. END
  *   sem closeReason ⇒ sinal sem outcome (cai na transição sem filtro).
- * - Cancelamento NÃO é conclusão: CANCELED (CANCEL_SUBFLOW ou cancelamento
- *   em árvore) não passa por decide() e nunca é enfileirado — o pai que
- *   cancelou já abandonou aquele trabalho.
+ * - Cancelamento NÃO é conclusão: CANCELED (CANCEL_SUBFLOW, cancelamento
+ *   em árvore ou fim do caso raiz) não passa por decide() e nunca é
+ *   enfileirado — quem cancelou já abandonou aquele trabalho.
  */
 import type { WorkflowEffect, WorkflowInstance } from "@prisma/client";
 import { workflowKeys } from "../engine/keys";

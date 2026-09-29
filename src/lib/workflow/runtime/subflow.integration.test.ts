@@ -483,9 +483,14 @@ describe.skipIf(!isLocalDb)(
           ["on:task:1:done:pericia-tecnica", children[1].id],
         ]);
 
-        const closed = applied(await send(signals.domain("ENCERRAR", 1)));
-        expect(closed.instance.status).toBe("CLOSED");
-        expect(closed.effects).toEqual([]);
+        // Mudança comum de nó: ninguém pede cancelamento e os filhos seguem.
+        // (O fim do caso raiz cancela — ver root-closure.integration.test.ts.)
+        const moved = applied(await send(signals.domain("REVISAR", 1)));
+        expect(moved.instance).toMatchObject({
+          status: "ACTIVE",
+          currentNodeKey: "REVISAO",
+        });
+        expect(moved.effects).toEqual([]);
         expect(
           (await childrenOf(tx, started.instance.id)).map((c) => c.status),
         ).toEqual(["ACTIVE", "ACTIVE"]);

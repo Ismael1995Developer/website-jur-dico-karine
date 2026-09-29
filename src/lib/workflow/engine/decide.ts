@@ -363,6 +363,19 @@ function firstRoute(
   return route;
 }
 
+/**
+ * Contexto inicial de um subfluxo: SÓ os SETs declarados em `subflow.context`,
+ * aplicados sobre um objeto VAZIO com a mesma infraestrutura do patch de
+ * contexto (mesmos caminhos, mesmos `$fact`, cópia profunda dos valores).
+ * Nada do contexto do pai passa sem estar declarado.
+ */
+function subflowContext(
+  subflow: { context?: readonly ContextOp[] },
+  scope: FactScope,
+): JsonObject {
+  return applyContextPatch({}, subflow.context ?? [], scope).context;
+}
+
 function resolveParams(
   params: Record<string, ValueExpr> | undefined,
   scope: FactScope,
@@ -415,6 +428,7 @@ function materialize(
           definitionKey: template.subflow.definitionKey,
           subflowKey: template.subflow.subflowKey,
           waitForEnd: false,
+          context: subflowContext(template.subflow, scope),
         },
       };
   }
@@ -523,6 +537,9 @@ function takeStep(
         definitionKey: target.subflow.definitionKey,
         subflowKey: target.subflow.subflowKey,
         waitForEnd: true,
+        // Escopo de ENTRADA no nó (contexto do pai já com o patch da
+        // transição) — o mesmo dos efeitos `onEnter`.
+        context: subflowContext(target.subflow, toScope),
       },
     });
   }

@@ -6,8 +6,10 @@
  * CANCEL_SUBFLOW { spawnRef } resolve o filho por essa linha.
  */
 import type { WorkflowInstance } from "@prisma/client";
+import type { DecisionResult } from "../engine/types";
 import { WorkflowRuntimeError } from "./errors";
 import { resolveSubflowDefinition } from "./definitions";
+import { MAX_TREE_DEPTH } from "./state-loader";
 import type { EffectHandler, Tx } from "./types";
 
 export const WORKFLOW_INSTANCE_TARGET = "WORKFLOW_INSTANCE";
@@ -49,34 +51,44 @@ export const spawnSubflowHandler: EffectHandler<"SPAWN_SUBFLOW"> = {
       definition,
       subflowKey: effect.params.subflowKey,
       spawnRef: effect.params.spawnRef,
+      context: effect.params.context,
     });
     return { targetType: WORKFLOW_INSTANCE_TARGET, targetId: child.id };
   },
 };
 
+interface CancelMeta {
+  now: Date;
+  actorId: number | null;
+  note: string;
+}
+
+/** Cancelamento nunca apaga: status CANCELED + closedAt/closeReason/
+ * closeNote, e lockVersion +1 (um dispatch concorrente perde o CAS). */
+const canceledByParent = (meta: CancelMeta) => ({
+  status: "CANCELED",
+  closedAt: meta.now,
+  closedById: meta.actorId,
+  closeReason: CANCELED_BY_PARENT,
+  closeNote: meta.note,
+  lockVersion: { increment: 1 },
+});
+
 /**
  * Cancela a instância e, recursivamente, todos os descendentes ainda vivos
- * (nenhum fica órfão). Nada é apagado: status CANCELED + closedAt/
- * closeReason/closeNote, e lockVersion +1 (um dispatch concorrente no filho
- * perde o CAS). Instância já terminal = no-op (idempotente) — e seus
+ * (nenhum fica órfão). Instância já terminal = no-op (idempotente) — e seus
  * descendentes não são tocados (um "dispara e segue" de filho encerrado
- * normalmente segue vivo, por design).
+ * normalmente segue vivo, por design; quem o encerra é o fim do caso raiz —
+ * ver cancelLiveDescendants).
  */
 export async function cancelInstanceTree(
   tx: Tx,
   instanceId: number,
-  meta: { now: Date; actorId: number | null; note: string },
+  meta: CancelMeta,
 ): Promise<number[]> {
   const { count } = await tx.workflowInstance.updateMany({
     where: { id: instanceId, status: { in: LIVE_STATUSES } },
-    data: {
-      status: "CANCELED",
-      closedAt: meta.now,
-      closedById: meta.actorId,
-      closeReason: CANCELED_BY_PARENT,
-      closeNote: meta.note,
-      lockVersion: { increment: 1 },
-    },
+    data: canceledByParent(meta),
   });
   if (count === 0) return [];
 
@@ -95,6 +107,78 @@ export async function cancelInstanceTree(
     );
   }
   return canceled;
+}
+
+/**
+ * Fim do CASO: cancela TODO descendente ainda vivo da raiz — "dispara e
+ * segue" incluído, e também os pendurados em filhos já encerrados (um neto
+ * vivo sob um filho CLOSED não fica órfão). Percorre a árvore inteira em
+ * largura, da raiz para as folhas (a mesma ordem de trava do dispatch), com
+ * um UPDATE por nível restrito a ACTIVE/PAUSED: instância terminal nunca é
+ * alterada. Não passa por decide(), então nenhum SUBFLOW_ENDED nasce daqui
+ * — cancelamento não é conclusão normal.
+ */
+export async function cancelLiveDescendants(
+  tx: Tx,
+  rootInstanceId: number,
+  meta: CancelMeta,
+): Promise<number[]> {
+  const canceled: number[] = [];
+  let level = [rootInstanceId];
+  for (let depth = 1; level.length > 0; depth++) {
+    if (depth > MAX_TREE_DEPTH) {
+      throw new WorkflowRuntimeError(
+        "STATE_INCONSISTENT",
+        `Árvore de subfluxos do caso #${rootInstanceId} passa de ${MAX_TREE_DEPTH} níveis (ciclo?).`,
+        { instanceId: rootInstanceId },
+      );
+    }
+    const children = await tx.workflowInstance.findMany({
+      where: { parentInstanceId: { in: level } },
+      select: { id: true, status: true },
+      orderBy: { id: "asc" },
+    });
+    const live = children
+      .filter((child) => LIVE_STATUSES.includes(child.status))
+      .map((child) => child.id);
+    if (live.length > 0) {
+      await tx.workflowInstance.updateMany({
+        where: { id: { in: live }, status: { in: LIVE_STATUSES } },
+        data: canceledByParent(meta),
+      });
+      canceled.push(...live);
+    }
+    level = children.map((child) => child.id);
+  }
+  return canceled;
+}
+
+/**
+ * Se `decision` levou a instância RAIZ a END (CLOSED), cancela os
+ * descendentes vivos — na mesma transação, depois dos efeitos do passo que
+ * encerrou (inclusive um CANCEL_SUBFLOW do subfluxo aguardado). Uma falha
+ * aqui desfaz também o encerramento da raiz: nunca fica raiz CLOSED com
+ * filho ACTIVE. Subfluxo que chega a END não cancela nada (só a raiz).
+ */
+export async function cancelDescendantsOfClosedRoot(
+  tx: Tx,
+  args: {
+    instance: WorkflowInstance;
+    decision: DecisionResult;
+    now: Date;
+    actorId: number | null;
+  },
+): Promise<number[]> {
+  const { instance, decision } = args;
+  if (decision.status !== "CLOSED" || instance.parentInstanceId !== null) {
+    return [];
+  }
+  const reason = decision.closeReason ? ` (${decision.closeReason})` : "";
+  return cancelLiveDescendants(tx, instance.id, {
+    now: args.now,
+    actorId: args.actorId,
+    note: `Cancelado: o caso raiz #${instance.id} foi encerrado${reason}.`,
+  });
 }
 
 export const cancelSubflowHandler: EffectHandler<"CANCEL_SUBFLOW"> = {

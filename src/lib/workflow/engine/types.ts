@@ -84,6 +84,10 @@ export type RequestedEffect =
         subflowKey: string;
         /** true = nó SUBFLOW (o pai espera SUBFLOW_ENDED); false = dispara e segue. */
         waitForEnd: boolean;
+        /** Contexto inicial do filho, já resolvido (`{}` se a definition não
+         * declarar `subflow.context`). Objeto novo — nunca uma referência ao
+         * contexto do pai ou ao sinal. */
+        context: JsonObject;
       };
     })
   | (EffectBase & {

@@ -16,17 +16,21 @@ import type { WorkflowSignalInput } from "../engine/signals";
 import { dispatchWorkflow } from "./dispatch";
 import { ingestJudicialEvent } from "./judicial-events";
 import { startWorkflowInstance } from "./start";
+import { CANCELED_BY_PARENT } from "./subflow";
 import {
+  COLETA_JSON,
   DB_TEST_OPTIONS,
   NOW,
   TAREFA_JSON,
   createCaseParties,
   createDefinition,
   createTestPrisma,
+  etapaJson,
   exameJson,
   fakeHandlers,
   isLocalDb,
   newRequestKey,
+  periciasJson,
   rootJson,
   signals,
 } from "./test-support";
@@ -496,6 +500,66 @@ describe.skipIf(!isLocalDb)(
           where: { id: child.id },
         }),
       ).toEqual(child);
+    });
+
+    it("19. falha no meio da cascata do END da raiz desfaz tudo: raiz não fecha, nenhum descendente é cancelado", async () => {
+      const coleta = await definitionOnce("tx-coleta", COLETA_JSON);
+      const etapa = await definitionOnce("tx-etapa", etapaJson(coleta.key));
+      const c = await committedCase(
+        await definitionOnce("tx-pericias", periciasJson(etapa.key)),
+      );
+      await c.send((i) => signals.taskDone(i)); // 2 etapas, cada uma com 1 coleta
+      const tree = () =>
+        prisma.workflowInstance.findMany({
+          where: { clientId: c.client.id, parentInstanceId: { not: null } },
+          orderBy: { id: "asc" },
+        });
+      const before = { root: await c.snapshot(), tree: await tree() };
+      const grandchildIds = before.tree
+        .filter((instance) => instance.subflowKey === "COLETA")
+        .map((instance) => instance.id);
+      expect(grandchildIds).toHaveLength(2);
+
+      // Falha simulada (só neste teste) no UPDATE do 2º nível da cascata —
+      // depois que o 1º nível (etapas) já foi cancelado na transação.
+      const cascadeLevels: number[][] = [];
+      const faulty = prisma.$extends({
+        query: {
+          workflowInstance: {
+            async updateMany({ args, query }) {
+              const where = args.where as { id?: { in?: number[] } };
+              const data = args.data as { closeReason?: unknown };
+              if (data.closeReason === CANCELED_BY_PARENT) {
+                const ids = where.id?.in ?? [];
+                cascadeLevels.push(ids);
+                if (ids.some((id) => grandchildIds.includes(id))) {
+                  throw new Error("falha simulada no cancelamento em cascata");
+                }
+              }
+              return query(args);
+            },
+          },
+        },
+      });
+
+      await expect(
+        dispatchWorkflow(
+          faulty as unknown as PrismaClient,
+          { instanceId: c.id, signal: signals.domain("ENCERRAR", 1) },
+          { now: NOW, handlers: c.fakes.registry },
+        ),
+      ).rejects.toThrow("falha simulada no cancelamento em cascata");
+      // As etapas chegaram a ser canceladas dentro da transação…
+      expect(cascadeLevels).toHaveLength(2);
+      // …e mesmo assim nada ficou: raiz, histórico, ledger e árvore intactos.
+      expect({ root: await c.snapshot(), tree: await tree() }).toEqual(before);
+      expect(before.root.instance.status).toBe("ACTIVE");
+      expect(before.tree.map((instance) => instance.status)).toEqual([
+        "ACTIVE",
+        "ACTIVE",
+        "ACTIVE",
+        "ACTIVE",
+      ]);
     });
 
     it("11. runtime compõe a transação do chamador: se o chamador falha depois, o dispatch também é desfeito", async () => {

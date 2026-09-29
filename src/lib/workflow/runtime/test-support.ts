@@ -288,9 +288,97 @@ export function periciasJson(childKey: string): Json {
         type: "WAIT",
         label: "Aguardando perícias",
         boardColumn: "PERICIAS",
+        transitions: [
+          { on: "DOMAIN_EVENT", event: "ENCERRAR", to: "FIM" },
+          // Mudança comum de nó (não encerra o caso).
+          { on: "DOMAIN_EVENT", event: "REVISAR", to: "REVISAO" },
+        ],
+      },
+      {
+        key: "REVISAO",
+        type: "WAIT",
+        label: "Em revisão",
+        boardColumn: "PERICIAS",
         transitions: [{ on: "DOMAIN_EVENT", event: "ENCERRAR", to: "FIM" }],
       },
+      {
+        key: "FIM",
+        type: "END",
+        label: "Fim",
+        boardColumn: "FIM",
+        closeReason: "CONCLUIDO",
+      },
+    ],
+  };
+}
+
+/**
+ * Raiz que passa contexto EXPLÍCITO aos filhos (`subflow.context`):
+ * - DOMAIN_EVENT PERICIA ⇒ SPAWN "dispara e segue" (subflowKey PERICIA) com
+ *   literal, fato do sinal e fato do contexto do pai;
+ * - DOMAIN_EVENT EXAME ⇒ nó SUBFLOW (aguarda) com fato do sinal.
+ */
+export function contextoJson(childKey: string): Json {
+  return {
+    initialNode: "AGUARDAR",
+    nodes: [
+      {
+        key: "AGUARDAR",
+        type: "WAIT",
+        label: "Aguardando",
+        boardColumn: "RAIZ",
+        transitions: [
+          {
+            on: "DOMAIN_EVENT",
+            event: "PERICIA",
+            to: "AGUARDAR",
+            effects: [
+              {
+                kind: "SPAWN_SUBFLOW",
+                key: "pericia",
+                subflow: {
+                  definitionKey: childKey,
+                  subflowKey: "PERICIA",
+                  context: [
+                    { op: "SET", path: "pericia.origem", value: "EVENTO" },
+                    {
+                      op: "SET",
+                      path: "pericia.tipo",
+                      value: { $fact: "$signal.payload.tipo" },
+                    },
+                    {
+                      op: "SET",
+                      path: "cliente.id",
+                      value: { $fact: "cliente.id" },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          { on: "DOMAIN_EVENT", event: "EXAME", to: "EXAME" },
+          { on: "DOMAIN_EVENT", event: "ENCERRAR", to: "FIM" },
+        ],
+      },
       { key: "FIM", type: "END", label: "Fim", boardColumn: "FIM" },
+      {
+        key: "EXAME",
+        type: "SUBFLOW",
+        label: "Exame",
+        boardColumn: "RAIZ",
+        subflow: {
+          definitionKey: childKey,
+          subflowKey: "EXAME",
+          context: [
+            {
+              op: "SET",
+              path: "exame.solicitante",
+              value: { $fact: "$signal.payload.solicitante" },
+            },
+          ],
+        },
+        transitions: [{ on: "SUBFLOW_ENDED", to: "AGUARDAR" }],
+      },
     ],
   };
 }

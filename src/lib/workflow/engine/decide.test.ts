@@ -533,6 +533,8 @@ describe("decide — SUBFLOW", () => {
           definitionKey: "fixture-exame",
           subflowKey: "EXAME",
           waitForEnd: true,
+          // Sem `subflow.context` declarado: o filho nasce com `{}`.
+          context: {},
         },
       }),
     ]);

@@ -117,12 +117,14 @@ export const conditionSchema: z.ZodType<WorkflowCondition> = z.lazy(() =>
   ]),
 );
 
+const setContextOpSchema = z.strictObject({
+  op: z.literal("SET"),
+  path: contextPathSchema,
+  value: valueExprSchema,
+});
+
 export const contextOpSchema = z.discriminatedUnion("op", [
-  z.strictObject({
-    op: z.literal("SET"),
-    path: contextPathSchema,
-    value: valueExprSchema,
-  }),
+  setContextOpSchema,
   z.strictObject({ op: z.literal("UNSET"), path: contextPathSchema }),
 ]);
 
@@ -140,6 +142,13 @@ const subflowRefSchema = z.strictObject({
   definitionKey: slug("definitionKey do subfluxo"),
   /** Tipo do subfluxo (vira WorkflowInstance.subflowKey). */
   subflowKey: workflowKeySchema("subflowKey"),
+  /**
+   * Contexto INICIAL do filho — a mesma DSL de `context` das transições,
+   * só com SET. O filho recebe APENAS o que estiver declarado aqui, resolvido
+   * no momento do spawn num objeto novo; nada do contexto do pai é copiado
+   * implicitamente. Ausente = filho nasce com `{}`.
+   */
+  context: z.array(setContextOpSchema).max(20).optional(),
 });
 
 const effectKey = slug("Chave de efeito");

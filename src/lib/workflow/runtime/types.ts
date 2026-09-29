@@ -56,6 +56,9 @@ export interface SpawnChildInput {
   definition: WorkflowDefinition;
   subflowKey: string;
   spawnRef: string;
+  /** Contexto inicial do filho, resolvido pelo motor (params do
+   * SPAWN_SUBFLOW) — vira o WorkflowInstance.context em que ele nasce. */
+  context: JsonObject;
 }
 
 /** Capacidades do runtime oferecidas aos handlers (evita que um handler

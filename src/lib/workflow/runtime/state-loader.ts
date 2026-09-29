@@ -23,7 +23,7 @@ import type { InstanceRef, Tx } from "./types";
 
 /** Proteção contra ciclo em parentInstanceId (o FK + id crescente já
  * impedem; árvore real tem poucos níveis). */
-const MAX_TREE_DEPTH = 16;
+export const MAX_TREE_DEPTH = 16;
 
 export async function loadInstance(
   tx: Tx,

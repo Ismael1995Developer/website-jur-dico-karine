@@ -13,7 +13,8 @@
  *      reconstruído do histórico; decide() (puro);
  *   6. CAS do lockVersion — antes de qualquer histórico/efeito;
  *   7. uma WorkflowTransition por passo; 8. ledger + handlers;
- *   9. conclusões de subfluxo provocadas pela operação são entregues aos
+ *   9. raiz chegou a END ⇒ descendentes vivos cancelados (subflow.ts);
+ *  10. conclusões de subfluxo provocadas pela operação são entregues aos
  *      pais como SUBFLOW_ENDED (subflow-end.ts), em cascata.
  *
  * Qualquer erro desfaz tudo (inclusive o CAS). Com TransactionClient,
@@ -59,6 +60,7 @@ import {
   loadDecisionContext,
   loadInstance,
 } from "./state-loader";
+import { cancelDescendantsOfClosedRoot } from "./subflow";
 import {
   MAX_SUBFLOW_END_PROPAGATIONS,
   findSpawnOf,
@@ -210,6 +212,12 @@ async function applySignalInTx(
     actorId,
     runtime,
     services: runtimeServices(tx, runtime, owner, actorId),
+  });
+  await cancelDescendantsOfClosedRoot(tx, {
+    instance,
+    decision,
+    now: runtime.now,
+    actorId,
   });
   queueSubflowEnd(runtime, { instance, decision, steps, actorId });
 

@@ -29,7 +29,7 @@ import { instanceStateData, persistSteps } from "./persistence";
 import { computeSignalHash, normalizeSignal } from "./signal-hash";
 import { instanceRef } from "./state-loader";
 import { queueSubflowEnd } from "./subflow-end";
-import { nextSubflowSequence } from "./subflow";
+import { cancelDescendantsOfClosedRoot, nextSubflowSequence } from "./subflow";
 import type {
   InstanceRef,
   RuntimeContext,
@@ -139,6 +139,13 @@ export async function completeStart(
     runtime,
     services: runtimeServices(tx, runtime, owner, spec.actorId),
   });
+  // Caso raiz cujo START já termina em END: o que ele disparou não fica vivo.
+  await cancelDescendantsOfClosedRoot(tx, {
+    instance,
+    decision,
+    now: runtime.now,
+    actorId: spec.actorId,
+  });
   // Subfluxo cuja cadeia de START já termina em END: o pai é avisado ao fim
   // da operação corrente (ver subflow-end.ts).
   queueSubflowEnd(runtime, {
@@ -175,7 +182,7 @@ export function runtimeServices(
   actorId: number | null,
 ): RuntimeServices {
   return {
-    async spawnChild({ definition, subflowKey, spawnRef }) {
+    async spawnChild({ definition, subflowKey, spawnRef, context }) {
       assertCanDrive(definition);
       const sequence = await nextSubflowSequence(tx, owner.id, subflowKey);
       const child = await startSubflowInTx(
@@ -188,7 +195,8 @@ export function runtimeServices(
           processId: owner.processId,
           parent: { id: owner.id, subflowKey, sequence },
           startedVia: "SUBFLOW",
-          context: {},
+          // Só o que a definition do pai declarou (subflow.context).
+          context,
           actorId,
           source: "SYSTEM",
           payload: { parentInstanceId: owner.id, spawnRef },
