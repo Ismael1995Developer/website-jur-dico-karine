@@ -2176,6 +2176,13 @@ model WorkflowInstance {
   /// Como o caso começou: ATTENDANCE | MANUAL | CONTRACT | MIGRATION | SUBFLOW
   startedVia     String
 
+  /// Idempotência do START do caso RAIZ: chave estável gerada pela borda (UUID
+  /// da ação "Abrir caso", `migration:{source}:{sourceId}`...). NÃO é o
+  /// atendimento (um atendimento abre vários casos). Nula em subfluxos (já
+  /// protegidos pelo ledger SPAWN_SUBFLOW). O hash da intenção fica nos
+  /// metadados da transição START (`__workflow.startRequestHash`).
+  startRequestKey String? @unique
+
   // Encerramento
   closedAt    DateTime?
   closedById  Int?
@@ -2212,7 +2219,7 @@ model WorkflowTransition {
   instanceId Int
   instance   WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Restrict)
 
-  signalType  String // START | OPTION | JUDICIAL_EVENT | SYSTEM | ...
+  signalType  String // tipo do sinal do motor (START | DECISION_ANSWERED | SUBFLOW_ENDED | ...) ou AUTO
   signalKey   String // chave de idempotência do sinal
   fromNodeKey String? // nulo no START
   toNodeKey   String
