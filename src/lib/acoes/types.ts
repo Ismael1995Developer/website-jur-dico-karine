@@ -12,6 +12,11 @@ export interface LegalActionChecklistDTO {
   title: string;
   completed: boolean;
   position: number;
+  required: boolean;
+  /** Nulo em item não concluído — e em itens legados concluídos antes deste
+   * campo existir (data real desconhecida). */
+  completedAt: string | null;
+  completedById: number | null;
 }
 
 export interface LegalActionHistoryDTO {

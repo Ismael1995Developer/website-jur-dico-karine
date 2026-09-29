@@ -54,6 +54,7 @@ export default function AcaoDetail({ actionId }: { actionId: number }) {
   async function toggleChecklist(index: number) {
     if (!action) return;
     const checklist = action.checklist.map((item, itemIndex) => ({
+      id: item.id,
       title: item.title,
       completed: itemIndex === index ? !item.completed : item.completed,
     }));

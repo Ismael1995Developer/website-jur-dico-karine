@@ -147,8 +147,11 @@ function toHearingDTO(h: HearingWithRel): HearingDTO {
   };
 }
 
-async function ensureProcess(processId: number): Promise<void> {
-  const exists = await prisma.process.findUnique({
+async function ensureProcess(
+  processId: number,
+  db: ProcessDb = prisma,
+): Promise<void> {
+  const exists = await db.process.findUnique({
     where: { id: processId },
     select: { id: true },
   });
@@ -512,6 +515,10 @@ export async function countProcessDependents(
           agendaEvents: true,
           agreements: true,
           legalActions: true,
+          // Workflow jurídico: FKs RESTRICT — contar aqui mantém o 409
+          // amigável em vez de um erro de FK.
+          workflowInstances: true,
+          judicialEvents: true,
         },
       },
     },
@@ -560,12 +567,15 @@ export async function deleteProcess(
 
 /* ------------------------------- Prazos ------------------------------ */
 
+/** `db` opcional (mesmo padrão de createProcess): permite criar o prazo
+ * dentro da transação de um chamador (efeitos futuros do workflow). */
 export async function addDeadline(
   processId: number,
   input: DeadlineCreateInput,
+  db: ProcessDb = prisma,
 ): Promise<DeadlineDTO> {
-  await ensureProcess(processId);
-  const d = await prisma.deadline.create({
+  await ensureProcess(processId, db);
+  const d = await db.deadline.create({
     data: {
       processId,
       title: input.title,
@@ -655,12 +665,14 @@ export async function deleteDeadline(
 
 /* ----------------------------- Audiências ---------------------------- */
 
+/** `db` opcional — mesmo motivo de `addDeadline`. */
 export async function addHearing(
   processId: number,
   input: HearingCreateInput,
+  db: ProcessDb = prisma,
 ): Promise<HearingDTO> {
-  await ensureProcess(processId);
-  const h = await prisma.hearing.create({
+  await ensureProcess(processId, db);
+  const h = await db.hearing.create({
     data: {
       processId,
       date: new Date(input.date),

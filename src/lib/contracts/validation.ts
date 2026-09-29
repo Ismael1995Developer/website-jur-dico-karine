@@ -24,6 +24,14 @@ const date = z
   .min(1, "Informe a data da assinatura")
   .refine((value) => !Number.isNaN(Date.parse(value)), "Data inválida");
 
+/** Forma da assinatura do contrato. Opcional: a UI atual não pergunta, e
+ * contratos antigos ficam sem valor (nunca inferido). */
+export const CONTRACT_SIGNATURE_METHODS = ["FISICA", "DIGITAL"] as const;
+const signatureMethod = z.preprocess(
+  emptyToUndef,
+  z.enum(CONTRACT_SIGNATURE_METHODS).optional(),
+);
+
 /** Assinatura do contrato — dispara automaticamente Ação "Protocolar
  * inicial" + Pré-processo + Lembrete (ver signContract). Exige um prazo de
  * lembrete: ou um número de dias a partir da assinatura, ou uma data
@@ -38,6 +46,7 @@ export const signContractSchema = z
     priority: z.enum(PROCESS_PRIORITIES).default("normal"),
     responsibleLawyerId: optionalId,
     signedAt: date,
+    signatureMethod,
     notes: optStr(2000),
     reminderDays: z.preprocess(
       emptyToUndef,
@@ -73,6 +82,7 @@ export const updateContractSchema = z.object({
   priority: z.enum(PROCESS_PRIORITIES).optional(),
   responsibleLawyerId: optionalId.nullable(),
   notes: optStr(2000).nullable(),
+  signatureMethod: signatureMethod.nullable(),
 });
 
 export type SignContractInput = z.infer<typeof signContractSchema>;

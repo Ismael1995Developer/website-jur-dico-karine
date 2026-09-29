@@ -10,6 +10,8 @@ export interface ContractDTO {
   responsibleLawyerId: number | null;
   responsibleLawyerName: string | null;
   signedAt: string;
+  /** FISICA | DIGITAL — nulo em contratos anteriores ao campo. */
+  signatureMethod: string | null;
   notes: string | null;
   /** Automação disparada por este contrato — id da Ação "Protocolar
    * inicial" e do Pré-processo criados junto, na mesma transação. */

@@ -58,9 +58,10 @@
     "db:seed-demo": "tsx prisma/seed-demo.ts",
     "db:seed-rbac": "tsx prisma/seed-rbac.ts",
     "db:seed-master": "tsx prisma/seed-master.ts",
+    "db:seed-local-tenant": "tsx prisma/seed-local-tenant.ts",
     "db:import": "tsx prisma/import-real-data.ts",
     "db:studio": "prisma studio",
-    "dev:setup": "npm run db:up && npm run db:migrate && npm run db:seed-master"
+    "dev:setup": "npm run db:up && npm run db:migrate && npm run db:seed-master && npm run db:seed-local-tenant"
   },
   "dependencies": {
     "@axe-core/react": "^4.10.2",

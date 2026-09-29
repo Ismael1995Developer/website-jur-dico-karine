@@ -1,8 +1,14 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { runInTransaction, type DbClient } from "@/lib/db-transaction";
 import { saoPauloDateRange } from "@/lib/dashboard/date";
 import { recordAudit } from "@/lib/audit";
 import { parseBrazilDate } from "@/lib/acordos/status";
+import {
+  ACTIVE_CHECKLIST_ITEM,
+  planChecklistSync,
+  syncLegalActionChecklist,
+} from "./checklist-sync";
 import type {
   LegalActionCreateInput,
   LegalActionFilters,
@@ -35,7 +41,11 @@ const actionInclude = {
   process: { select: { processNumber: true } },
   responsible: { select: { name: true } },
   stage: true,
-  checklist: { orderBy: { position: "asc" as const } },
+  // Lista operacional: item removido (remoção lógica) fica só no histórico.
+  checklist: {
+    where: ACTIVE_CHECKLIST_ITEM,
+    orderBy: [{ position: "asc" as const }, { id: "asc" as const }],
+  },
   documents: { select: { id: true, title: true } },
 } satisfies Prisma.LegalActionInclude;
 
@@ -77,6 +87,9 @@ function toDTO(action: ActionWithRelations): LegalActionDTO {
       title: item.title,
       completed: item.completed,
       position: item.position,
+      required: item.required,
+      completedAt: item.completedAt?.toISOString() ?? null,
+      completedById: item.completedById,
     })),
     documents: action.documents,
     isLate:
@@ -151,17 +164,18 @@ export async function listLegalActions(
 }
 
 async function assertRelations(
+  db: DbClient,
   clientId: number,
   processId?: number | null,
   stageId?: number | null,
 ) {
-  const client = await prisma.client.findUnique({
+  const client = await db.client.findUnique({
     where: { id: clientId },
     select: { id: true },
   });
   if (!client) throw new LegalActionError("Cliente não encontrado", 404);
   if (processId) {
-    const process = await prisma.process.findFirst({
+    const process = await db.process.findFirst({
       where: { id: processId, clientId },
       select: { id: true },
     });
@@ -171,7 +185,7 @@ async function assertRelations(
       );
   }
   if (stageId) {
-    const stage = await prisma.legalActionStage.findFirst({
+    const stage = await db.legalActionStage.findFirst({
       where: { id: stageId, active: true },
       select: { id: true },
     });
@@ -179,10 +193,16 @@ async function assertRelations(
   }
 }
 
+/* `db` opcional nas funções abaixo: com o `prisma` padrão o comportamento é
+ * exatamente o de antes (transação própria); com um TransactionClient, tudo
+ * roda dentro da transação do chamador — preparação para os efeitos do
+ * workflow (Rodadas 2B/4) criarem/editarem tarefas atomicamente. */
+
 export async function getLegalAction(
   id: number,
+  db: DbClient = prisma,
 ): Promise<LegalActionDTO | null> {
-  const action = await prisma.legalAction.findUnique({
+  const action = await db.legalAction.findUnique({
     where: { id },
     include: {
       ...actionInclude,
@@ -212,18 +232,27 @@ export async function getLegalAction(
 export async function createLegalAction(
   input: LegalActionCreateInput,
   actorId: number,
+  db: DbClient = prisma,
 ): Promise<LegalActionDTO> {
   let stageId = input.stageId;
   if (!stageId) {
-    stageId = (
-      await prisma.legalActionStage.findFirst({ where: { key: "NOVA" } })
-    )?.id;
+    stageId = (await db.legalActionStage.findFirst({ where: { key: "NOVA" } }))
+      ?.id;
   }
   if (!stageId)
     throw new LegalActionError("A etapa inicial do Kanban não foi configurada");
-  await assertRelations(input.clientId, input.processId, stageId);
+  await assertRelations(db, input.clientId, input.processId, stageId);
 
-  const id = await prisma.$transaction(async (tx) => {
+  // Mesmas regras do checklist incremental (completedAt/completedById de
+  // itens que já nascem concluídos) — sem nada existente, o plano só cria.
+  const { creates: checklist } = planChecklistSync(
+    [],
+    input.checklist,
+    [],
+    actorId,
+  );
+
+  const id = await runInTransaction(db, async (tx) => {
     const action = await tx.legalAction.create({
       data: {
         title: input.title,
@@ -240,12 +269,7 @@ export async function createLegalAction(
         description: input.description ?? null,
         notes: input.notes ?? null,
         createdById: actorId,
-        checklist: {
-          create: input.checklist.map((item, position) => ({
-            ...item,
-            position,
-          })),
-        },
+        checklist: { create: checklist },
         documents: { connect: input.documentIds.map((id) => ({ id })) },
       },
     });
@@ -268,7 +292,7 @@ export async function createLegalAction(
     );
     return action.id;
   });
-  const result = await getLegalAction(id);
+  const result = await getLegalAction(id, db);
   if (!result) throw new LegalActionError("Ação não encontrada", 404);
   return result;
 }
@@ -277,15 +301,16 @@ export async function updateLegalAction(
   id: number,
   input: LegalActionUpdateInput,
   actorId: number,
+  db: DbClient = prisma,
 ): Promise<LegalActionDTO> {
-  const existing = await prisma.legalAction.findUnique({ where: { id } });
+  const existing = await db.legalAction.findUnique({ where: { id } });
   if (!existing) throw new LegalActionError("Ação não encontrada", 404);
   const clientId = input.clientId ?? existing.clientId;
   const processId =
     input.processId === undefined ? existing.processId : input.processId;
-  await assertRelations(clientId, processId);
+  await assertRelations(db, clientId, processId);
 
-  await prisma.$transaction(async (tx) => {
+  await runInTransaction(db, async (tx) => {
     const data: Prisma.LegalActionUpdateInput = {
       ...(input.title !== undefined && { title: input.title }),
       ...(input.actionType !== undefined && { actionType: input.actionType }),
@@ -322,18 +347,19 @@ export async function updateLegalAction(
       }),
     };
     await tx.legalAction.update({ where: { id }, data });
-    if (input.checklist !== undefined) {
-      await tx.legalActionChecklistItem.deleteMany({ where: { actionId: id } });
-      if (input.checklist.length) {
-        await tx.legalActionChecklistItem.createMany({
-          data: input.checklist.map((item, position) => ({
-            actionId: id,
-            title: item.title,
-            completed: item.completed,
-            position,
-          })),
-        });
-      }
+    // Incremental (checklist-sync.ts): preserva ids e só remove — de forma
+    // lógica, sem DELETE — o que vier em `checklistRemovedIds`.
+    if (
+      input.checklist !== undefined ||
+      input.checklistRemovedIds !== undefined
+    ) {
+      await syncLegalActionChecklist(
+        tx,
+        id,
+        input.checklist ?? [],
+        input.checklistRemovedIds ?? [],
+        actorId,
+      );
     }
     await recordAudit(
       {
@@ -346,7 +372,7 @@ export async function updateLegalAction(
       tx,
     );
   });
-  const result = await getLegalAction(id);
+  const result = await getLegalAction(id, db);
   if (!result) throw new LegalActionError("Ação não encontrada", 404);
   return result;
 }
@@ -355,12 +381,13 @@ export async function moveLegalAction(
   id: number,
   stageId: number,
   actorId: number,
+  db: DbClient = prisma,
 ): Promise<LegalActionDTO> {
-  const existing = await prisma.legalAction.findUnique({ where: { id } });
+  const existing = await db.legalAction.findUnique({ where: { id } });
   if (!existing) throw new LegalActionError("Ação não encontrada", 404);
-  await assertRelations(existing.clientId, existing.processId, stageId);
+  await assertRelations(db, existing.clientId, existing.processId, stageId);
   if (existing.stageId !== stageId) {
-    await prisma.$transaction(async (tx) => {
+    await runInTransaction(db, async (tx) => {
       await tx.legalAction.update({ where: { id }, data: { stageId } });
       await tx.legalActionStageHistory.create({
         data: {
@@ -382,7 +409,7 @@ export async function moveLegalAction(
       );
     });
   }
-  const result = await getLegalAction(id);
+  const result = await getLegalAction(id, db);
   if (!result) throw new LegalActionError("Ação não encontrada", 404);
   return result;
 }

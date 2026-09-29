@@ -17,6 +17,11 @@ const authMock = vi.hoisted(() => {
 });
 vi.mock("@/lib/auth", () => authMock);
 
+// Workflow Rodada 1: o tenant vem de requireTenantPermission (membership no
+// servidor) e é repassado ao wizard — nunca do corpo da requisição.
+const tenantMock = vi.hoisted(() => ({ requireTenantPermission: vi.fn() }));
+vi.mock("@/lib/tenant/context", () => tenantMock);
+
 const wizardMock = vi.hoisted(() => ({
   runAttendanceWizard: vi.fn(),
   AttendanceWizardError: class extends Error {
@@ -48,9 +53,15 @@ describe("POST /api/painel/atendimentos/wizard — BUG-013 (permissões)", () =>
       user: { id: 9 },
       scope: "ALL",
     });
+    tenantMock.requireTenantPermission.mockResolvedValue({
+      user: { id: 9 },
+      scope: "ALL",
+      tenant: { tenantId: "karine" },
+      scopeCtx: { userId: 9, departmentPeerIds: [] },
+    });
   });
 
-  it("exige attendances:CREATE sempre", async () => {
+  it("exige attendances:CREATE sempre (já resolvendo o tenant)", async () => {
     wizardMock.runAttendanceWizard.mockResolvedValue({
       clientId: 1,
       processId: null,
@@ -62,10 +73,51 @@ describe("POST /api/painel/atendimentos/wizard — BUG-013 (permissões)", () =>
         attendance: { area: "civil" },
       }),
     );
-    expect(authMock.requirePermission).toHaveBeenCalledWith(
+    expect(tenantMock.requireTenantPermission).toHaveBeenCalledWith(
       "attendances",
       "CREATE",
     );
+  });
+
+  it("repassa ao wizard o tenant resolvido no servidor — tenantId do corpo é ignorado", async () => {
+    wizardMock.runAttendanceWizard.mockResolvedValue({
+      clientId: 1,
+      processId: null,
+      attendanceId: 1,
+    });
+    const body = {
+      tenantId: "outro-tenant",
+      client: { mode: "existing", id: 1 },
+      attendance: { area: "civil" },
+    };
+
+    const res = await POST(makeRequest(body));
+
+    expect(res.status).toBe(201);
+    expect(wizardMock.runAttendanceWizard).toHaveBeenCalledWith(
+      body,
+      9,
+      "karine",
+    );
+  });
+
+  it("usuário sem workspace (tenant) ativo: 403 e o wizard nunca roda", async () => {
+    tenantMock.requireTenantPermission.mockRejectedValue(
+      new authMock.AuthError(
+        "Usuário sem nenhum workspace (tenant) ativo.",
+        403,
+      ),
+    );
+
+    const res = await POST(
+      makeRequest({
+        client: { mode: "existing", id: 1 },
+        attendance: { area: "civil" },
+      }),
+    );
+
+    expect(res.status).toBe(403);
+    expect(wizardMock.runAttendanceWizard).not.toHaveBeenCalled();
   });
 
   it("cliente novo: exige TAMBÉM clients:CREATE", async () => {

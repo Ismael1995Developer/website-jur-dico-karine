@@ -6,9 +6,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * testes provam a substituição: tudo dentro de UMA `$transaction`, cliente/
  * processo resolvidos no servidor e injetados (nunca confiados ao payload),
  * e qualquer falha aborta tudo.
+ *
+ * Workflow Rodada 1 — tenant: o wizard passava `tenantId: null` a todos os
+ * repositórios, e o que ele criava sumia das listagens (que filtram pelo
+ * tenant atual). Agora o tenant resolvido pela rota chega a TODAS as
+ * entidades legadas criadas.
  */
 
-const clientMock = vi.hoisted(() => ({ findUnique: vi.fn() }));
+const TENANT = "karine";
+
+const clientMock = vi.hoisted(() => ({ findFirst: vi.fn() }));
 const $transaction = vi.hoisted(() =>
   vi.fn(async (cb: (tx: unknown) => unknown) => cb({ client: clientMock })),
 );
@@ -64,6 +71,7 @@ describe("runAttendanceWizard — BUG-013", () => {
         },
       }),
       9,
+      TENANT,
     );
 
     expect($transaction).toHaveBeenCalledTimes(1);
@@ -74,39 +82,37 @@ describe("runAttendanceWizard — BUG-013", () => {
     });
 
     // Processo recebeu o clientId RESOLVIDO pelo servidor, não algo vindo
-    // pronto do payload (nem existia no payload). Fase 1.2: `tenantId` é
-    // `null` aqui — wizard ainda não migrado para tenant context (pendência
-    // registrada em docs/legispro/FASE_1_2_EXECUCAO.md).
+    // pronto do payload (nem existia no payload).
     expect(createProcess).toHaveBeenCalledWith(
       expect.objectContaining({ clientId: 100 }),
-      null,
+      TENANT,
       9,
       expect.anything(),
     );
-    // Honorários recebeu clientId E processId injetados. Fase 1.2:
-    // `tenantId` é `null` — wizard ainda não migrado para tenant context.
+    // Honorários recebeu clientId E processId injetados.
     expect(createEntries).toHaveBeenCalledWith(
       expect.objectContaining({ clientId: 100, processId: 200 }),
-      null,
+      TENANT,
       9,
       expect.anything(),
     );
     // Atendimento recebeu os dois também.
     expect(createAttendance).toHaveBeenCalledWith(
       expect.objectContaining({ clientId: 100, processId: 200 }),
-      null,
+      TENANT,
       9,
       expect.anything(),
     );
   });
 
   it("cliente EXISTENTE: não chama createClient, só valida que existe", async () => {
-    clientMock.findUnique.mockResolvedValue({ id: 55 });
+    clientMock.findFirst.mockResolvedValue({ id: 55 });
     createAttendance.mockResolvedValue({ id: 1 });
 
     const result = await runAttendanceWizard(
       validPayload({ client: { mode: "existing", id: 55 } }),
       9,
+      TENANT,
     );
 
     expect(createClient).not.toHaveBeenCalled();
@@ -114,12 +120,13 @@ describe("runAttendanceWizard — BUG-013", () => {
   });
 
   it("cliente existente que não existe de verdade no banco: rejeita, nunca cria o atendimento", async () => {
-    clientMock.findUnique.mockResolvedValue(null);
+    clientMock.findFirst.mockResolvedValue(null);
 
     await expect(
       runAttendanceWizard(
         validPayload({ client: { mode: "existing", id: 999 } }),
         9,
+        TENANT,
       ),
     ).rejects.toThrow(AttendanceWizardError);
     expect(createAttendance).not.toHaveBeenCalled();
@@ -133,6 +140,7 @@ describe("runAttendanceWizard — BUG-013", () => {
       runAttendanceWizard(
         validPayload({ process: { processNumber: "invalido" } }),
         9,
+        TENANT,
       ),
     ).rejects.toThrow();
 
@@ -144,12 +152,14 @@ describe("runAttendanceWizard — BUG-013", () => {
     createClient.mockResolvedValue({ id: 100 });
     createAttendance.mockRejectedValue(new Error("Falha ao registrar"));
 
-    await expect(runAttendanceWizard(validPayload(), 9)).rejects.toThrow();
+    await expect(
+      runAttendanceWizard(validPayload(), 9, TENANT),
+    ).rejects.toThrow();
   });
 
   it("payload sem 'attendance' é rejeitado antes mesmo de abrir a transação", async () => {
     await expect(
-      runAttendanceWizard({ client: { mode: "existing", id: 1 } }, 9),
+      runAttendanceWizard({ client: { mode: "existing", id: 1 } }, 9, TENANT),
     ).rejects.toThrow(AttendanceWizardError);
     expect($transaction).not.toHaveBeenCalled();
   });
@@ -159,8 +169,89 @@ describe("runAttendanceWizard — BUG-013", () => {
       runAttendanceWizard(
         validPayload({ client: { mode: "new", data: { type: "PF" } } }), // falta 'name'
         9,
+        TENANT,
       ),
     ).rejects.toMatchObject({ status: 400 });
     expect(createClient).not.toHaveBeenCalled();
+  });
+});
+
+describe("runAttendanceWizard — tenant nas entidades legadas (Workflow Rodada 1)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("cliente novo: grava o tenant atual (nunca mais tenantId null)", async () => {
+    createClient.mockResolvedValue({ id: 100 });
+    createAttendance.mockResolvedValue({ id: 300 });
+
+    await runAttendanceWizard(validPayload(), 9, TENANT);
+
+    expect(createClient).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Cliente Teste" }),
+      TENANT,
+      9,
+      expect.anything(),
+    );
+    expect(createAttendance).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      9,
+      expect.anything(),
+    );
+    for (const repo of [createClient, createAttendance]) {
+      expect(repo.mock.calls[0][1]).not.toBeNull();
+    }
+  });
+
+  it("cliente existente é buscado DENTRO do tenant — id de outro tenant (ou legado sem tenant) não é aceito", async () => {
+    clientMock.findFirst.mockResolvedValue(null);
+
+    await expect(
+      runAttendanceWizard(
+        validPayload({ client: { mode: "existing", id: 55 } }),
+        9,
+        TENANT,
+      ),
+    ).rejects.toMatchObject({ status: 404 });
+
+    expect(clientMock.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 55, tenantId: TENANT } }),
+    );
+    expect(createAttendance).not.toHaveBeenCalled();
+  });
+
+  it("tenantId vindo no payload é ignorado — vale só o resolvido no servidor", async () => {
+    createClient.mockResolvedValue({ id: 100 });
+    createAttendance.mockResolvedValue({ id: 300 });
+
+    await runAttendanceWizard(
+      {
+        ...validPayload(),
+        tenantId: "outro-tenant",
+        attendance: { area: "trabalhista", tenantId: "outro-tenant" },
+      },
+      9,
+      TENANT,
+    );
+
+    expect(createClient.mock.calls[0][1]).toBe(TENANT);
+    expect(createAttendance.mock.calls[0][1]).toBe(TENANT);
+    expect(createAttendance.mock.calls[0][0]).not.toHaveProperty("tenantId");
+  });
+
+  it("etapa Processo não cria pré-processo: status pre_protocolo é recusado (400) antes de criar qualquer processo", async () => {
+    createClient.mockResolvedValue({ id: 100 });
+
+    await expect(
+      runAttendanceWizard(
+        validPayload({
+          process: { status: "pre_protocolo", area: "trabalhista" },
+        }),
+        9,
+        TENANT,
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+
+    expect(createProcess).not.toHaveBeenCalled();
+    expect(createAttendance).not.toHaveBeenCalled();
   });
 });

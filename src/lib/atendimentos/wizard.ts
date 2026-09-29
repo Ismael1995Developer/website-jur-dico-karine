@@ -12,6 +12,12 @@
  * reimplementa nenhuma regra de negócio deles — só injeta o mesmo cliente
  * de transação em cada um, para que tudo aconteça atomicamente: falha em
  * qualquer etapa desfaz TODAS as anteriores.
+ *
+ * Tenant: o wizard recebe o `tenantId` resolvido no servidor pela rota
+ * (`requireTenantPermission`, via TenantMembership — nunca do payload) e o
+ * repassa a TODAS as entidades legadas que cria. Antes passava `null`, e o
+ * cliente/processo/lançamento/atendimento nascia com tenantId NULL —
+ * invisível para as listagens, que filtram pelo tenant atual.
  */
 
 import { z } from "zod";
@@ -91,6 +97,7 @@ function toWizardError(error: unknown, step: string): AttendanceWizardError {
 export async function runAttendanceWizard(
   rawInput: unknown,
   userId: number,
+  tenantId: string,
 ): Promise<AttendanceWizardResult> {
   const parsedRequest = wizardRequestSchema.safeParse(rawInput);
   if (!parsedRequest.success) {
@@ -106,8 +113,10 @@ export async function runAttendanceWizard(
     // ---- 1) Cliente (existente ou novo) ----
     let clientId: number;
     if (input.client.mode === "existing") {
-      const existing = await tx.client.findUnique({
-        where: { id: input.client.id },
+      // Mesmo tenant: um id válido de outro tenant (ou legado com tenantId
+      // NULL) não pode receber um atendimento deste.
+      const existing = await tx.client.findFirst({
+        where: { id: input.client.id, tenantId },
         select: { id: true },
       });
       if (!existing) {
@@ -121,16 +130,22 @@ export async function runAttendanceWizard(
       } catch (error) {
         throw toWizardError(error, "cliente");
       }
-      // Fase 1.2: wizard ainda não migrado para tenant context (fora do
-      // escopo da onda MT-1) — `null` preserva o comportamento atual,
-      // registrado em docs/legispro/FASE_1_2_EXECUCAO.md.
-      const created = await createClient(clientData, null, userId, tx);
+      const created = await createClient(clientData, tenantId, userId, tx);
       clientId = created.id;
     }
 
     // ---- 2) Processo (opcional) ----
+    // Só para processo judicial JÁ existente, com CNJ. Caso novo, ainda
+    // pré-processual, nasce como caso no workflow — nunca como um Process
+    // "pre_protocolo" criado aqui (esse nasce da assinatura do contrato).
     let processId: number | null = null;
     if (input.process) {
+      if (input.process.status === "pre_protocolo") {
+        throw new AttendanceWizardError(
+          "A etapa Processo do atendimento é só para processo judicial já existente, com número CNJ.",
+          400,
+        );
+      }
       let processData;
       try {
         processData = createProcessSchema.parse({
@@ -140,9 +155,7 @@ export async function runAttendanceWizard(
       } catch (error) {
         throw toWizardError(error, "processo");
       }
-      // Fase 1.2: wizard ainda não migrado para tenant context — `null`
-      // preserva o comportamento atual.
-      const created = await createProcess(processData, null, userId, tx);
+      const created = await createProcess(processData, tenantId, userId, tx);
       processId = created.id;
     }
 
@@ -158,9 +171,7 @@ export async function runAttendanceWizard(
       } catch (error) {
         throw toWizardError(error, "honorários");
       }
-      // Fase 1.2: wizard ainda não migrado para tenant context — `null`
-      // preserva o comportamento atual.
-      await createEntries(entryData, null, userId, tx);
+      await createEntries(entryData, tenantId, userId, tx);
     }
 
     // ---- 4) Atendimento ----
@@ -174,9 +185,12 @@ export async function runAttendanceWizard(
     } catch (error) {
       throw toWizardError(error, "atendimento");
     }
-    // Fase 1.2: wizard ainda não migrado para tenant context (fora do
-    // escopo da onda MT-1) — `null` preserva o comportamento atual.
-    const attendance = await createAttendance(attendanceData, null, userId, tx);
+    const attendance = await createAttendance(
+      attendanceData,
+      tenantId,
+      userId,
+      tx,
+    );
 
     return { clientId, processId, attendanceId: attendance.id };
   });

@@ -4,7 +4,7 @@
 COMPOSE_DEV = docker compose -f docker-compose.dev.yml
 
 .PHONY: help db-up db-down db-logs db-reset dev migrate migrate-deploy \
-        generate studio seed seed-rbac seed-master build lint format \
+        generate studio seed seed-rbac seed-master seed-local-tenant build lint format \
         format-check typecheck test verify check ship
 
 help:
@@ -19,6 +19,7 @@ help:
 	@echo   make seed           - popula admin + posts
 	@echo   make seed-rbac      - semeia cargos/permissoes/departamentos
 	@echo   make seed-master    - cria/atualiza o usuario MASTER local (LOCAL_MASTER_*)
+	@echo   make seed-local-tenant - garante o tenant legado karine no banco LOCAL (so dev)
 	@echo   make studio         - abre o Prisma Studio
 	@echo   make db-reset       - RESETA o banco de dev, apaga TUDO
 	@echo   make verify         - lint + typecheck + build
@@ -56,6 +57,11 @@ seed-rbac:
 # Recusa rodar fora de localhost/NODE_ENV=production - ver prisma/seed-master.ts.
 seed-master:
 	npx tsx prisma/seed-master.ts
+
+# Compatibilidade legada LOCAL: tenant "karine" + memberships + tenantId das
+# linhas legadas. Recusa producao/banco nao-local - ver prisma/local-dev-tenant.ts.
+seed-local-tenant:
+	npx tsx prisma/seed-local-tenant.ts
 
 studio:
 	npx prisma studio

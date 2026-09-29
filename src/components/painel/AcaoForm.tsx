@@ -16,7 +16,8 @@ import { Select } from "@/components/ui/Select";
 
 const inputClass =
   "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
-type ChecklistDraft = { title: string; completed: boolean };
+// `id` presente = item já salvo (atualizado no lugar, mantendo o id).
+type ChecklistDraft = { id?: number; title: string; completed: boolean };
 
 function isoInput(value: string | null) {
   return value ? value.slice(0, 10) : "";
@@ -44,6 +45,8 @@ export default function AcaoForm({
   const [notes, setNotes] = useState("");
   const [stageId, setStageId] = useState("");
   const [checklist, setChecklist] = useState<ChecklistDraft[]>([]);
+  // Remoção de item salvo é explícita no PATCH (nunca inferida pela ausência).
+  const [removedChecklistIds, setRemovedChecklistIds] = useState<number[]>([]);
   const [documentIds, setDocumentIds] = useState<number[]>([]);
   const [users, setUsers] = useState<{ id: number; name: string }[]>([]);
   const [stages, setStages] = useState<LegalActionStageDTO[]>([]);
@@ -117,7 +120,8 @@ export default function AcaoForm({
         setNotes(action.notes ?? "");
         setStageId(String(action.stage.id));
         setChecklist(
-          action.checklist.map(({ title, completed }) => ({
+          action.checklist.map(({ id, title, completed }) => ({
+            id,
             title,
             completed,
           })),
@@ -183,7 +187,13 @@ export default function AcaoForm({
       dueDate,
       description,
       notes,
-      checklist: checklist.filter((item) => item.title.trim()),
+      // Linha nova em branco é descartada; item já salvo com título apagado
+      // segue no payload e cai na validação ("Descreva o item") — para tirar
+      // um item salvo, use o botão remover.
+      checklist: checklist.filter(
+        (item) => item.id != null || item.title.trim(),
+      ),
+      ...(editing && { checklistRemovedIds: removedChecklistIds }),
       documentIds,
     };
     const parsed = (
@@ -428,11 +438,15 @@ export default function AcaoForm({
               />
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  const removedId = item.id;
+                  if (removedId != null) {
+                    setRemovedChecklistIds((ids) => [...ids, removedId]);
+                  }
                   setChecklist((items) =>
                     items.filter((_, itemIndex) => itemIndex !== index),
-                  )
-                }
+                  );
+                }}
                 aria-label="Remover item"
                 className="rounded p-2 text-red-600 hover:bg-red-50"
               >
