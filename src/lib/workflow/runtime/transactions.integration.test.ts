@@ -120,13 +120,24 @@ describe.skipIf(!isLocalDb)(
       return { def, client, process, fakes, id, send, snapshot };
     }
 
-    /** Espera alguma sessão DESTE banco ficar bloqueada em lock. */
-    async function waitForLockWaiter() {
+    /** pid do backend da transação T1 (ver waitForLockWaiter). */
+    async function backendPid(tx: Tx): Promise<number> {
+      const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`
+        SELECT pg_backend_pid() AS pid`;
+      return pid;
+    }
+
+    /** Espera uma sessão bloqueada PELA transação `blocker` (T1). Contar
+     * qualquer espera de lock no banco não basta: suítes rodando em paralelo
+     * no mesmo banco (ex.: corridas da publicação) também esperam locks, e
+     * T1 seria liberada antes de T2 bloquear. */
+    async function waitForLockWaiter(blocker: number) {
       const deadline = Date.now() + 10_000;
       while (Date.now() < deadline) {
         const [row] = await prisma.$queryRaw<{ waiting: bigint }[]>`
         SELECT count(*) AS waiting FROM pg_stat_activity
-        WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+        WHERE datname = current_database()
+          AND ${blocker}::int = ANY(pg_blocking_pids(pid))`;
         if (Number(row.waiting) > 0) return;
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
@@ -146,8 +157,10 @@ describe.skipIf(!isLocalDb)(
     ) {
       let release!: () => void;
       const hold = new Promise<void>((resolve) => (release = resolve));
-      let markApplied!: () => void;
-      const t1Applied = new Promise<void>((resolve) => (markApplied = resolve));
+      let markApplied!: (pid: number) => void;
+      const t1Applied = new Promise<number>(
+        (resolve) => (markApplied = resolve),
+      );
 
       const t1 = prisma.$transaction(
         async (tx) => {
@@ -156,13 +169,13 @@ describe.skipIf(!isLocalDb)(
             { instanceId: c.id, signal: first },
             { now: NOW, handlers: c.fakes.registry },
           );
-          markApplied();
+          markApplied(await backendPid(tx));
           await hold;
           return result;
         },
         { timeout: 30_000 },
       );
-      await t1Applied;
+      const t1Pid = await t1Applied;
       const t2 = dispatchWorkflow(
         prisma,
         { instanceId: c.id, signal: second },
@@ -171,7 +184,7 @@ describe.skipIf(!isLocalDb)(
         (value) => ({ ok: true as const, value }),
         (error: unknown) => ({ ok: false as const, error }),
       );
-      await waitForLockWaiter();
+      await waitForLockWaiter(t1Pid);
       release();
       return { t1: await t1, t2: await t2 };
     }
@@ -319,8 +332,8 @@ describe.skipIf(!isLocalDb)(
     ) {
       let release!: () => void;
       const hold = new Promise<void>((resolve) => (release = resolve));
-      let markDone!: () => void;
-      const t1Done = new Promise<void>((resolve) => (markDone = resolve));
+      let markDone!: (pid: number) => void;
+      const t1Done = new Promise<number>((resolve) => (markDone = resolve));
       const settle = <T>(promise: Promise<T>) =>
         promise.then(
           (value) => ({ ok: true as const, value }),
@@ -331,7 +344,7 @@ describe.skipIf(!isLocalDb)(
         prisma.$transaction(
           async (tx) => {
             const result = await first(tx);
-            markDone();
+            markDone(await backendPid(tx));
             await hold;
             if (options.t1Fails) throw new Error("T1 desfeita");
             return result;
@@ -339,9 +352,9 @@ describe.skipIf(!isLocalDb)(
           { timeout: 30_000 },
         ),
       );
-      await t1Done;
+      const t1Pid = await t1Done;
       const t2 = settle(second());
-      await waitForLockWaiter();
+      await waitForLockWaiter(t1Pid);
       release();
       return { t1: await t1, t2: await t2 };
     }

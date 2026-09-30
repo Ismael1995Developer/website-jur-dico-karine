@@ -59,6 +59,7 @@
     "db:seed-rbac": "tsx prisma/seed-rbac.ts",
     "db:seed-master": "tsx prisma/seed-master.ts",
     "db:seed-local-tenant": "tsx prisma/seed-local-tenant.ts",
+    "workflow:publish:trabalhista": "tsx prisma/publish-workflow-trabalhista.ts",
     "db:import": "tsx prisma/import-real-data.ts",
     "db:studio": "prisma studio",
     "dev:setup": "npm run db:up && npm run db:migrate && npm run db:seed-master && npm run db:seed-local-tenant"
