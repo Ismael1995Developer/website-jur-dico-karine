@@ -15,11 +15,13 @@ function makeDb() {
     process: { findFirst: vi.fn().mockResolvedValue({ id: 8 }) },
     legalActionStage: {
       findFirst: vi.fn().mockResolvedValue({ id: 1 }),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     legalAction: {
       findUnique: vi.fn(),
       create: vi.fn().mockResolvedValue({ id: 42 }),
       update: vi.fn().mockResolvedValue({ id: 42 }),
+      delete: vi.fn().mockResolvedValue({ id: 42 }),
     },
     legalActionStageHistory: { create: vi.fn() },
     legalActionChecklistItem: {
@@ -38,9 +40,12 @@ vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 const recordAudit = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock("@/lib/audit", () => ({ recordAudit }));
 
-const { createLegalAction, updateLegalAction, moveLegalAction } = await import(
-  "./repository"
-);
+const {
+  createLegalAction,
+  deleteLegalAction,
+  updateLegalAction,
+  moveLegalAction,
+} = await import("./repository");
 
 function actionRow(overrides: Record<string, unknown> = {}) {
   const now = new Date("2026-09-28T12:00:00Z");
@@ -254,5 +259,170 @@ describe("repositório de Ações — TransactionClient opcional", () => {
       data: { stageId: 2 },
     });
     expect(tx.legalActionStageHistory.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Workflow Rodada 4A — tarefa do workflow (workflowInstanceId preenchido)
+ * protegida do CRUD/Kanban genérico; ação avulsa exatamente como antes.
+ */
+describe("tarefa do workflow — guardas do CRUD/Kanban genérico", () => {
+  const managed = expect.objectContaining({
+    code: "WORKFLOW_TASK_MANAGED",
+    status: 409,
+  });
+  const workflowRow = (overrides: Record<string, unknown> = {}) =>
+    actionRow({ workflowInstanceId: 77, ...overrides });
+
+  beforeEach(() => {
+    db.legalAction.findUnique.mockResolvedValue(workflowRow());
+  });
+
+  it("DTO expõe workflowInstanceId (tarefa) e null (avulsa)", async () => {
+    expect(
+      (await updateLegalAction(42, { title: "X" }, 9)).workflowInstanceId,
+    ).toBe(77);
+    db.legalAction.findUnique.mockResolvedValue(actionRow());
+    expect(
+      (await updateLegalAction(42, { title: "X" }, 9)).workflowInstanceId,
+    ).toBeNull();
+  });
+
+  it("mudar cliente ou processo ⇒ WORKFLOW_TASK_MANAGED, sem escrita", async () => {
+    await expect(updateLegalAction(42, { clientId: 6 }, 9)).rejects.toEqual(
+      managed,
+    );
+    await expect(updateLegalAction(42, { processId: 8 }, 9)).rejects.toEqual(
+      managed,
+    );
+    expect(db.legalAction.update).not.toHaveBeenCalled();
+  });
+
+  it("campos seguros continuam: notas, prazo, responsável (delegação), mesmo cliente", async () => {
+    await updateLegalAction(
+      42,
+      { notes: "ligar amanhã", responsibleId: 3, clientId: 5, processId: null },
+      9,
+    );
+    expect(db.legalAction.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("remover item obrigatório ⇒ WORKFLOW_TASK_MANAGED antes de qualquer escrita no checklist", async () => {
+    db.legalActionChecklistItem.findMany.mockResolvedValue([
+      item({ id: 11, title: "Procuração", position: 0 }),
+    ]);
+    await expect(
+      updateLegalAction(42, { checklist: [], checklistRemovedIds: [11] }, 9),
+    ).rejects.toEqual(managed);
+    expect(db.legalActionChecklistItem.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("obrigatório → opcional ⇒ WORKFLOW_TASK_MANAGED", async () => {
+    db.legalActionChecklistItem.findMany.mockResolvedValue([
+      item({ id: 11, title: "Procuração", position: 0 }),
+    ]);
+    await expect(
+      updateLegalAction(
+        42,
+        {
+          checklist: [
+            { id: 11, title: "Procuração", completed: false, required: false },
+          ],
+        },
+        9,
+      ),
+    ).rejects.toEqual(managed);
+    expect(db.legalActionChecklistItem.update).not.toHaveBeenCalled();
+  });
+
+  it("concluir item obrigatório, remover opcional e adicionar item novo continuam permitidos", async () => {
+    db.legalActionChecklistItem.findMany.mockResolvedValue([
+      item({ id: 11, title: "Procuração", position: 0 }),
+      { ...item({ id: 12, title: "CTPS", position: 1 }), required: false },
+    ]);
+    await updateLegalAction(
+      42,
+      {
+        checklist: [
+          { id: 11, title: "Procuração", completed: true },
+          { title: "Novo documento", completed: false, required: true },
+        ],
+        checklistRemovedIds: [12],
+      },
+      9,
+    );
+    expect(db.legalActionChecklistItem.update).toHaveBeenCalledWith({
+      where: { id: 11 },
+      data: expect.objectContaining({ completed: true }),
+    });
+    expect(db.legalActionChecklistItem.updateMany).toHaveBeenCalledTimes(1);
+    expect(db.legalActionChecklistItem.createMany).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["NOVA → CONCLUIDA", "NOVA", "CONCLUIDA"],
+    ["NOVA → CANCELADA", "NOVA", "CANCELADA"],
+    ["CONCLUIDA → NOVA (reabrir)", "CONCLUIDA", "NOVA"],
+  ])("Kanban %s ⇒ WORKFLOW_TASK_MANAGED", async (_label, from, to) => {
+    db.legalActionStage.findMany.mockResolvedValue([
+      { key: from },
+      { key: to },
+    ]);
+    await expect(moveLegalAction(42, 2, 9)).rejects.toEqual(managed);
+    expect(db.legalAction.update).not.toHaveBeenCalled();
+  });
+
+  it("Kanban NOVA → EM_ANDAMENTO continua permitido", async () => {
+    db.legalActionStage.findMany.mockResolvedValue([
+      { key: "NOVA" },
+      { key: "EM_ANDAMENTO" },
+    ]);
+    await moveLegalAction(42, 2, 9);
+    expect(db.legalAction.update).toHaveBeenCalledWith({
+      where: { id: 42 },
+      data: { stageId: 2 },
+    });
+  });
+
+  it("excluir tarefa ⇒ WORKFLOW_TASK_MANAGED, nada apagado", async () => {
+    await expect(deleteLegalAction(42, 9)).rejects.toEqual(managed);
+    expect(db.legalAction.delete).not.toHaveBeenCalled();
+  });
+
+  it("ação AVULSA: mover para CONCLUIDA e excluir seguem como antes", async () => {
+    db.legalAction.findUnique.mockResolvedValue(actionRow());
+    db.legalActionStage.findMany.mockResolvedValue([
+      { key: "NOVA" },
+      { key: "CONCLUIDA" },
+    ]);
+    await moveLegalAction(42, 2, 9);
+    expect(db.legalAction.update).toHaveBeenCalledTimes(1);
+    expect(db.legalActionStage.findMany).not.toHaveBeenCalled();
+    await deleteLegalAction(42, 9);
+    expect(db.legalAction.delete).toHaveBeenCalledWith({ where: { id: 42 } });
+  });
+
+  it("createLegalAction interno: workflowInstanceId, ator SISTEMA (null) e etapa por key", async () => {
+    await createLegalAction(
+      {
+        title: "Documentos iniciais",
+        actionType: "Caso Trabalhista",
+        clientId: 5,
+        priority: "normal",
+        checklist: [{ title: "CTPS", completed: false, required: false }],
+        documentIds: [],
+      },
+      null,
+      undefined,
+      { workflowInstanceId: 77, stageKey: "NOVA" },
+    );
+    expect(db.legalActionStage.findFirst).toHaveBeenCalledWith({
+      where: { key: "NOVA" },
+    });
+    const [{ data }] = db.legalAction.create.mock.calls[0];
+    expect(data).toMatchObject({ workflowInstanceId: 77, createdById: null });
+    expect(data.checklist.create).toEqual([
+      expect.objectContaining({ title: "CTPS", required: false }),
+    ]);
   });
 });

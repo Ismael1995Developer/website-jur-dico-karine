@@ -13,6 +13,7 @@ import type {
   WorkflowDefinition,
   WorkflowInstance,
 } from "@prisma/client";
+import type { CompiledWorkflowDefinition } from "../definition/compile";
 import type { JsonObject } from "../definition/types";
 import { decide } from "../engine/decide";
 import { workflowKeys } from "../engine/keys";
@@ -66,6 +67,8 @@ export interface InstanceSpec {
 /** START decidido (puro) e a linha a inserir — ainda nada gravado. */
 export interface PlannedStart {
   spec: InstanceSpec;
+  /** Definition compilada que decidiu o START (vai para os handlers). */
+  compiled: CompiledWorkflowDefinition;
   signal: WorkflowSignal;
   signalHash: string;
   decision: DecisionResult;
@@ -83,14 +86,16 @@ export function planStart(
     actorId: spec.actorId,
     payload: spec.payload,
   });
+  const compiled = compileStoredDefinition(spec.definition);
   const decision = decide({
-    definition: compileStoredDefinition(spec.definition),
+    definition: compiled,
     state: initialWorkflowState(spec.context),
     signal,
     now: runtime.now,
   });
   return {
     spec,
+    compiled,
     signal,
     signalHash: computeSignalHash(signal),
     decision,
@@ -134,6 +139,7 @@ export async function completeStart(
   const effects = await executeRequestedEffects(tx, {
     instance: owner,
     definition: definitionRef(spec.definition),
+    compiled: plan.compiled,
     steps,
     actorId: spec.actorId,
     runtime,

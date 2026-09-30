@@ -20,6 +20,10 @@
  * Isso vale no isolamento padrão (READ COMMITTED); em isolamento mais
  * forte, o próprio PostgreSQL rejeita a segunda como falha de
  * serialização — que o chamador repete.
+ *
+ * `beforeStartEffects` (opcional): roda só quando ESTA chamada criou a
+ * instância — logo depois do INSERT reivindicado, antes de histórico e
+ * efeitos do START, na mesma transação. Nunca no ALREADY_STARTED.
  */
 import type { WorkflowInstance } from "@prisma/client";
 import { runInTransaction, type DbClient } from "@/lib/db-transaction";
@@ -40,7 +44,7 @@ import {
 } from "./signal-hash";
 import { loadInstance } from "./state-loader";
 import type {
-  RuntimeOptions,
+  StartOptions,
   StartResult,
   StartWorkflowInput,
   Tx,
@@ -144,7 +148,7 @@ async function assertNoRootFor(tx: Tx, processId: number | null) {
 export async function startWorkflowInstance(
   db: DbClient,
   input: StartWorkflowInput,
-  options: RuntimeOptions = {},
+  options: StartOptions = {},
 ): Promise<StartResult> {
   const { requestKey, identity } = startRequest(input);
   const startRequestHash = computeStartRequestHash(identity);
@@ -186,6 +190,10 @@ export async function startWorkflowInstance(
       throw new WorkflowConcurrencyError();
     }
 
+    // Instância NOVA desta chamada: o gancho roda antes de qualquer efeito.
+    if (options.beforeStartEffects) {
+      await options.beforeStartEffects(tx, claimed);
+    }
     const started = await completeStart(tx, plan, claimed, runtime, {
       startRequestHash,
     });

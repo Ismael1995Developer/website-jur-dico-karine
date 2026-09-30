@@ -4,10 +4,12 @@ import { runInTransaction, type DbClient } from "@/lib/db-transaction";
 import { saoPauloDateRange } from "@/lib/dashboard/date";
 import { recordAudit } from "@/lib/audit";
 import { parseBrazilDate } from "@/lib/acordos/status";
+import { CaseError } from "@/lib/casos/errors";
 import {
   ACTIVE_CHECKLIST_ITEM,
   planChecklistSync,
   syncLegalActionChecklist,
+  type ChecklistPlanGuard,
 } from "./checklist-sync";
 import type {
   LegalActionCreateInput,
@@ -92,6 +94,7 @@ function toDTO(action: ActionWithRelations): LegalActionDTO {
       completedById: item.completedById,
     })),
     documents: action.documents,
+    workflowInstanceId: action.workflowInstanceId ?? null,
     isLate:
       !!action.dueDate &&
       action.dueDate.getTime() < Date.now() &&
@@ -198,6 +201,56 @@ async function assertRelations(
  * roda dentro da transação do chamador — preparação para os efeitos do
  * workflow (Rodadas 2B/4) criarem/editarem tarefas atomicamente. */
 
+/*
+ * Tarefa do workflow (workflowInstanceId preenchido): as operações genéricas
+ * (Kanban, edição, exclusão) continuam valendo para o trabalho do dia a dia —
+ * etapas não terminais, notas, prazo, responsável (delegação), marcar item
+ * do checklist — mas NÃO podem concluir/cancelar a tarefa, mudar cliente ou
+ * processo (vêm do caso), apagá-la ou relaxar o checklist obrigatório. Isso
+ * é do caso (src/lib/casos). Ação avulsa (workflowInstanceId nulo) segue
+ * exatamente como antes.
+ */
+const workflowTaskManaged = (actionId: number, what: string) =>
+  new CaseError(
+    "WORKFLOW_TASK_MANAGED",
+    `A ação #${actionId} é tarefa de um caso do workflow: ${what}.`,
+    { actionId },
+  );
+
+const isWorkflowTask = (action: { workflowInstanceId?: number | null }) =>
+  action.workflowInstanceId != null;
+
+/** Item obrigatório (ativo) de tarefa do workflow não pode ser removido nem
+ * virar opcional — contornaria a trava de conclusão. Itens opcionais e itens
+ * novos continuam livres. */
+export function requiredChecklistGuard(actionId: number): ChecklistPlanGuard {
+  return (plan, existing) => {
+    const required = new Set(
+      existing
+        .filter((item) => item.removedAt === null && item.required)
+        .map((item) => item.id),
+    );
+    const removed = plan.removeIds.filter((id) => required.has(id));
+    const relaxed = plan.updates
+      .filter((u) => required.has(u.id) && u.data.required === false)
+      .map((u) => u.id);
+    if (removed.length > 0 || relaxed.length > 0) {
+      throw workflowTaskManaged(
+        actionId,
+        "item obrigatório do checklist não pode ser removido nem virar opcional",
+      );
+    }
+  };
+}
+
+/** Só para a camada de casos (CREATE_TASK) — nunca vem do payload HTTP: o
+ * schema público de criação não tem workflowInstanceId. */
+export interface LegalActionInternalOptions {
+  workflowInstanceId?: number | null;
+  /** Etapa inicial por key (padrão: NOVA). */
+  stageKey?: string;
+}
+
 export async function getLegalAction(
   id: number,
   db: DbClient = prisma,
@@ -229,15 +282,21 @@ export async function getLegalAction(
   };
 }
 
+/** `actorId` nulo = criação pelo SISTEMA (ex.: tarefa do workflow nascida de
+ * um sinal sem usuário). */
 export async function createLegalAction(
   input: LegalActionCreateInput,
-  actorId: number,
+  actorId: number | null,
   db: DbClient = prisma,
+  internal: LegalActionInternalOptions = {},
 ): Promise<LegalActionDTO> {
   let stageId = input.stageId;
   if (!stageId) {
-    stageId = (await db.legalActionStage.findFirst({ where: { key: "NOVA" } }))
-      ?.id;
+    stageId = (
+      await db.legalActionStage.findFirst({
+        where: { key: internal.stageKey ?? "NOVA" },
+      })
+    )?.id;
   }
   if (!stageId)
     throw new LegalActionError("A etapa inicial do Kanban não foi configurada");
@@ -268,6 +327,7 @@ export async function createLegalAction(
         dueDate: input.dueDate ? parseBrazilDate(input.dueDate) : null,
         description: input.description ?? null,
         notes: input.notes ?? null,
+        workflowInstanceId: internal.workflowInstanceId ?? null,
         createdById: actorId,
         checklist: { create: checklist },
         documents: { connect: input.documentIds.map((id) => ({ id })) },
@@ -305,6 +365,18 @@ export async function updateLegalAction(
 ): Promise<LegalActionDTO> {
   const existing = await db.legalAction.findUnique({ where: { id } });
   if (!existing) throw new LegalActionError("Ação não encontrada", 404);
+  const workflowTask = isWorkflowTask(existing);
+  if (workflowTask) {
+    if (input.clientId !== undefined && input.clientId !== existing.clientId) {
+      throw workflowTaskManaged(id, "o cliente vem do caso");
+    }
+    if (
+      input.processId !== undefined &&
+      (input.processId ?? null) !== existing.processId
+    ) {
+      throw workflowTaskManaged(id, "o processo vem do caso");
+    }
+  }
   const clientId = input.clientId ?? existing.clientId;
   const processId =
     input.processId === undefined ? existing.processId : input.processId;
@@ -359,6 +431,8 @@ export async function updateLegalAction(
         input.checklist ?? [],
         input.checklistRemovedIds ?? [],
         actorId,
+        new Date(),
+        workflowTask ? requiredChecklistGuard(id) : undefined,
       );
     }
     await recordAudit(
@@ -386,6 +460,20 @@ export async function moveLegalAction(
   const existing = await db.legalAction.findUnique({ where: { id } });
   if (!existing) throw new LegalActionError("Ação não encontrada", 404);
   await assertRelations(db, existing.clientId, existing.processId, stageId);
+  if (isWorkflowTask(existing) && existing.stageId !== stageId) {
+    // Entre etapas não terminais pode; entrar ou sair de CONCLUIDA/CANCELADA,
+    // só pelo caso (conclusão da tarefa / COMPLETE_TASK).
+    const stages = await db.legalActionStage.findMany({
+      where: { id: { in: [existing.stageId, stageId] } },
+      select: { key: true },
+    });
+    if (stages.some((stage) => TERMINAL_STAGE_KEYS.includes(stage.key))) {
+      throw workflowTaskManaged(
+        id,
+        "conclusão e cancelamento são feitos pelo caso",
+      );
+    }
+  }
   if (existing.stageId !== stageId) {
     await runInTransaction(db, async (tx) => {
       await tx.legalAction.update({ where: { id }, data: { stageId } });
@@ -414,10 +502,20 @@ export async function moveLegalAction(
   return result;
 }
 
-export async function deleteLegalAction(id: number, actorId: number) {
-  const existing = await prisma.legalAction.findUnique({ where: { id } });
+export async function deleteLegalAction(
+  id: number,
+  actorId: number,
+  db: DbClient = prisma,
+) {
+  const existing = await db.legalAction.findUnique({ where: { id } });
   if (!existing) throw new LegalActionError("Ação não encontrada", 404);
-  await prisma.$transaction(async (tx) => {
+  if (isWorkflowTask(existing)) {
+    throw workflowTaskManaged(
+      id,
+      "não pode ser excluída (é histórico do caso)",
+    );
+  }
+  await runInTransaction(db, async (tx) => {
     await recordAudit(
       {
         actorId,

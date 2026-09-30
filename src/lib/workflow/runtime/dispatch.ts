@@ -208,6 +208,7 @@ async function applySignalInTx(
   const effects = await executeRequestedEffects(tx, {
     instance: owner,
     definition: definitionRef(definitionRow),
+    compiled: definition,
     steps,
     actorId,
     runtime,

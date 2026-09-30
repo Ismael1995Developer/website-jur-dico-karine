@@ -19,6 +19,8 @@
  * originais. Nunca se ordena por id do ledger. Um efeito pode depender de
  * objeto criado por um efeito anterior da mesma transação (Rodada 4).
  */
+import type { CompiledWorkflowDefinition } from "../definition/compile";
+import type { WorkflowNode } from "../definition/schema";
 import type { EffectKind, RequestedEffect } from "../engine/types";
 import { WorkflowRuntimeError } from "./errors";
 import type {
@@ -49,11 +51,29 @@ function handlerFor(
   return handler;
 }
 
+/** Nó do efeito na definition com que o motor decidiu — sempre existe (o
+ * motor só pede efeito para nó da própria definition). */
+function nodeOf(
+  compiled: CompiledWorkflowDefinition,
+  effect: RequestedEffect,
+): WorkflowNode {
+  const node = compiled.nodes.get(effect.nodeKey);
+  if (!node) {
+    throw new WorkflowRuntimeError(
+      "STATE_INCONSISTENT",
+      `Efeito "${effect.effectKey}" aponta para o nó "${effect.nodeKey}", que não existe em "${compiled.key}" v${compiled.version}.`,
+      { effectKey: effect.effectKey, nodeKey: effect.nodeKey },
+    );
+  }
+  return node;
+}
+
 export async function executeRequestedEffects(
   tx: Tx,
   args: {
     instance: InstanceRef;
     definition: DefinitionRef;
+    compiled: CompiledWorkflowDefinition;
     steps: readonly PersistedStep[];
     actorId: number | null;
     runtime: RuntimeContext;
@@ -104,6 +124,8 @@ export async function executeRequestedEffects(
         actorId: args.actorId,
         instance: args.instance,
         definition: args.definition,
+        compiledDefinition: args.compiled,
+        node: nodeOf(args.compiled, effect),
         transitionId,
         ledgerId,
         services: args.services,

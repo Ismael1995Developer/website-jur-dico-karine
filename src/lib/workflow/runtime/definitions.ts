@@ -114,4 +114,5 @@ export const definitionRef = (row: WorkflowDefinition): DefinitionRef => ({
   id: row.id,
   key: row.key,
   version: row.version,
+  name: row.name,
 });

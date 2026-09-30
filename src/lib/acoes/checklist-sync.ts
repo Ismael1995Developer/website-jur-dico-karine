@@ -207,6 +207,13 @@ export function planChecklistSync(
 
 type ChecklistDb = Pick<Prisma.TransactionClient, "legalActionChecklistItem">;
 
+/** Checagem opcional do plano ANTES de qualquer escrita (ex.: tarefa do
+ * workflow não pode perder item obrigatório). Lança para recusar. */
+export type ChecklistPlanGuard = (
+  plan: ChecklistSyncPlan,
+  existing: readonly ExistingChecklistItem[],
+) => void;
+
 /** Aplica o plano no `db` recebido (normalmente a transação de
  * updateLegalAction). Nunca apaga linha: remoção é `removedAt`/`removedById`. */
 export async function syncLegalActionChecklist(
@@ -216,6 +223,7 @@ export async function syncLegalActionChecklist(
   removedIds: number[],
   actorId: number | null,
   now: Date = new Date(),
+  guard?: ChecklistPlanGuard,
 ): Promise<ChecklistSyncPlan> {
   const existing = await db.legalActionChecklistItem.findMany({
     where: { actionId },
@@ -230,6 +238,7 @@ export async function syncLegalActionChecklist(
     },
   });
   const plan = planChecklistSync(existing, incoming, removedIds, actorId, now);
+  guard?.(plan, existing);
 
   if (plan.removeIds.length > 0) {
     await db.legalActionChecklistItem.updateMany({

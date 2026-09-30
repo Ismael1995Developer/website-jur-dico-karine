@@ -10,6 +10,8 @@ import type {
   WorkflowInstance,
   WorkflowTransition,
 } from "@prisma/client";
+import type { CompiledWorkflowDefinition } from "../definition/compile";
+import type { WorkflowNode } from "../definition/schema";
 import type { JsonObject } from "../definition/types";
 import type { SignalSource, WorkflowSignalInput } from "../engine/signals";
 import type {
@@ -49,6 +51,8 @@ export interface DefinitionRef {
   id: number;
   key: string;
   version: number;
+  /** WorkflowDefinition.name (imutável após PUBLISHED). */
+  name: string;
 }
 
 export interface SpawnChildInput {
@@ -73,6 +77,13 @@ export interface EffectContext {
   /** Instância dona do efeito (a do ledger). */
   instance: InstanceRef;
   definition: DefinitionRef;
+  /** A MESMA definition compilada com que o motor decidiu o passo — o
+   * handler lê o grafo sem consultar WorkflowDefinition de novo. */
+  compiledDefinition: CompiledWorkflowDefinition;
+  /** Nó a que o efeito se refere (`effect.nodeKey`): a TASK recém-entrada
+   * num CREATE_TASK, a TASK abandonada num COMPLETE_TASK etc. Identidade
+   * estrutural — metadata (capability/assigneeRole) vem daqui. */
+  node: WorkflowNode;
   /** WorkflowTransition do passo que pediu o efeito. */
   transitionId: number;
   /** Linha do ledger (WorkflowEffect) já reivindicada para este efeito. */
@@ -104,6 +115,22 @@ export interface RuntimeOptions {
   now?: Date;
   /** Padrão: só os handlers do domínio de workflow (SPAWN/CANCEL_SUBFLOW). */
   handlers?: EffectHandlerRegistry;
+}
+
+/**
+ * Gancho do START de caso RAIZ: roda SÓ para a instância que ESTA chamada
+ * acabou de criar — depois do INSERT reivindicado e antes de qualquer
+ * histórico/efeito do START, na mesma transação. Falhou ⇒ rollback de tudo.
+ * ALREADY_STARTED (retry) nunca o executa de novo. Ex.: a camada de casos
+ * cria os responsáveis (CaseAssignment) antes de um CREATE_TASK do START.
+ */
+export type BeforeStartEffects = (
+  tx: Tx,
+  instance: WorkflowInstance,
+) => Promise<void>;
+
+export interface StartOptions extends RuntimeOptions {
+  beforeStartEffects?: BeforeStartEffects;
 }
 
 export interface RuntimeContext {

@@ -3,6 +3,7 @@
  * aplicação ainda — a integração com Atendimento/Contratos/Processos e os
  * handlers reais dos módulos entram na Rodada 4.
  */
+export { compileStoredDefinition } from "./definitions";
 export { dispatchWorkflow } from "./dispatch";
 export {
   createEffectRegistry,
@@ -19,6 +20,8 @@ export {
 export { startWorkflowInstance } from "./start";
 export { MAX_SUBFLOW_END_PROPAGATIONS } from "./subflow-end";
 export type {
+  BeforeStartEffects,
+  DefinitionRef,
   DispatchInput,
   DispatchResult,
   EffectContext,
@@ -26,8 +29,11 @@ export type {
   EffectHandlerRegistry,
   EffectOutcome,
   EffectTarget,
+  InstanceRef,
   RuntimeOptions,
+  StartOptions,
   StartResult,
   StartWorkflowInput,
   SubflowEndPropagation,
+  Tx,
 } from "./types";

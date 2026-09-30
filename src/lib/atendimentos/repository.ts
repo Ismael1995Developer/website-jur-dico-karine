@@ -86,11 +86,14 @@ export async function listAttendances(
   };
 }
 
+/** `db` opcional: a abertura de caso (src/lib/casos) lê o atendimento DENTRO
+ * da própria transação. */
 export async function getAttendance(
   id: number,
   tenantId: string,
+  db: PrismaClient | Prisma.TransactionClient = prisma,
 ): Promise<AttendanceDTO | null> {
-  const a = await prisma.attendance.findFirst({
+  const a = await db.attendance.findFirst({
     where: { id, tenantId },
     include: relInclude,
   });

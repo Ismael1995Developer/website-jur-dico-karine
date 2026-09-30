@@ -5,10 +5,12 @@
  */
 import type { WorkflowTransition } from "@prisma/client";
 import { describe, expect, it } from "vitest";
+import { compileWorkflowDefinition } from "../definition/compile";
 import type { RequestedEffect, TransitionStep } from "../engine/types";
 import { createEffectRegistry } from "./effect-registry";
 import { executeRequestedEffects } from "./effects";
 import type {
+  EffectContext,
   EffectHandler,
   EffectHandlerRegistry,
   PersistedStep,
@@ -89,6 +91,26 @@ function recordingHandlers(): {
   };
 }
 
+/** Definition mínima com o nó "N" a que os efeitos de teste se referem. */
+const COMPILED = compileWorkflowDefinition({
+  key: "fixture",
+  version: 1,
+  engineVersion: 1,
+  definition: {
+    initialNode: "N",
+    nodes: [
+      {
+        key: "N",
+        type: "WAIT",
+        label: "N",
+        boardColumn: "X",
+        transitions: [{ on: "DOMAIN_EVENT", event: "OK", to: "FIM" }],
+      },
+      { key: "FIM", type: "END", label: "Fim", boardColumn: "X" },
+    ],
+  },
+});
+
 function run(tx: Tx, steps: PersistedStep[], handlers: EffectHandlerRegistry) {
   return executeRequestedEffects(tx, {
     instance: {
@@ -98,7 +120,8 @@ function run(tx: Tx, steps: PersistedStep[], handlers: EffectHandlerRegistry) {
       processId: null,
       definitionId: 1,
     },
-    definition: { id: 1, key: "fixture", version: 1 },
+    definition: { id: 1, key: "fixture", version: 1, name: "Fixture" },
+    compiled: COMPILED,
     steps,
     actorId: null,
     runtime: { now: new Date(0), handlers, subflowEnds: [] },
@@ -155,5 +178,49 @@ describe("ledger — ordem de execução dos handlers", () => {
       ["B", false],
       ["C", true],
     ]);
+  });
+});
+
+describe("EffectContext — definition compilada e nó do efeito", () => {
+  it("o handler recebe a MESMA definition compilada, o nó de `effect.nodeKey` e a identidade da definition", async () => {
+    const { tx } = fakeTx((keys) => keys);
+    const contexts: EffectContext[] = [];
+    const registry = createEffectRegistry({
+      CREATE_DEADLINE: {
+        kind: "CREATE_DEADLINE",
+        async execute(_tx, context) {
+          contexts.push(context);
+          return null;
+        },
+      },
+    });
+    await run(
+      tx,
+      [persisted(0, 10, [effect("A", "CREATE_DEADLINE")])],
+      registry,
+    );
+
+    expect(contexts).toHaveLength(1);
+    expect(contexts[0].compiledDefinition).toBe(COMPILED);
+    expect(contexts[0].node).toBe(COMPILED.nodes.get("N"));
+    expect(contexts[0].definition).toEqual({
+      id: 1,
+      key: "fixture",
+      version: 1,
+      name: "Fixture",
+    });
+  });
+
+  it("nó inexistente na definition ⇒ STATE_INCONSISTENT (handler não roda)", async () => {
+    const { tx } = fakeTx((keys) => keys);
+    const { seen, registry } = recordingHandlers();
+    const orphan: RequestedEffect = {
+      ...effect("A", "CREATE_DEADLINE"),
+      nodeKey: "NAO_EXISTE",
+    };
+    await expect(
+      run(tx, [persisted(0, 10, [orphan])], registry),
+    ).rejects.toMatchObject({ code: "STATE_INCONSISTENT" });
+    expect(seen).toEqual([]);
   });
 });

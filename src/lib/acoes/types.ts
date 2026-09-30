@@ -46,6 +46,9 @@ export interface LegalActionDTO {
   stage: LegalActionStageDTO;
   checklist: LegalActionChecklistDTO[];
   documents: { id: number; title: string }[];
+  /** Preenchido = TAREFA de um caso do workflow (conclusão/cancelamento só
+   * pelo caso); nulo = ação avulsa, com o comportamento de sempre. */
+  workflowInstanceId: number | null;
   history?: LegalActionHistoryDTO[];
   isLate: boolean;
   createdAt: string;
