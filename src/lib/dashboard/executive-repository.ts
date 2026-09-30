@@ -38,6 +38,7 @@ import {
   officeRevenueRelation,
   partnerShareAmount,
 } from "@/lib/financeiro/office-revenue";
+import { overdueDueDateLimit } from "@/lib/financeiro/entry-status";
 import { dateKeyInSaoPaulo } from "./date";
 import {
   monthsInPeriod,
@@ -140,7 +141,10 @@ export async function computeExecutiveFinance(
         type: "receita",
         paidAt: null,
         canceledAt: null,
-        dueDate: { lt: new Date() },
+        // Dia civil do vencimento antes de hoje em SP (financeiro/entry-status).
+        // Antes era `< agora`: um título que vence hoje (gravado ao meio-dia
+        // de SP) já contava como vencido a partir das 12:00.
+        dueDate: { lt: overdueDueDateLimit() },
       },
       select: { amount: true, ...officeRevenueRelation },
     }),

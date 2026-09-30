@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseMoneyInput } from "@/lib/money";
+import { dateOnlyKey } from "@/lib/datas";
 import {
   FEE_KINDS,
   RECURRING_FREQUENCIES,
@@ -35,7 +36,7 @@ const optDate = z.preprocess(
   emptyToUndefined,
   z
     .string()
-    .refine((v) => !Number.isNaN(Date.parse(v)), "Data inválida")
+    .refine((v) => dateOnlyKey(v) !== null, "Data inválida")
     .optional(),
 );
 

@@ -139,4 +139,19 @@ describe("createHearingSchema", () => {
     });
     expect(r.success).toBe(false);
   });
+
+  it("aceita ISO com fuso (instante) além do datetime-local", () => {
+    const r = createHearingSchema.safeParse({
+      date: "2026-07-10T17:30:00.000Z",
+      type: "Instrução",
+    });
+    expect(r.success).toBe(true);
+  });
+
+  it("rejeita audiência sem hora, data inexistente ou hora fora do relógio", () => {
+    for (const date of ["2026-07-10", "2026-02-31T10:00", "2026-07-10T25:00"]) {
+      const r = createHearingSchema.safeParse({ date, type: "Instrução" });
+      expect(r.success, date).toBe(false);
+    }
+  });
 });

@@ -137,8 +137,45 @@ describe("buildContext", () => {
 
 describe("formatDateExtenso", () => {
   it("formata a data por extenso em pt-BR", () => {
-    expect(formatDateExtenso(new Date(2026, 5, 18))).toBe(
+    // Instante explícito (12:00 de SP) — a suíte roda com TZ=UTC.
+    expect(formatDateExtenso(new Date("2026-06-18T15:00:00.000Z"))).toBe(
       "18 de junho de 2026",
     );
+  });
+
+  it("dia com um dígito, sem zero à esquerda", () => {
+    expect(formatDateExtenso(new Date("2026-09-05T15:00:00.000Z"))).toBe(
+      "5 de setembro de 2026",
+    );
+  });
+});
+
+describe("buildContext — data do documento no dia civil de São Paulo", () => {
+  it("gerado às 21:30 de SP (UTC já é o dia seguinte) usa o dia de SP", () => {
+    const as2130 = new Date("2026-10-01T00:30:00.000Z"); // 30/09 21:30 em SP
+    const ctx = buildContext(makeClient(), null, as2130);
+    expect(ctx.data_atual).toBe("30/09/2026");
+    expect(ctx.data_extenso).toBe("30 de setembro de 2026");
+    expect(ctx.local_data).toMatch(/, 30 de setembro de 2026$/);
+  });
+
+  it("virada do ano: 31/12 às 23:59 de SP continua 31/12", () => {
+    const ctx = buildContext(
+      makeClient(),
+      null,
+      new Date("2027-01-01T02:59:00.000Z"),
+    );
+    expect(ctx.data_atual).toBe("31/12/2026");
+    expect(ctx.data_extenso).toBe("31 de dezembro de 2026");
+  });
+
+  it("meia-noite de SP já é o novo dia", () => {
+    const ctx = buildContext(
+      makeClient(),
+      null,
+      new Date("2026-10-01T03:00:00.000Z"),
+    );
+    expect(ctx.data_atual).toBe("01/10/2026");
+    expect(ctx.data_extenso).toBe("1 de outubro de 2026");
   });
 });

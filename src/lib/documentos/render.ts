@@ -4,6 +4,7 @@
  */
 
 import type { Client, Process } from "@prisma/client";
+import { formatDateBR as formatDateOnlyBR, saoPauloDateKey } from "@/lib/datas";
 import { formatBRL } from "@/lib/financeiro/labels";
 import { decimalToNumber } from "@/lib/money";
 import { AREA_LABELS, MARITAL_STATUS_LABELS } from "./labels";
@@ -24,12 +25,18 @@ const MESES = [
   "dezembro",
 ];
 
+/** Data de um INSTANTE (ex.: "agora") no dia civil de São Paulo, em
+ * DD/MM/AAAA. O servidor roda em UTC: `toLocaleDateString` sem fuso dava o
+ * dia seguinte a documentos gerados depois das 21:00 em São Paulo. */
 export function formatDateBR(d: Date): string {
-  return d.toLocaleDateString("pt-BR");
+  return formatDateOnlyBR(saoPauloDateKey(d));
 }
 
+/** Mesma regra de `formatDateBR`, por extenso ("30 de setembro de 2026") —
+ * formato intencional dos documentos jurídicos. */
 export function formatDateExtenso(d: Date): string {
-  return `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
+  const [year, month, day] = saoPauloDateKey(d).split("-").map(Number);
+  return `${day} de ${MESES[month - 1]} de ${year}`;
 }
 
 /** Monta o endereço do cliente em uma linha, omitindo partes vazias. */

@@ -15,21 +15,12 @@ import {
   getGoogleStatus,
   type CalendarEventInput,
 } from "@/lib/integracoes/google";
+import { formatDateBR, formatDateTimeBR } from "@/lib/datas";
 import { notifyAgendaEvent } from "./notify";
 
 const processSel = {
   select: { processNumber: true, client: { select: { name: true } } },
 };
-
-function fmtDate(d: Date): string {
-  return d.toLocaleDateString("pt-BR", { dateStyle: "short" } as never);
-}
-function fmtDateTime(d: Date): string {
-  return d.toLocaleString("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  } as never);
-}
 
 /** Combina "YYYY-MM-DD" + "HH:MM" num Date no fuso do Brasil (-03:00). */
 function combineDateTime(dateYmd: string, timeHm: string): Date {
@@ -158,7 +149,7 @@ export async function pushAndNotifyDeadline(id: number): Promise<void> {
   await notifyAgendaEvent({
     kind: "prazo",
     title: d.title,
-    whenLabel: fmtDate(d.dueDate),
+    whenLabel: formatDateBR(d.dueDate),
     processNumber: d.process.processNumber,
     clientName: d.process.client?.name ?? null,
     googleSynced: Boolean(eventId),
@@ -201,7 +192,7 @@ export async function pushAndNotifyHearing(id: number): Promise<void> {
   await notifyAgendaEvent({
     kind: "audiencia",
     title: h.type,
-    whenLabel: fmtDateTime(h.date),
+    whenLabel: formatDateTimeBR(h.date),
     processNumber: h.process.processNumber,
     clientName: h.process.client?.name ?? null,
     location: h.location ?? h.court ?? null,
@@ -237,7 +228,9 @@ export async function pushAndNotifyBooking(id: number): Promise<void> {
   await notifyAgendaEvent({
     kind: "agendamento",
     title: b.clientName,
-    whenLabel: `${fmtDate(combineDateTime(b.preferredDate, b.preferredTime))} às ${b.preferredTime}`,
+    // Dia civil já escolhido pelo cliente ("YYYY-MM-DD") — formatar o
+    // instante em UTC trocava o dia de consultas marcadas após 21:00.
+    whenLabel: `${formatDateBR(b.preferredDate)} às ${b.preferredTime}`,
     clientName: b.clientName,
     location: b.consultationType === "online" ? "Online" : "Presencial",
     googleSynced: Boolean(eventId),

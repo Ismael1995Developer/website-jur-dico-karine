@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
+import { startOfDateOnlyDay } from "@/lib/datas";
 import { computeDeadlineStatus } from "@/lib/processos/deadline-status";
 import { TERMINAL_ACTION_STAGE_KEYS } from "@/lib/acoes/constants";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
@@ -86,7 +87,10 @@ export async function computeDashboardFinance(
         type: "receita",
         paidAt: null,
         canceledAt: null,
-        dueDate: { lt: periods.todayStart },
+        // Vencido = dia civil do vencimento antes de hoje em SP — mesma regra
+        // do status da linha (financeiro/entry-status), não a meia-noite de
+        // SP em si (que marcava como vencido o legado gravado à 00:00Z hoje).
+        dueDate: { lt: startOfDateOnlyDay(periods.todayKey) },
       },
       select: { amount: true, ...officeRevenueRelation },
     }),

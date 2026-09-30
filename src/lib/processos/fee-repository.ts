@@ -7,6 +7,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
+import { toDateOnlyInstant } from "@/lib/datas";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import type {
   FeeConfigurationCreateInput,
@@ -138,11 +139,12 @@ export async function createFeeConfiguration(
       fixedPaymentPlan: input.fixedPaymentPlan ?? null,
       recurringAmount: input.recurringAmount ?? null,
       recurringFrequency: input.recurringFrequency ?? null,
+      // Datas do plano recorrente são date-only (dia civil): meio-dia de SP.
       recurringStartDate: input.recurringStartDate
-        ? new Date(input.recurringStartDate)
+        ? toDateOnlyInstant(input.recurringStartDate)
         : null,
       recurringEndDate: input.recurringEndDate
-        ? new Date(input.recurringEndDate)
+        ? toDateOnlyInstant(input.recurringEndDate)
         : null,
       recurringOccurrences: input.recurringOccurrences ?? null,
       recurringDueDay: input.recurringDueDay ?? null,
@@ -180,10 +182,10 @@ export async function updateFeeConfiguration(
     data: {
       ...input,
       recurringStartDate: input.recurringStartDate
-        ? new Date(input.recurringStartDate)
+        ? toDateOnlyInstant(input.recurringStartDate)
         : undefined,
       recurringEndDate: input.recurringEndDate
-        ? new Date(input.recurringEndDate)
+        ? toDateOnlyInstant(input.recurringEndDate)
         : undefined,
     },
   });
@@ -438,7 +440,7 @@ export async function upsertSuccumbencyFee(
     manualBaseAmount: input.manualBaseAmount ?? null,
     estimatedAmount: input.estimatedAmount ?? autoEstimate ?? null,
     definedAmount: input.definedAmount ?? null,
-    definedAt: input.definedAt ? new Date(input.definedAt) : null,
+    definedAt: input.definedAt ? toDateOnlyInstant(input.definedAt) : null,
     status: input.status,
     notes: input.notes ?? null,
   };

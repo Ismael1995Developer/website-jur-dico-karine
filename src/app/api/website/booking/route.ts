@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { prisma } from "@/lib/prisma";
 import { LAWYER_CONFIG } from "@/config/lawyer";
+import { formatDateTimeBR } from "@/lib/datas";
 import { linkLeadConversion } from "@/lib/crm/lead-repository";
 import {
   ALL_TIME_SLOTS,
@@ -237,7 +238,8 @@ export async function POST(request: NextRequest) {
         const fromEmail = user;
         const fromName =
           process.env.EMAIL_FROM_NAME?.trim() || "Karine Paulino Advocacia";
-        const dataHora = new Date().toLocaleString("pt-BR");
+        // Hora de São Paulo — o servidor roda em UTC (antes saía +3h).
+        const dataHora = formatDateTimeBR(new Date());
 
         // Destinatários internos: advogado escolhido (resolvido no servidor)
         // + cópia fixa (deduplicado).

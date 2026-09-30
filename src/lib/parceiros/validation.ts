@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseMoneyInput } from "@/lib/money";
+import { dateOnlyKey } from "@/lib/datas";
 import { PARTICIPATION_TYPES } from "./types";
 
 const emptyToUndefined = (value: unknown) =>
@@ -44,7 +45,7 @@ export const createPartnerLawyerSchema = z
       emptyToUndefined,
       z
         .string()
-        .refine((v) => !Number.isNaN(Date.parse(v)), "Data inválida")
+        .refine((v) => dateOnlyKey(v) !== null, "Data inválida")
         .optional(),
     ),
     notes: optionalText(2000),
@@ -76,7 +77,7 @@ export const updatePartnerLawyerSchema = z
       emptyToUndefined,
       z
         .string()
-        .refine((v) => !Number.isNaN(Date.parse(v)), "Data inválida")
+        .refine((v) => dateOnlyKey(v) !== null, "Data inválida")
         .optional(),
     ),
     notes: optionalText(2000),

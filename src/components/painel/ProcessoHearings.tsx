@@ -12,12 +12,12 @@ import {
   type HearingDTO,
 } from "@/lib/processos/types";
 import { Select } from "@/components/ui/Select";
+import { formatDateTimeBR } from "@/lib/datas";
 
+/** Instante da audiência sempre em São Paulo (não no fuso do navegador) —
+ * par da gravação, que interpreta o `datetime-local` como hora de SP. */
 function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
+  return formatDateTimeBR(iso);
 }
 
 export default function ProcessoHearings({
