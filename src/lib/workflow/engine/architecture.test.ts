@@ -25,9 +25,11 @@ const FORBIDDEN: { pattern: RegExp; reason: string }[] = [
   { pattern: /\beval\s*\(|new Function\s*\(/, reason: "código executável" },
 ];
 
+/** Recursivo: subpastas (ex.: templates/trabalhista/) também são motor puro. */
 function sourceFiles(): string[] {
   return SCANNED.flatMap((dir) =>
-    readdirSync(join(WORKFLOW_DIR, dir))
+    (readdirSync(join(WORKFLOW_DIR, dir), { recursive: true }) as string[])
+      .map((name) => name.replaceAll("\\", "/"))
       .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
       .map((name) => `${dir}/${name}`),
   );
@@ -43,6 +45,8 @@ describe("arquitetura — motor puro", () => {
         "definition/schema.ts",
         "definition/graph-validator.ts",
         "templates/test-fixture.ts",
+        "templates/trabalhista/trabalhista.ts",
+        "templates/trabalhista/bundle-validator.ts",
       ]),
     );
   });
