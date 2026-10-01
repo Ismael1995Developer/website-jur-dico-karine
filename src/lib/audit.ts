@@ -5,6 +5,9 @@ type AuditClient = PrismaClient | Prisma.TransactionClient;
 
 export interface AuditInput {
   actorId?: number | null;
+  /** Snapshot do tenant da ação (AuditLog.tenantId). Opcional: quem não
+   * informa continua gravando nulo, como antes. */
+  tenantId?: string | null;
   action: string;
   entityType: string;
   entityId: string | number;
@@ -19,6 +22,7 @@ export async function recordAudit(
   await client.auditLog.create({
     data: {
       actorId: input.actorId ?? null,
+      tenantId: input.tenantId ?? null,
       action: input.action,
       entityType: input.entityType,
       entityId: String(input.entityId),

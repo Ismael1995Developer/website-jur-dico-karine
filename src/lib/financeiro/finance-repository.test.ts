@@ -329,8 +329,26 @@ describe("deleteEntry — BUG-006 (nunca apaga lançamento pago, mesmo sob corri
 
     await expect(deleteEntry(1, TENANT, 9)).resolves.toBeUndefined();
     expect(financialEntry.deleteMany).toHaveBeenCalledWith({
-      where: { id: 1, tenantId: TENANT, paidAt: null },
+      where: { id: 1, tenantId: TENANT, paidAt: null, recurrenceId: null },
     });
+  });
+
+  it("F2: ocorrência de despesa recorrente não é excluída — orienta cancelar", async () => {
+    financialEntry.findFirst.mockResolvedValueOnce({
+      id: 1,
+      clientId: null,
+      amount: 100,
+      paidAt: null,
+      agreementInstallment: null,
+      recurrenceId: 7,
+      recurrencePeriod: "2026-10",
+    });
+
+    await expect(deleteEntry(1, TENANT, 9)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining('Use "Cancelar"'),
+    });
+    expect(financialEntry.deleteMany).not.toHaveBeenCalled();
   });
 
   it("rejeita de cara quando já está pago no snapshot lido (caso comum)", async () => {

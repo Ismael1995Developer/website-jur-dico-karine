@@ -162,6 +162,43 @@ export function addDaysToDateKey(dateKey: string, days: number): string {
   return start.toISOString().slice(0, 10);
 }
 
+/** Dias corridos de `from` até `to` (dias civis; negativo se `to` < `from`). */
+export function diffDaysBetweenDateKeys(from: string, to: string): number {
+  return Math.round(
+    (startOfDateOnlyDay(to).getTime() - startOfDateOnlyDay(from).getTime()) /
+      86_400_000,
+  );
+}
+
+/** Último dia civil do mês de `dateKey`: 2028-02-10 → 2028-02-29. */
+export function endOfMonthDateKey(dateKey: string): string {
+  const match = DATE_KEY_RE.exec(dateKey);
+  if (!match || !isValidDateKey(dateKey)) {
+    throw new RangeError(`Data inválida: ${dateKey}`);
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  return toDateKey(
+    year,
+    month,
+    new Date(Date.UTC(year, month, 0)).getUTCDate(),
+  );
+}
+
+/** Semana ISO-8601 de um dia civil: "YYYY-Www" com o ANO-SEMANA ISO (não o
+ * ano civil) — 2027-01-01 (sexta) é "2026-W53"; 2024-12-30 é "2025-W01".
+ * Semana começa na segunda; a 1ª semana é a que contém a primeira quinta. */
+export function isoWeekKey(dateKey: string): string {
+  const date = startOfDateOnlyDay(dateKey);
+  const weekday = date.getUTCDay() || 7; // segunda = 1 … domingo = 7
+  // A quinta-feira da mesma semana decide o ano-semana ISO.
+  date.setUTCDate(date.getUTCDate() + 4 - weekday);
+  const isoYear = date.getUTCFullYear();
+  const firstDay = Date.UTC(isoYear, 0, 1);
+  const week = Math.floor((date.getTime() - firstDay) / 86_400_000 / 7) + 1;
+  return `${isoYear}-W${pad2(week)}`;
+}
+
 /**
  * Filtro de período de uma coluna DATE-ONLY: dias civis `from`…`to`
  * (inclusivos) → `{ gte: from 00:00Z, lt: (to + 1 dia) 00:00Z }`.

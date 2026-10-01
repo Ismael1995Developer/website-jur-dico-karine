@@ -57,6 +57,7 @@ model Tenant {
   legalActions         LegalAction[]
   legalActionStages    LegalActionStage[]
   financialEntries     FinancialEntry[]
+  financialRecurrences FinancialRecurrence[]
   agreements           Agreement[]
   lawyers              Lawyer[]
   agendaEvents         AgendaEvent[]
@@ -202,12 +203,13 @@ model User {
   responsibleHearings  Hearing[]  @relation("HearingResponsible")
 
   // ERP — financeiro (Fase E)
-  createdFinancialEntries   FinancialEntry[]    @relation("FinancialEntryCreatedBy")
-  createdDocumentTemplates  DocumentTemplate[]  @relation("DocumentTemplateCreatedBy")
-  createdGeneratedDocuments GeneratedDocument[] @relation("GeneratedDocumentCreatedBy")
-  createdAttendances        Attendance[]        @relation("AttendanceCreatedBy")
+  createdFinancialEntries     FinancialEntry[]      @relation("FinancialEntryCreatedBy")
+  createdFinancialRecurrences FinancialRecurrence[] @relation("FinancialRecurrenceCreatedBy")
+  createdDocumentTemplates    DocumentTemplate[]    @relation("DocumentTemplateCreatedBy")
+  createdGeneratedDocuments   GeneratedDocument[]   @relation("GeneratedDocumentCreatedBy")
+  createdAttendances          Attendance[]          @relation("AttendanceCreatedBy")
   // LegisPro — Fase 1.1: atendimento responsável (resolve escopo RBAC pendente)
-  responsibleAttendances    Attendance[]        @relation("AttendanceResponsibleLawyer")
+  responsibleAttendances      Attendance[]          @relation("AttendanceResponsibleLawyer")
 
   // ERP — agenda (Fase I): reuniões/perícias/outros criados fora de um processo
   responsibleAgendaEvents  AgendaEvent[] @relation("AgendaEventResponsible")
@@ -1088,11 +1090,26 @@ model FinancialEntry {
   partnerLawyerId Int?
   partnerLawyer   ProcessPartnerLawyer? @relation(fields: [partnerLawyerId], references: [id], onDelete: SetNull)
 
+  // Ocorrência de despesa recorrente (F2). Nulos em todo lançamento avulso,
+  // parcelado ou antigo — sem backfill; o código antigo ignora estes campos.
+  recurrenceId     Int?
+  recurrence       FinancialRecurrence? @relation(fields: [recurrenceId], references: [id], onDelete: Restrict)
+  /// Período da ocorrência dentro da regra ("2026-09" mensal, "2026" anual,
+  /// "2026-W40" semanal ISO). Com recurrenceId, é a chave de idempotência da
+  /// geração (UNIQUE abaixo). Os dois são nulos juntos (CHECK).
+  recurrencePeriod String?
+  /// Cancelamento AUTOMÁTICO feito pela recorrência: RECURRENCE_PAUSE |
+  /// RECURRENCE_END (CHECK). Nulo = não cancelado ou cancelado pelo usuário.
+  /// Toda mudança manual de cancelamento/baixa (updateEntry) zera o campo —
+  /// por isso a reativação reabre só o que a pausa cancelou.
+  cancelSource     String?
+
   createdById Int?
   createdBy   User?    @relation("FinancialEntryCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  @@unique([recurrenceId, recurrencePeriod])
   @@index([type, dueDate])
   @@index([clientId])
   @@index([processId])
@@ -1101,6 +1118,59 @@ model FinancialEntry {
   @@index([canceledAt])
   @@index([partnerLawyerId])
   @@index([tenantId])
+}
+
+/// Regra de despesa recorrente do escritório (F2 — Gestão Financeira):
+/// OpenAI, hospedagem, contador, aluguel... É só a REGRA. Cada ocorrência
+/// materializada é um FinancialEntry normal (recurrenceId + recurrencePeriod)
+/// — que continua sendo a fonte de baixa, cancelamento, relatórios e
+/// Rentabilidade. Regras de negócio em src/lib/financeiro/recurrence.
+/// v1: somente despesa (CHECK). Datas civis seguem src/lib/datas.ts.
+model FinancialRecurrence {
+  id       Int    @id @default(autoincrement())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  type          String  @default("despesa") // v1: só despesa (CHECK)
+  description   String
+  amount        Decimal @db.Decimal(14, 2)
+  category      String
+  paymentMethod String?
+  notes         String?
+
+  frequency String // MONTHLY | WEEKLY | YEARLY (CHECK)
+  /// Passo da série (>= 1, CHECK): MONTHLY+3 = trimestral, WEEKLY+2 = quinzenal.
+  interval  Int    @default(1)
+
+  /// Âncora estrutural (date-only): primeiro período e passo da série. Toda
+  /// ocorrência é calculada a partir dela, nunca da anterior. Imutável (com
+  /// frequency/interval) depois da primeira ocorrência materializada.
+  startDate    DateTime
+  /// Último dia civil coberto pela regra (date-only, opcional, >= startDate).
+  endDate      DateTime?
+  /// Dia do vencimento dentro do mês do período (1–31) em MONTHLY/YEARLY,
+  /// limitado ao último dia do mês (31 → 28/29/30). Nasce igual ao dia de
+  /// startDate e pode mudar para os períodos FUTUROS sem mudar a série nem o
+  /// recurrencePeriod. Nulo em WEEKLY (vence na própria data da série) — CHECK.
+  dueDay       Int?
+  /// Sem retroativo: a sincronização só materializa períodos >= o período
+  /// desta data (date-only). Criação: max(startDate, hoje); reativação: hoje.
+  generateFrom DateTime
+
+  status          String    @default("ATIVA") // ATIVA | PAUSADA | ENCERRADA (CHECK)
+  pausedAt        DateTime?
+  endedAt         DateTime?
+  /// Só observabilidade — a idempotência é o UNIQUE de FinancialEntry.
+  lastGeneratedAt DateTime?
+
+  createdById Int?
+  createdBy   User?    @relation("FinancialRecurrenceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  entries FinancialEntry[]
+
+  @@index([tenantId, status])
 }
 
 /// Modelo de documento reutilizável (ERP — Fase F). Texto com placeholders

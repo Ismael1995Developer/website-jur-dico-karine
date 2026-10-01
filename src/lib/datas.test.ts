@@ -11,6 +11,9 @@ import {
   calendarCellDateKey,
   dateOnlyKey,
   dateOnlyRange,
+  diffDaysBetweenDateKeys,
+  endOfMonthDateKey,
+  isoWeekKey,
   isPastDateOnly,
   readDateTyping,
   formatDateBR,
@@ -300,6 +303,38 @@ describe("addMonthsToDateKey — sem deriva do dia-base", () => {
     expect(addDaysToDateKey("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDaysToDateKey("2028-02-28", 1)).toBe("2028-02-29");
     expect(addDaysToDateKey("2026-10-01", -1)).toBe("2026-09-30");
+  });
+});
+
+describe("helpers de calendário da recorrência (F2)", () => {
+  it("diffDaysBetweenDateKeys: corridos, com bissexto e sinal", () => {
+    expect(diffDaysBetweenDateKeys("2026-09-30", "2026-10-01")).toBe(1);
+    expect(diffDaysBetweenDateKeys("2028-02-28", "2028-03-01")).toBe(2);
+    expect(diffDaysBetweenDateKeys("2027-02-28", "2027-03-01")).toBe(1);
+    expect(diffDaysBetweenDateKeys("2026-10-01", "2026-09-30")).toBe(-1);
+    expect(diffDaysBetweenDateKeys("2026-01-01", "2027-01-01")).toBe(365);
+  });
+
+  it("endOfMonthDateKey: 28/29/30/31", () => {
+    expect(endOfMonthDateKey("2027-02-10")).toBe("2027-02-28");
+    expect(endOfMonthDateKey("2028-02-01")).toBe("2028-02-29");
+    expect(endOfMonthDateKey("2026-09-30")).toBe("2026-09-30");
+    expect(endOfMonthDateKey("2026-12-01")).toBe("2026-12-31");
+    expect(() => endOfMonthDateKey("2026-02-31")).toThrow(RangeError);
+  });
+
+  it.each([
+    ["2026-09-28", "2026-W40"], // segunda
+    ["2026-10-04", "2026-W40"], // domingo da mesma semana
+    ["2026-12-31", "2026-W53"], // 2026 tem 53 semanas ISO
+    ["2027-01-01", "2026-W53"], // sexta: ainda o ano-semana 2026
+    ["2027-01-03", "2026-W53"], // domingo
+    ["2027-01-04", "2027-W01"], // segunda: nova semana 1
+    ["2024-12-30", "2025-W01"], // ano-semana à frente do ano civil
+    ["2021-01-03", "2020-W53"],
+    ["2028-02-29", "2028-W09"],
+  ])("isoWeekKey(%s) = %s", (dateKey, expected) => {
+    expect(isoWeekKey(dateKey)).toBe(expected);
   });
 });
 

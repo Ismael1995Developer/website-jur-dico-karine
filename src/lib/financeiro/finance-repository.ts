@@ -36,6 +36,7 @@ import type {
   InstallmentGroupSummary,
 } from "./types";
 import type { EntryCreateInput, EntryUpdateInput } from "./validation";
+import { RECURRENCE_MESSAGES } from "./recurrence/rules";
 
 const PAGE_SIZE = 20;
 
@@ -591,6 +592,10 @@ export async function updateEntry(
     data.canceledAt = null;
     data.cancelReason = null;
   }
+  // Toda mudança MANUAL de cancelamento/baixa tira a marca de cancelamento
+  // automático da recorrência (F2): a reativação só reabre o que a pausa
+  // cancelou — nunca um cancelamento feito (ou refeito) pelo usuário.
+  if ("canceledAt" in data) data.cancelSource = null;
 
   const e = await prisma.$transaction(async (tx) => {
     const updated = await tx.financialEntry.update({
@@ -659,6 +664,10 @@ export async function deleteEntry(
       "Esta parcela pertence a um acordo e deve ser excluída pelo módulo Acordos",
       409,
     );
+  // Ocorrência de despesa recorrente (F2): excluir liberaria o período e a
+  // sincronização o recriaria — cancelar é o "pular este mês".
+  if (entry.recurrenceId)
+    throw new FinanceError(RECURRENCE_MESSAGES.occurrenceDelete, 409);
   // Checagem rápida (UX) para o caso comum — não é a garantia real: a baixa
   // pode acontecer DEPOIS desta leitura e ANTES do delete abaixo (BUG-006).
   if (entry.paidAt)
@@ -689,7 +698,7 @@ export async function deleteEntry(
     // parte do próprio DELETE) e o registro pago é preservado — a
     // transação inteira desfaz o que já tiver sido feito (audit incluído).
     const { count } = await tx.financialEntry.deleteMany({
-      where: { id, tenantId, paidAt: null },
+      where: { id, tenantId, paidAt: null, recurrenceId: null },
     });
     if (count === 0) {
       throw new FinanceError(

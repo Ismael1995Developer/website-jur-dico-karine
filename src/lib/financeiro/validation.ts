@@ -11,7 +11,7 @@ import { parseMoneyInput } from "@/lib/money";
 const emptyToUndef = (v: unknown): unknown =>
   typeof v === "string" && v.trim() === "" ? undefined : v;
 
-const optStr = (max = 255) =>
+export const optStr = (max = 255) =>
   z.preprocess(emptyToUndef, z.string().trim().max(max).optional());
 
 const optId = z.preprocess(
@@ -36,13 +36,13 @@ const optDate = z.preprocess(
     .optional(),
 );
 
-const toMoney = (v: unknown): unknown => {
+export const toMoney = (v: unknown): unknown => {
   if (v === "" || v == null) return undefined;
   if (typeof v === "string") return parseMoneyInput(v);
   return v;
 };
 
-const optMethod = z.preprocess(
+export const optMethod = z.preprocess(
   emptyToUndef,
   z.enum(PAYMENT_METHODS).optional(),
 );

@@ -1,0 +1,317 @@
+/**
+ * Calendário das despesas recorrentes (F2) — funções puras. Só dias civis
+ * "YYYY-MM-DD": o resultado não depende do fuso do processo (a suíte roda com
+ * TZ=UTC, como produção).
+ */
+import { describe, expect, it } from "vitest";
+import {
+  dueDateForPeriod,
+  endOfPeriod,
+  generationStart,
+  materializationHorizon,
+  occurrenceAt,
+  occurrencesInWindow,
+  recurrencePeriodOf,
+  type RecurrenceFrequency,
+  type RecurrenceSchedule,
+} from "./schedule";
+
+const schedule = (
+  frequency: RecurrenceFrequency,
+  startDate: string,
+  extra: Partial<RecurrenceSchedule> = {},
+): RecurrenceSchedule => ({
+  frequency,
+  interval: 1,
+  startDate,
+  endDate: null,
+  dueDay: frequency === "WEEKLY" ? null : Number(startDate.slice(8, 10)),
+  ...extra,
+});
+
+const series = (s: RecurrenceSchedule, count: number) =>
+  Array.from({ length: count }, (_, n) => occurrenceAt(s, n));
+
+describe("recurrencePeriodOf — chave determinística do período", () => {
+  it("mensal YYYY-MM, anual YYYY, semanal ano-semana ISO", () => {
+    expect(recurrencePeriodOf("MONTHLY", "2026-09-30")).toBe("2026-09");
+    expect(recurrencePeriodOf("YEARLY", "2026-09-30")).toBe("2026");
+    expect(recurrencePeriodOf("WEEKLY", "2026-09-30")).toBe("2026-W40");
+    expect(recurrencePeriodOf("WEEKLY", "2027-01-01")).toBe("2026-W53");
+  });
+
+  it("data inválida não vira período", () => {
+    expect(() => recurrencePeriodOf("MONTHLY", "2026-02-30")).toThrow(
+      RangeError,
+    );
+  });
+});
+
+describe("MONTHLY — âncora preservada", () => {
+  it("31/01/2027: 31/01 → 28/02 → 31/03 → 30/04 → 31/05 (nunca 31 → 28 → 28)", () => {
+    expect(series(schedule("MONTHLY", "2027-01-31"), 5)).toEqual([
+      { period: "2027-01", dueDate: "2027-01-31" },
+      { period: "2027-02", dueDate: "2027-02-28" },
+      { period: "2027-03", dueDate: "2027-03-31" },
+      { period: "2027-04", dueDate: "2027-04-30" },
+      { period: "2027-05", dueDate: "2027-05-31" },
+    ]);
+  });
+
+  it("ano bissexto: 31/01/2028 → 29/02/2028 → 31/03/2028", () => {
+    expect(
+      series(schedule("MONTHLY", "2028-01-31"), 3).map((o) => o.dueDate),
+    ).toEqual(["2028-01-31", "2028-02-29", "2028-03-31"]);
+  });
+
+  it("virada de ano", () => {
+    expect(
+      series(schedule("MONTHLY", "2026-11-30"), 4).map((o) => o.period),
+    ).toEqual(["2026-11", "2026-12", "2027-01", "2027-02"]);
+  });
+
+  it("interval 2 (bimestral) a partir de 31/08 — fim de mês respeitado", () => {
+    expect(
+      series(schedule("MONTHLY", "2026-08-31", { interval: 2 }), 5),
+    ).toEqual([
+      { period: "2026-08", dueDate: "2026-08-31" },
+      { period: "2026-10", dueDate: "2026-10-31" },
+      { period: "2026-12", dueDate: "2026-12-31" },
+      { period: "2027-02", dueDate: "2027-02-28" },
+      { period: "2027-04", dueDate: "2027-04-30" },
+    ]);
+  });
+
+  it("interval 3 (trimestral) e 6 (semestral)", () => {
+    expect(
+      series(schedule("MONTHLY", "2026-01-15", { interval: 3 }), 4).map(
+        (o) => o.dueDate,
+      ),
+    ).toEqual(["2026-01-15", "2026-04-15", "2026-07-15", "2026-10-15"]);
+    expect(
+      series(schedule("MONTHLY", "2026-03-10", { interval: 6 }), 3).map(
+        (o) => o.period,
+      ),
+    ).toEqual(["2026-03", "2026-09", "2027-03"]);
+  });
+
+  it("dueDay diferente da âncora (vencimento alterado): mesmos períodos, outro dia", () => {
+    const s = schedule("MONTHLY", "2026-09-20", { dueDay: 25 });
+    expect(series(s, 3)).toEqual([
+      { period: "2026-09", dueDate: "2026-09-25" },
+      { period: "2026-10", dueDate: "2026-10-25" },
+      { period: "2026-11", dueDate: "2026-11-25" },
+    ]);
+    // dia 31 limitado ao último dia de cada mês
+    expect(
+      series(schedule("MONTHLY", "2027-01-10", { dueDay: 31 }), 3).map(
+        (o) => o.dueDate,
+      ),
+    ).toEqual(["2027-01-31", "2027-02-28", "2027-03-31"]);
+  });
+});
+
+describe("YEARLY", () => {
+  it("29/02/2028 → 28/02 em ano não bissexto → volta a 29/02 em 2032", () => {
+    expect(series(schedule("YEARLY", "2028-02-29"), 5)).toEqual([
+      { period: "2028", dueDate: "2028-02-29" },
+      { period: "2029", dueDate: "2029-02-28" },
+      { period: "2030", dueDate: "2030-02-28" },
+      { period: "2031", dueDate: "2031-02-28" },
+      { period: "2032", dueDate: "2032-02-29" },
+    ]);
+  });
+
+  it("interval 2 (bienal)", () => {
+    expect(
+      series(schedule("YEARLY", "2026-05-10", { interval: 2 }), 3).map(
+        (o) => o.period,
+      ),
+    ).toEqual(["2026", "2028", "2030"]);
+  });
+});
+
+describe("WEEKLY — semana ISO na virada do ano", () => {
+  it("2026 tem W53: W51 → W52 → W53 → 2027-W01, sem período repetido", () => {
+    expect(series(schedule("WEEKLY", "2026-12-17"), 5)).toEqual([
+      { period: "2026-W51", dueDate: "2026-12-17" },
+      { period: "2026-W52", dueDate: "2026-12-24" },
+      { period: "2026-W53", dueDate: "2026-12-31" },
+      { period: "2027-W01", dueDate: "2027-01-07" },
+      { period: "2027-W02", dueDate: "2027-01-14" },
+    ]);
+  });
+
+  it("interval 2 (quinzenal)", () => {
+    expect(
+      series(schedule("WEEKLY", "2026-09-28", { interval: 2 }), 3),
+    ).toEqual([
+      { period: "2026-W40", dueDate: "2026-09-28" },
+      { period: "2026-W42", dueDate: "2026-10-12" },
+      { period: "2026-W44", dueDate: "2026-10-26" },
+    ]);
+  });
+});
+
+describe("períodos únicos e crescentes em séries longas (qualquer interval)", () => {
+  it.each([
+    ["MONTHLY", "2027-01-31", 1],
+    ["MONTHLY", "2026-08-31", 2],
+    ["MONTHLY", "2026-05-29", 12],
+    ["YEARLY", "2028-02-29", 1],
+    ["YEARLY", "2026-12-31", 3],
+    ["WEEKLY", "2026-12-28", 1],
+    ["WEEKLY", "2020-12-31", 2],
+    ["WEEKLY", "2026-01-01", 52],
+  ] as const)("%s %s interval %i", (frequency, startDate, interval) => {
+    const occurrences = series(
+      schedule(frequency, startDate, { interval }),
+      300,
+    );
+    const periods = occurrences.map((o) => o.period);
+    expect(new Set(periods).size).toBe(periods.length);
+    for (let i = 1; i < occurrences.length; i += 1) {
+      expect(occurrences[i].period > occurrences[i - 1].period).toBe(true);
+      expect(occurrences[i].dueDate > occurrences[i - 1].dueDate).toBe(true);
+      // o período é o da própria data de vencimento
+      expect(occurrences[i].period).toBe(
+        recurrencePeriodOf(frequency, occurrences[i].dueDate),
+      );
+    }
+  });
+});
+
+describe("horizonte M+2", () => {
+  it.each([
+    ["2026-09-15", "2026-11-30"],
+    ["2026-09-01", "2026-11-30"],
+    ["2026-12-05", "2027-02-28"],
+    ["2027-12-31", "2028-02-29"],
+    ["2026-11-30", "2027-01-31"],
+  ])("hoje %s → até %s", (today, horizon) => {
+    expect(materializationHorizon(today)).toBe(horizon);
+  });
+});
+
+describe("occurrencesInWindow — M+2 e sem retroativo", () => {
+  const today = "2026-09-15";
+  const horizon = materializationHorizon(today);
+
+  it("mensal criada hoje: setembro, outubro e novembro — não 12 meses", () => {
+    const s = schedule("MONTHLY", "2026-09-20");
+    expect(
+      occurrencesInWindow(s, {
+        fromDate: generationStart(s.startDate, today),
+        untilDate: horizon,
+      }),
+    ).toEqual([
+      { period: "2026-09", dueDate: "2026-09-20" },
+      { period: "2026-10", dueDate: "2026-10-20" },
+      { period: "2026-11", dueDate: "2026-11-20" },
+    ]);
+  });
+
+  it("início antigo (01/2025) não preenche o passado: começa no período atual", () => {
+    const s = schedule("MONTHLY", "2025-01-10");
+    const occurrences = occurrencesInWindow(s, {
+      fromDate: generationStart(s.startDate, today),
+      untilDate: horizon,
+    });
+    expect(occurrences.map((o) => o.period)).toEqual([
+      "2026-09",
+      "2026-10",
+      "2026-11",
+    ]);
+    // o do período atual entra mesmo com o dia já passado no mês
+    expect(occurrences[0].dueDate).toBe("2026-09-10");
+  });
+
+  it("início depois do horizonte: nada a gerar", () => {
+    const s = schedule("MONTHLY", "2027-03-01");
+    expect(
+      occurrencesInWindow(s, {
+        fromDate: generationStart(s.startDate, today),
+        untilDate: horizon,
+      }),
+    ).toEqual([]);
+  });
+
+  it("endDate corta a série", () => {
+    const s = schedule("MONTHLY", "2026-09-05", { endDate: "2026-10-31" });
+    expect(
+      occurrencesInWindow(s, { fromDate: today, untilDate: horizon }).map(
+        (o) => o.dueDate,
+      ),
+    ).toEqual(["2026-09-05", "2026-10-05"]);
+  });
+
+  it("semanal: entra a ocorrência da semana atual mesmo antes de hoje", () => {
+    // Hoje = quarta 16/09 (W38); a série vence às segundas.
+    const s = schedule("WEEKLY", "2026-09-07");
+    const occurrences = occurrencesInWindow(s, {
+      fromDate: "2026-09-16",
+      untilDate: materializationHorizon("2026-09-16"),
+    });
+    expect(occurrences[0]).toEqual({
+      period: "2026-W38",
+      dueDate: "2026-09-14",
+    });
+    expect(occurrences.at(-1)?.dueDate).toBe("2026-11-30");
+    expect(occurrences).toHaveLength(12);
+  });
+
+  it("anual: período atual = ano corrente; o próximo ano fica fora de M+2", () => {
+    const s = schedule("YEARLY", "2025-03-10");
+    expect(
+      occurrencesInWindow(s, {
+        fromDate: generationStart(s.startDate, today),
+        untilDate: horizon,
+      }),
+    ).toEqual([{ period: "2026", dueDate: "2026-03-10" }]);
+  });
+
+  it("âncora muito antiga não percorre a série inteira (resultado igual)", () => {
+    const s = schedule("WEEKLY", "2000-01-03");
+    const occurrences = occurrencesInWindow(s, {
+      fromDate: today,
+      untilDate: horizon,
+    });
+    expect(occurrences[0].period).toBe("2026-W38");
+    expect(occurrences.at(-1)?.dueDate).toBe("2026-11-30");
+  });
+});
+
+describe("dueDateForPeriod — novo dia de vencimento sem mudar o período", () => {
+  it("mensal: dia 31 limitado; dia 25", () => {
+    const s = schedule("MONTHLY", "2027-01-31");
+    expect(dueDateForPeriod(s, "2027-02")).toBe("2027-02-28");
+    expect(dueDateForPeriod(s, "2026-11", 25)).toBe("2026-11-25");
+  });
+
+  it("anual: mês da âncora; 29/02 → 28/02 em ano comum", () => {
+    const s = schedule("YEARLY", "2028-02-29");
+    expect(dueDateForPeriod(s, "2029")).toBe("2029-02-28");
+    expect(dueDateForPeriod(s, "2032")).toBe("2032-02-29");
+  });
+
+  it("semanal não tem dia de vencimento", () => {
+    expect(() =>
+      dueDateForPeriod(schedule("WEEKLY", "2026-09-28"), "2026-W40"),
+    ).toThrow(RangeError);
+  });
+});
+
+describe("endOfPeriod / generationStart", () => {
+  it("fim do mês, do ano e domingo da semana ISO", () => {
+    expect(endOfPeriod("MONTHLY", "2028-02-10")).toBe("2028-02-29");
+    expect(endOfPeriod("YEARLY", "2026-09-30")).toBe("2026-12-31");
+    expect(endOfPeriod("WEEKLY", "2026-09-30")).toBe("2026-10-04");
+    expect(endOfPeriod("WEEKLY", "2026-10-04")).toBe("2026-10-04");
+    expect(endOfPeriod("WEEKLY", "2027-01-01")).toBe("2027-01-03");
+  });
+
+  it("generationStart = max(início, hoje)", () => {
+    expect(generationStart("2025-01-10", "2026-09-15")).toBe("2026-09-15");
+    expect(generationStart("2026-10-01", "2026-09-15")).toBe("2026-10-01");
+  });
+});
