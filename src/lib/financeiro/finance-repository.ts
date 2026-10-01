@@ -403,14 +403,27 @@ export async function getEntry(
   const now = new Date();
   const entry = toEntryDTO(e, now);
 
-  if (!e.installmentGroupId) return { entry, title: [entry] };
+  // Ocorrência de despesa recorrente: referência só leitura à regra (mesmo
+  // tenant) para o detalhe mostrar a origem e o link "Ver recorrência".
+  const recurrence = e.recurrenceId
+    ? await prisma.financialRecurrence.findFirst({
+        where: { id: e.recurrenceId, tenantId },
+        select: { id: true, description: true, status: true },
+      })
+    : null;
+
+  if (!e.installmentGroupId) return { entry, title: [entry], recurrence };
 
   const siblings = await prisma.financialEntry.findMany({
     where: { installmentGroupId: e.installmentGroupId, tenantId },
     orderBy: { installmentNumber: "asc" },
     include: relInclude,
   });
-  return { entry, title: siblings.map((s) => toEntryDTO(s, now)) };
+  return {
+    entry,
+    title: siblings.map((s) => toEntryDTO(s, now)),
+    recurrence,
+  };
 }
 
 /**

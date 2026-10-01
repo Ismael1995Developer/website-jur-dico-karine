@@ -11,6 +11,7 @@ import {
   Loader2,
   CircleCheck,
   CircleDashed,
+  Repeat,
 } from "lucide-react";
 import {
   ENTRY_STATUS_META,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/financeiro/labels";
 import type { EntryDetailResult } from "@/lib/financeiro/types";
 import { formatDateBR, parseDateInput, saoPauloDateKey } from "@/lib/datas";
+import { OCCURRENCE_CANCEL_NOTE } from "@/lib/financeiro/recurrence/presentation";
 
 export default function FinanceiroDetail({ entryId }: { entryId: number }) {
   const router = useRouter();
@@ -86,7 +88,13 @@ export default function FinanceiroDetail({ entryId }: { entryId: number }) {
   };
 
   const cancelEntry = async (id: number) => {
-    const reason = window.prompt("Motivo do cancelamento:");
+    const reason = window.prompt(
+      data?.entry.recurrenceId
+        ? `${OCCURRENCE_CANCEL_NOTE}
+
+Motivo do cancelamento:`
+        : "Motivo do cancelamento:",
+    );
     if (!reason || !reason.trim()) return;
     setBusy(true);
     try {
@@ -122,7 +130,11 @@ export default function FinanceiroDetail({ entryId }: { entryId: number }) {
       } else if (res.status === 403) {
         alert("Apenas administradores podem excluir lançamentos.");
       } else {
-        alert("Não foi possível excluir.");
+        // 409 traz a orientação do domínio (ex.: pago ou recorrente → cancelar).
+        const d = await res.json().catch(() => ({}));
+        alert(
+          res.status === 409 && d.error ? d.error : "Não foi possível excluir.",
+        );
       }
     } finally {
       setBusy(false);
@@ -151,7 +163,8 @@ export default function FinanceiroDetail({ entryId }: { entryId: number }) {
     );
   }
 
-  const { entry, title } = data;
+  const { entry, title, recurrence } = data;
+  const isRecurrent = entry.recurrenceId != null;
   const isReceita = entry.type === "receita";
   const isTitle = entry.installmentTotal > 1;
   const meta = ENTRY_STATUS_META[entry.status];
@@ -174,8 +187,10 @@ export default function FinanceiroDetail({ entryId }: { entryId: number }) {
             <h1 className="text-xl font-bold text-gray-900">
               {entry.description}
             </h1>
+            {/* Despesa em rose (não bg-red-*: o globals.css força texto
+                branco nessas classes e o selo ficava ilegível). */}
             <span
-              className={`px-2 py-0.5 rounded-full text-xs font-medium ${isReceita ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}
+              className={`px-2 py-0.5 rounded-full text-xs font-medium ${isReceita ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-800"}`}
             >
               {ENTRY_TYPE_LABELS[entry.type]}
             </span>
@@ -221,20 +236,50 @@ export default function FinanceiroDetail({ entryId }: { entryId: number }) {
               <Ban className="w-4 h-4" /> Cancelar
             </button>
           )}
-          <button
-            onClick={() => remove(false)}
-            disabled={busy}
-            title={
-              entry.status === "pago"
-                ? "Lançamentos recebidos/pagos não podem ser excluídos"
-                : undefined
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-dark transition-colors disabled:opacity-50"
-          >
-            <Trash2 className="w-4 h-4" /> Excluir
-          </button>
+          {/* Ocorrência de despesa recorrente não é excluída: o período
+              seria recriado pela sincronização — cancela-se (pula o mês). */}
+          {!isRecurrent && (
+            <button
+              onClick={() => remove(false)}
+              disabled={busy}
+              title={
+                entry.status === "pago"
+                  ? "Lançamentos recebidos/pagos não podem ser excluídos"
+                  : undefined
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-dark transition-colors disabled:opacity-50"
+            >
+              <Trash2 className="w-4 h-4" /> Excluir
+            </button>
+          )}
         </div>
       </div>
+
+      {isRecurrent && (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
+          <p className="flex items-center gap-1.5 font-medium">
+            <Repeat className="w-4 h-4" aria-hidden /> Origem: despesa
+            recorrente
+          </p>
+          <p className="mt-1">
+            Recorrência: {recurrence?.description ?? entry.description}
+            {entry.recurrenceId && (
+              <>
+                {" · "}
+                <Link
+                  href={`/painel/financeiro/recorrencias/${entry.recurrenceId}`}
+                  className="font-semibold underline"
+                >
+                  Ver recorrência
+                </Link>
+              </>
+            )}
+          </p>
+          {entry.status !== "cancelado" && entry.status !== "pago" && (
+            <p className="mt-1 text-sky-800">{OCCURRENCE_CANCEL_NOTE}</p>
+          )}
+        </div>
+      )}
 
       {/* Ficha */}
       <div className="bg-white rounded-xl border border-gray-200 p-4">
@@ -254,7 +299,9 @@ export default function FinanceiroDetail({ entryId }: { entryId: number }) {
               </dd>
             </div>
           )}
-          {!entry.clientId && (
+          {/* Despesa recorrente é do escritório por definição (sem cliente):
+              o aviso de "vincular cliente" não se aplica a ela. */}
+          {!entry.clientId && !isRecurrent && (
             <div className="sm:col-span-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
               <dt className="text-xs font-semibold uppercase tracking-wide text-amber-700">
                 Cliente não vinculado

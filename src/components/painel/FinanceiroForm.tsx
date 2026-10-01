@@ -9,18 +9,10 @@ import {
   createEntrySchema,
   updateEntrySchema,
 } from "@/lib/financeiro/validation";
-import {
-  CATEGORY_LABELS,
-  PAYMENT_METHOD_LABELS,
-  formatBRL,
-} from "@/lib/financeiro/labels";
+import { formatBRL } from "@/lib/financeiro/labels";
 import { parseMoneyInput } from "@/lib/money";
-import {
-  RECEITA_CATEGORIES,
-  DESPESA_CATEGORIES,
-  PAYMENT_METHODS,
-  type EntryType,
-} from "@/lib/financeiro/types";
+import type { EntryType } from "@/lib/financeiro/types";
+import { useFinanceOptions } from "@/hooks/useFinanceOptions";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/Select";
 import { BrDateInput } from "@/components/ui/BrDateInput";
@@ -97,39 +89,10 @@ export default function FinanceiroForm({
   const type = watch("type");
   const amount = watch("amount");
   const installmentCount = watch("installmentCount");
-  const categories =
-    type === "despesa" ? DESPESA_CATEGORIES : RECEITA_CATEGORIES;
 
-  // Listas configuráveis (Configurações). Usa as do banco quando houver;
-  // senão, cai nas listas internas (fallback p/ ambientes sem seed).
-  const [dbCats, setDbCats] = useState<{ value: string; label: string }[]>([]);
-  const [dbPays, setDbPays] = useState<{ value: string; label: string }[]>([]);
-  useEffect(() => {
-    fetch("/api/painel/config/opcoes?kind=financial_category&active=1")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d?.options && setDbCats(d.options))
-      .catch(() => {});
-    fetch("/api/painel/config/opcoes?kind=payment_method&active=1")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d?.options && setDbPays(d.options))
-      .catch(() => {});
-  }, []);
-  // A lista do banco (Configurações) é única para receita+despesa; filtramos
-  // pelas chaves válidas do tipo selecionado para não misturar categorias.
-  const dbCatsForType = dbCats.filter((c) =>
-    (categories as readonly string[]).includes(c.value),
-  );
-  const categoryOptions =
-    dbCatsForType.length > 0
-      ? dbCatsForType
-      : categories.map((c) => ({ value: c, label: CATEGORY_LABELS[c] ?? c }));
-  const paymentOptions =
-    dbPays.length > 0
-      ? dbPays
-      : PAYMENT_METHODS.map((m) => ({
-          value: m,
-          label: PAYMENT_METHOD_LABELS[m] ?? m,
-        }));
+  // Listas configuráveis (Configurações), com fallback para as internas —
+  // mesma fonte do formulário de despesa recorrente.
+  const { categoryOptions, paymentOptions } = useFinanceOptions(type);
 
   // Edição: carrega o lançamento
   useEffect(() => {
@@ -526,8 +489,13 @@ export default function FinanceiroForm({
         </Field>
       </div>
 
+      {/* Paleta rose, não red: o globals.css força texto branco em qualquer
+          classe com `bg-red-` (até os tons claros) e a caixa ficava ilegível. */}
       {submitError && (
-        <p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
+        <p
+          role="alert"
+          className="text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"
+        >
           {submitError}
         </p>
       )}

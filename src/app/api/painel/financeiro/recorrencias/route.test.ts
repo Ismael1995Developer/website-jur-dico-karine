@@ -155,6 +155,39 @@ describe("/api/painel/financeiro/recorrencias — RBAC reaproveita finance", () 
     expect(repoMock.createFinancialRecurrence).not.toHaveBeenCalled();
   });
 
+  it("POST aceita dueDay em mensal/anual e repassa ao repositório", async () => {
+    allowAll();
+    repoMock.createFinancialRecurrence.mockResolvedValue({ id: 1 });
+    for (const body of [
+      { ...validBody, startDate: "2026-10-01", dueDay: 20 },
+      { ...validBody, frequency: "YEARLY", dueDay: "31" },
+    ]) {
+      const res = await collection.POST(json("POST", "", body));
+      expect(res.status).toBe(201);
+    }
+    const sent = repoMock.createFinancialRecurrence.mock.calls.map(
+      ([, input]) => input.data.dueDay,
+    );
+    expect(sent).toEqual([20, 31]);
+  });
+
+  it.each([
+    ["semanal + dueDay", { frequency: "WEEKLY", dueDay: 5 }],
+    ["dueDay 0", { dueDay: 0 }],
+    ["dueDay 32", { dueDay: 32 }],
+  ])("POST 400 para %s — sem chamar o repositório", async (_label, patch) => {
+    allowAll();
+    const res = await collection.POST(
+      json("POST", "", { ...validBody, ...patch }),
+    );
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.issues.map((i: { path: string[] }) => i.path[0])).toContain(
+      "dueDay",
+    );
+    expect(repoMock.createFinancialRecurrence).not.toHaveBeenCalled();
+  });
+
   it("GET detalhe de outro tenant (repositório devolve null) → 404", async () => {
     allowAll();
     repoMock.getFinancialRecurrence.mockResolvedValue(null);

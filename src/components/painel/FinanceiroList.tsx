@@ -13,6 +13,7 @@ import {
   Eye,
   Trash2,
   Loader2,
+  Repeat,
 } from "lucide-react";
 import {
   ENTRY_STATUS_META,
@@ -35,6 +36,7 @@ import PeriodFilter, {
   type PeriodFilterState,
 } from "@/components/painel/PeriodFilter";
 import { formatDateBR, parseDateInput, saoPauloDateKey } from "@/lib/datas";
+import { RecurrentEntryBadge } from "@/components/painel/recorrencias/RecurrenceBadges";
 
 export default function FinanceiroList() {
   const [data, setData] = useState<EntryListResult | null>(null);
@@ -187,7 +189,15 @@ export default function FinanceiroList() {
     if (res.ok) load();
     else if (res.status === 403)
       alert("Apenas administradores podem excluir lançamentos.");
-    else alert("Não foi possível excluir o lançamento.");
+    else {
+      // 409 traz a orientação do domínio (ex.: lançamento pago → cancelar).
+      const d = await res.json().catch(() => ({}));
+      alert(
+        res.status === 409 && d.error
+          ? d.error
+          : "Não foi possível excluir o lançamento.",
+      );
+    }
   };
 
   const totalPages = data
@@ -198,6 +208,11 @@ export default function FinanceiroList() {
     <div className="space-y-6">
       {/* 1. Indicadores */}
       <div className="flex items-center justify-end flex-wrap gap-3">
+        <Button asChild variant="outline">
+          <Link href="/painel/financeiro/recorrencias">
+            <Repeat className="w-4 h-4" aria-hidden /> Despesas recorrentes
+          </Link>
+        </Button>
         <Button asChild>
           <Link href="/painel/financeiro/novo">
             <Plus className="w-4 h-4" /> Novo lançamento
@@ -488,7 +503,8 @@ function ClienteVinculoCell({
   );
 }
 
-function EntryRow({
+/** Linha de lançamento (exportada para os testes de marcação). */
+export function EntryRow({
   e,
   indented,
   togglePaid,
@@ -521,6 +537,9 @@ function EntryRow({
           <span className="ml-2 text-xs text-gray-400">
             Parcela {e.installmentNumber}/{e.installmentTotal}
           </span>
+        )}
+        {e.recurrenceId && (
+          <RecurrentEntryBadge recurrenceId={e.recurrenceId} />
         )}
       </td>
       <td className="px-4 py-3">
@@ -562,13 +581,17 @@ function EntryRow({
               <CircleDashed className="w-5 h-5" />
             )}
           </button>
-          <button
-            onClick={() => remove(e)}
-            title="Excluir"
-            className="text-gray-300 hover:text-red-600 p-1"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          {/* Ocorrência de recorrência não é excluída (o período seria
+              recriado) — cancela-se pelo detalhe do lançamento. */}
+          {!e.recurrenceId && (
+            <button
+              onClick={() => remove(e)}
+              title="Excluir"
+              className="text-gray-300 hover:text-red-600 p-1"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </td>
     </tr>

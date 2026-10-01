@@ -27,8 +27,15 @@ const dateKey = (msg: string) =>
     .refine(isValidDateKey, "Data inválida (use AAAA-MM-DD)")
     .refine((v) => v >= MIN_DATE && v <= MAX_DATE, "Data fora do intervalo");
 
-const intField = (schema: z.ZodNumber) =>
+const intField = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), schema);
+
+const DUE_DAY_RANGE = "Dia de vencimento entre 1 e 31";
+const dueDayNumber = z
+  .number()
+  .int(DUE_DAY_RANGE)
+  .min(1, DUE_DAY_RANGE)
+  .max(31, DUE_DAY_RANGE);
 
 export const createRecurrenceSchema = z
   .object({
@@ -56,6 +63,9 @@ export const createRecurrenceSchema = z
       (v) => (v === "" || v == null ? undefined : v),
       dateKey("Data final inválida").optional(),
     ),
+    /** MONTHLY/YEARLY: omitido = dia da data de início. WEEKLY: não aceito.
+     * `optional` DENTRO do preprocess: "" e null (campo vazio) também omitem. */
+    dueDay: intField(dueDayNumber.optional()),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -65,6 +75,13 @@ export const createRecurrenceSchema = z
         code: "custom",
         path: ["interval"],
         message: intervalError,
+      });
+    }
+    if (value.frequency === "WEEKLY" && value.dueDay !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["dueDay"],
+        message: "Recorrência semanal não tem dia de vencimento",
       });
     }
     if (value.endDate && value.endDate < value.startDate) {
@@ -87,13 +104,7 @@ export const updateRecurrenceSchema = z
     category: z.string().trim().min(1, "Informe a categoria").max(60),
     paymentMethod: z.union([z.null(), optMethod]),
     notes: z.union([z.null(), optStr(2000)]),
-    dueDay: intField(
-      z
-        .number()
-        .int()
-        .min(1, "Dia de vencimento entre 1 e 31")
-        .max(31, "Dia de vencimento entre 1 e 31"),
-    ),
+    dueDay: intField(dueDayNumber),
     frequency: z.enum(RECURRENCE_FREQUENCIES),
     interval: intField(z.number().int().min(1, "Intervalo mínimo: 1")),
     startDate: dateKey("Informe a data de início"),
