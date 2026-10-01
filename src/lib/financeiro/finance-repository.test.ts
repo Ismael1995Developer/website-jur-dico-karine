@@ -11,6 +11,7 @@ const financialEntry = vi.hoisted(() => ({
 const client = vi.hoisted(() => ({ findFirst: vi.fn() }));
 const process = vi.hoisted(() => ({ findFirst: vi.fn() }));
 const agreementInstallment = vi.hoisted(() => ({ count: vi.fn() }));
+const financialRecurrence = vi.hoisted(() => ({ findFirst: vi.fn() }));
 // $transaction real o bastante para os testes: roda o callback passando um
 // `tx` com os mesmos mocks (equivalente ao comportamento real do Prisma).
 const $transaction = vi.hoisted(() =>
@@ -25,6 +26,7 @@ vi.mock("@/lib/prisma", () => ({
     client,
     process,
     agreementInstallment,
+    financialRecurrence,
     $transaction,
   },
 }));
@@ -37,6 +39,7 @@ import {
   createEntries,
   deleteEntry,
   deleteTitle,
+  getEntry,
 } from "./finance-repository";
 import type { EntryCreateInput } from "./validation";
 
@@ -429,5 +432,63 @@ describe("deleteTitle — BUG-006 (título parcelado: tudo ou nada)", () => {
     await expect(deleteTitle(1, TENANT, 9)).rejects.toThrow(
       /parcelas recebidas/,
     );
+  });
+});
+
+describe("getEntry — origem de despesa recorrente (F3, só leitura)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const row = (overrides: Record<string, unknown>) => ({
+    id: 101,
+    tenantId: TENANT,
+    type: "despesa",
+    description: "OpenAI",
+    amount: 100,
+    paidAmount: null,
+    dueDate: new Date("2026-10-20T15:00:00.000Z"),
+    paidAt: null,
+    canceledAt: null,
+    createdAt: new Date("2026-09-15T15:00:00.000Z"),
+    updatedAt: new Date("2026-09-15T15:00:00.000Z"),
+    installmentGroupId: null,
+    installmentNumber: 1,
+    installmentTotal: 1,
+    recurrenceId: null,
+    recurrencePeriod: null,
+    client: null,
+    process: null,
+    ...overrides,
+  });
+
+  it("ocorrência traz a regra (id, descrição, status) do MESMO tenant", async () => {
+    financialEntry.findFirst.mockResolvedValueOnce(
+      row({ recurrenceId: 7, recurrencePeriod: "2026-10" }),
+    );
+    financialRecurrence.findFirst.mockResolvedValueOnce({
+      id: 7,
+      description: "OpenAI",
+      status: "ATIVA",
+    });
+    const result = await getEntry(101, TENANT);
+    expect(result?.recurrence).toEqual({
+      id: 7,
+      description: "OpenAI",
+      status: "ATIVA",
+    });
+    expect(financialRecurrence.findFirst).toHaveBeenCalledWith({
+      where: { id: 7, tenantId: TENANT },
+      select: { id: true, description: true, status: true },
+    });
+    expect(result?.entry).toMatchObject({
+      recurrenceId: 7,
+      recurrencePeriod: "2026-10",
+    });
+  });
+
+  it("lançamento comum: recurrence nulo e nenhuma consulta extra", async () => {
+    financialEntry.findFirst.mockResolvedValueOnce(row({}));
+    const result = await getEntry(101, TENANT);
+    expect(result?.recurrence).toBeNull();
+    expect(financialRecurrence.findFirst).not.toHaveBeenCalled();
   });
 });

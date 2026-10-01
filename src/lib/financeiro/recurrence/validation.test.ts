@@ -56,14 +56,73 @@ describe("createRecurrenceSchema", () => {
     expect(result.error?.issues.map((issue) => issue.path[0])).toContain(field);
   });
 
-  it("status/dueDay não entram pela criação (campos desconhecidos)", () => {
+  it("status não entra pela criação (campo desconhecido)", () => {
     expect(
       createRecurrenceSchema.safeParse({ ...openAi, status: "PAUSADA" })
         .success,
     ).toBe(false);
-    expect(
-      createRecurrenceSchema.safeParse({ ...openAi, dueDay: 10 }).success,
-    ).toBe(false);
+  });
+
+  describe("dueDay na criação (F3-H)", () => {
+    const issuesOf = (patch: Record<string, unknown>) =>
+      createRecurrenceSchema
+        .safeParse({ ...openAi, ...patch })
+        .error?.issues.map((issue) => [issue.path[0], issue.message]);
+
+    it("mensal/anual: opcional, 1–31, aceita texto do campo", () => {
+      expect(
+        createRecurrenceSchema.parse({ ...openAi, dueDay: "20" }),
+      ).toMatchObject({ dueDay: 20 });
+      expect(
+        createRecurrenceSchema.parse({
+          ...openAi,
+          frequency: "YEARLY",
+          dueDay: 31,
+        }),
+      ).toMatchObject({ frequency: "YEARLY", dueDay: 31 });
+    });
+
+    it.each([undefined, "", null])(
+      "omitido (%o) = sem dueDay (o repositório usa o dia do início)",
+      (dueDay) => {
+        expect(
+          createRecurrenceSchema.parse({ ...openAi, dueDay }).dueDay,
+        ).toBeUndefined();
+      },
+    );
+
+    it.each([0, 32, 5.5, "abc", -1])("dueDay %o é inválido", (dueDay) => {
+      expect(issuesOf({ dueDay })).toContainEqual([
+        "dueDay",
+        expect.any(String),
+      ]);
+    });
+
+    it("dueDay 0 e 32: mensagem da faixa", () => {
+      expect(issuesOf({ dueDay: 0 })).toEqual([
+        ["dueDay", "Dia de vencimento entre 1 e 31"],
+      ]);
+      expect(issuesOf({ dueDay: 32 })).toEqual([
+        ["dueDay", "Dia de vencimento entre 1 e 31"],
+      ]);
+    });
+
+    it("semanal + dueDay é recusado; semanal sem dueDay (ou null) segue válido", () => {
+      expect(issuesOf({ frequency: "WEEKLY", dueDay: 5 })).toEqual([
+        ["dueDay", "Recorrência semanal não tem dia de vencimento"],
+      ]);
+      expect(
+        createRecurrenceSchema.safeParse({ ...openAi, frequency: "WEEKLY" })
+          .success,
+      ).toBe(true);
+      expect(
+        createRecurrenceSchema.parse({
+          ...openAi,
+          frequency: "WEEKLY",
+          dueDay: null,
+        }).dueDay,
+      ).toBeUndefined();
+    });
   });
 
   it("semanal quinzenal e anual válidos; endDate opcional", () => {

@@ -83,6 +83,18 @@ export function defaultDueDay(
   return frequency === "WEEKLY" ? null : Number(startDate.slice(8, 10));
 }
 
+/** Dia de vencimento gravado na CRIAÇÃO: o informado (MONTHLY/YEARLY) ou,
+ * omitido, o dia da âncora. WEEKLY nunca tem. Fonte única — repositório e
+ * prévia da tela. */
+export function creationDueDay(
+  frequency: RecurrenceFrequency,
+  startDate: string,
+  dueDay?: number | null,
+): number | null {
+  if (frequency === "WEEKLY") return null;
+  return dueDay ?? defaultDueDay(frequency, startDate);
+}
+
 /** `dueDay` no mês "YYYY-MM", limitado ao último dia do mês. */
 function dueDateInMonth(monthKey: string, dueDay: number): string {
   const lastDay = Number(endOfMonthDateKey(`${monthKey}-01`).slice(8, 10));
@@ -183,6 +195,43 @@ export function materializationHorizon(todayKey: string): string {
   return endOfMonthDateKey(
     addMonthsToDateKey(`${todayKey.slice(0, 7)}-01`, RECURRENCE_HORIZON_MONTHS),
   );
+}
+
+/**
+ * O que uma sincronização materializa HOJE: períodos >= o de `generateFrom`
+ * (sem retroativo) até o fim de M+2. Fonte única — usada pelo repositório
+ * (criação, reativação, sync) e pela prévia da tela, que por isso mostra
+ * exatamente o que será criado.
+ */
+export function plannedOccurrences(
+  schedule: RecurrenceSchedule,
+  generateFrom: string,
+  todayKey: string,
+): RecurrenceOccurrence[] {
+  return occurrencesInWindow(schedule, {
+    fromDate: generateFrom,
+    untilDate: materializationHorizon(todayKey),
+  });
+}
+
+/** As próximas `count` ocorrências com vencimento DEPOIS de `afterDate`
+ * (respeita `endDate`) — previsão do que as sincronizações futuras gerarão. */
+export function occurrencesAfter(
+  schedule: RecurrenceSchedule,
+  afterDate: string,
+  count: number,
+): RecurrenceOccurrence[] {
+  const result: RecurrenceOccurrence[] = [];
+  if (count <= 0) return result;
+  for (let n = indexNear(schedule, afterDate); ; n += 1) {
+    const occurrence = occurrenceAt(schedule, n);
+    if (schedule.endDate && occurrence.dueDate > schedule.endDate) break;
+    if (occurrence.dueDate > afterDate) {
+      result.push(occurrence);
+      if (result.length === count) break;
+    }
+  }
+  return result;
 }
 
 /** Último dia do período que contém `dateKey` (fim do mês, do ano ou o

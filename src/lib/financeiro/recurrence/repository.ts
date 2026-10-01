@@ -42,12 +42,12 @@ import {
   type RecurrenceStatus,
 } from "./rules";
 import {
+  creationDueDay,
   defaultDueDay,
   dueDateForPeriod,
   endOfPeriod,
   generationStart,
-  materializationHorizon,
-  occurrencesInWindow,
+  plannedOccurrences,
   recurrencePeriodOf,
   type RecurrenceFrequency,
   type RecurrenceOccurrence,
@@ -198,10 +198,11 @@ async function materialize(
   now: Date,
 ): Promise<number> {
   if (rule.status !== "ATIVA") return 0;
-  const occurrences = occurrencesInWindow(scheduleOf(rule), {
-    fromDate: keyOf(rule.generateFrom),
-    untilDate: materializationHorizon(saoPauloDateKey(now)),
-  });
+  const occurrences = plannedOccurrences(
+    scheduleOf(rule),
+    keyOf(rule.generateFrom),
+    saoPauloDateKey(now),
+  );
   if (occurrences.length === 0) return 0;
   const { count } = await tx.financialEntry.createMany({
     data: occurrences.map((occurrence) => occurrenceData(rule, occurrence)),
@@ -425,7 +426,8 @@ export async function getFinancialRecurrence(
 
 /**
  * Cria a regra e materializa as ocorrências até M+2 — tudo na MESMA
- * transação: se a geração falhar, a regra não fica criada.
+ * transação: se a geração falhar, a regra não fica criada. `dueDay`
+ * (MONTHLY/YEARLY) já vale na primeira ocorrência; omitido = dia do início.
  */
 export async function createFinancialRecurrence(
   db: DbClient,
@@ -456,7 +458,7 @@ export async function createFinancialRecurrence(
           interval: data.interval,
           startDate: toDateOnlyInstant(data.startDate),
           endDate: data.endDate ? toDateOnlyInstant(data.endDate) : null,
-          dueDay: defaultDueDay(data.frequency, data.startDate),
+          dueDay: creationDueDay(data.frequency, data.startDate, data.dueDay),
           generateFrom: toDateOnlyInstant(
             generationStart(data.startDate, todayKey),
           ),

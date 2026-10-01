@@ -159,4 +159,13 @@ export interface EntryListResult {
 export interface EntryDetailResult {
   entry: EntryDTO;
   title: EntryDTO[];
+  /** Regra que gerou o lançamento (despesa recorrente, F2/F3) — só leitura;
+   * `null` em lançamento avulso/parcelado. */
+  recurrence?: EntryRecurrenceRef | null;
+}
+
+export interface EntryRecurrenceRef {
+  id: number;
+  description: string;
+  status: string;
 }

@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  creationDueDay,
   dueDateForPeriod,
   endOfPeriod,
   generationStart,
@@ -313,5 +314,29 @@ describe("endOfPeriod / generationStart", () => {
   it("generationStart = max(início, hoje)", () => {
     expect(generationStart("2025-01-10", "2026-09-15")).toBe("2026-09-15");
     expect(generationStart("2026-10-01", "2026-09-15")).toBe("2026-10-01");
+  });
+});
+
+describe("creationDueDay — dia de vencimento gravado na criação (F3-H)", () => {
+  it("informado vale em MONTHLY/YEARLY; omitido = dia da âncora", () => {
+    expect(creationDueDay("MONTHLY", "2026-10-01", 20)).toBe(20);
+    expect(creationDueDay("YEARLY", "2026-10-01", 31)).toBe(31);
+    expect(creationDueDay("MONTHLY", "2026-10-07")).toBe(7);
+    expect(creationDueDay("MONTHLY", "2026-10-07", null)).toBe(7);
+  });
+
+  it("WEEKLY nunca tem dia de vencimento", () => {
+    expect(creationDueDay("WEEKLY", "2026-10-07", 20)).toBeNull();
+    expect(creationDueDay("WEEKLY", "2026-10-07")).toBeNull();
+  });
+
+  it("início 01/10 + dia 20: primeira ocorrência 20/10 no MESMO período", () => {
+    const s = schedule("MONTHLY", "2026-10-01", {
+      dueDay: creationDueDay("MONTHLY", "2026-10-01", 20),
+    });
+    expect(occurrenceAt(s, 0)).toEqual({
+      period: "2026-10",
+      dueDate: "2026-10-20",
+    });
   });
 });
