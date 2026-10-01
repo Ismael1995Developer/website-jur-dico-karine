@@ -7,9 +7,9 @@
  * uma transação por escritório, só o que falta até o fim de M+2, idempotente
  * pela UNIQUE (recurrenceId, recurrencePeriod) — chamar de novo não duplica.
  *
- * Falha num escritório não impede os demais (mesmo padrão de
- * sweepDueReminders: conta `failed` e segue). A falha é logada com o id do
- * escritório e a mensagem do erro, nunca com credenciais.
+ * Falha num escritório não impede os demais: conta `failed` e segue (a rota
+ * responde 500 quando `failed` > 0). A falha é logada com o id do escritório
+ * e a mensagem do erro, nunca com credenciais.
  */
 
 import type { DbClient } from "@/lib/db-transaction";

@@ -122,7 +122,7 @@ describe("POST /api/cron/financial-recurrences", () => {
     expect(res.status).toBe(200);
   });
 
-  it("8. falha parcial (um escritório) segue o padrão dos crons: 200 com `failed`", async () => {
+  it("F3.1 — falha parcial (um escritório): 500 com ok=false e o mesmo resumo, para o agendador detectar", async () => {
     sweepMock.sweepFinancialRecurrences.mockResolvedValue({
       tenants: 3,
       failed: 1,
@@ -130,8 +130,52 @@ describe("POST /api/cron/financial-recurrences", () => {
       created: 2,
     });
     const res = await POST(request({ "x-cron-secret": SECRET }));
-    expect(res.status).toBe(200);
-    expect(await bodyOf(res)).toMatchObject({ ok: true, failed: 1 });
+    expect(res.status).toBe(500);
+    expect(res.ok).toBe(false);
+    // os demais escritórios foram processados: o resumo vem inteiro
+    expect(await bodyOf(res)).toEqual({
+      ok: false,
+      tenants: 3,
+      failed: 1,
+      recurrences: 2,
+      created: 2,
+    });
+    for (const line of logs) expect(line).not.toContain(SECRET);
+  });
+
+  it("F3.1 — zero falhas: 200 e ok=true; retry depois de falha volta a 200", async () => {
+    sweepMock.sweepFinancialRecurrences
+      .mockResolvedValueOnce({
+        tenants: 2,
+        failed: 1,
+        recurrences: 1,
+        created: 1,
+      })
+      .mockResolvedValueOnce({
+        tenants: 2,
+        failed: 0,
+        recurrences: 2,
+        created: 1,
+      })
+      .mockResolvedValueOnce({
+        tenants: 2,
+        failed: 0,
+        recurrences: 2,
+        created: 0,
+      });
+    const statuses = [];
+    const bodies = [];
+    for (let i = 0; i < 3; i += 1) {
+      const res = await POST(request({ "x-cron-secret": SECRET }));
+      statuses.push(res.status);
+      bodies.push(await bodyOf(res));
+    }
+    expect(statuses).toEqual([500, 200, 200]);
+    expect(bodies.map((b) => [b.ok, b.failed, b.created])).toEqual([
+      [false, 1, 1],
+      [true, 0, 1],
+      [true, 0, 0],
+    ]);
   });
 
   it("erro geral → 500 genérico; 9. o secret não aparece na resposta nem no log", async () => {

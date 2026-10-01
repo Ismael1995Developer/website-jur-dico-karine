@@ -30,6 +30,7 @@ import {
   DUE_DAY_CLAMP_HINT,
   EDIT_PROPAGATION_CONFIRMATION,
   FREQUENCY_OPTIONS,
+  START_NEXT_PERIOD_HINT,
   STRUCTURAL_LOCKED_MESSAGE,
   WEEKLY_DUE_HINT,
   dueDescription,
@@ -429,6 +430,11 @@ export default function RecorrenciaForm(props: Props) {
                 ? "Vale para os próximos períodos."
                 : createDueDayHint(values)}{" "}
               {DUE_DAY_CLAMP_HINT}
+              {preview?.startsNextPeriod && (
+                <span className="mt-1 block font-medium text-gray-700">
+                  {START_NEXT_PERIOD_HINT}
+                </span>
+              )}
             </p>
             <FieldError id={id("dueDay-erro")} message={errors.dueDay} />
           </div>
@@ -516,8 +522,8 @@ function startDateHint(
     return `${dueDescription(frequency, null, startDate)}.`;
   }
   return frequency === "YEARLY"
-    ? "Vence todo ano no mês desta data."
-    : "O primeiro vencimento cai no mês desta data.";
+    ? "Vence todo ano no mês desta data, nunca antes dela."
+    : "Nenhum vencimento é gerado antes desta data.";
 }
 
 /** Ajuda do dia do vencimento na criação: "Vence todo dia 20." (ou o

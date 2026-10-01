@@ -961,6 +961,68 @@ describe.skipIf(!isLocalDb)(
       ).rejects.toMatchObject({ status: 400 });
     });
 
+    it("F3.1 — criação: início 25/10, dia 5 → 1º lançamento em 05/11 (nunca antes do início)", async () => {
+      const tenant = await office();
+      const rule = await create(
+        { startDate: "2026-10-25", dueDay: 5 },
+        { tenantId: tenant, now: at("2026-10-01T15:00:00Z") },
+      );
+      expect(rule.dueDay).toBe(5);
+      expect(rule.startDate).toBe("2026-10-25");
+      expect(schedule(await rowsOf(rule.id))).toEqual([
+        ["2026-11", "2026-11-05"],
+        ["2026-12", "2026-12-05"],
+      ]);
+      // sincronizações seguintes continuam a sequência, sem voltar a outubro
+      await sync(tenant, at("2026-11-02T15:00:00Z"));
+      await sync(tenant, at("2026-11-02T15:00:00Z"));
+      const rows = await rowsOf(rule.id);
+      expect(schedule(rows)).toEqual([
+        ["2026-11", "2026-11-05"],
+        ["2026-12", "2026-12-05"],
+        ["2027-01", "2027-01-05"],
+      ]);
+      expect(rows.every((r) => dateOnlyKey(r.dueDate)! >= "2026-10-25")).toBe(
+        true,
+      );
+    });
+
+    it("F3.1 — editar o dia não move o lançamento do período do início para antes do início", async () => {
+      const tenant = await office();
+      // criada em 15/09 com início 25/11: novembro (futuro) já lançado em 25/11
+      const rule = await create(
+        { startDate: "2026-11-25" },
+        { tenantId: tenant },
+      );
+      expect(schedule(await rowsOf(rule.id))).toEqual([
+        ["2026-11", "2026-11-25"],
+      ]);
+      await update(rule.id, { dueDay: 5 }, { tenantId: tenant });
+      // 05/11 seria antes do início: o vencimento válido é mantido
+      expect(schedule(await rowsOf(rule.id))).toEqual([
+        ["2026-11", "2026-11-25"],
+      ]);
+      await sync(tenant, at("2026-10-05T15:00:00Z"));
+      const rows = await rowsOf(rule.id);
+      expect(schedule(rows)).toEqual([
+        ["2026-11", "2026-11-25"],
+        ["2026-12", "2026-12-05"], // segue o dia novo
+      ]);
+      expect(rows.every((r) => dateOnlyKey(r.dueDate)! >= "2026-11-25")).toBe(
+        true,
+      );
+      const [log] = await db.auditLog.findMany({
+        where: {
+          entityType: "FinancialRecurrence",
+          entityId: String(rule.id),
+          action: "UPDATE",
+        },
+      });
+      expect(log.changes).toMatchObject({
+        propagated: { dueDay: 0, dueDayKeptBeforeStart: 1 },
+      });
+    });
+
     it("28. frequência/intervalo/início não mudam depois da primeira ocorrência; sem ocorrência, podem", async () => {
       const rule = await create({ description: `Estrutura ${suffix}` });
       for (const patch of [

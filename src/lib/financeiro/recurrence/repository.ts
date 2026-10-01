@@ -20,7 +20,8 @@
  *   `tx` da transação — este módulo não importa o `prisma` global.
  * - Sempre filtrado pelo tenant; regra de outro tenant = 404.
  * - Sem retroativo: só períodos >= o de `generateFrom` (criação: max(início,
- *   hoje); reativação: hoje) e só até o fim de M+2.
+ *   hoje); reativação: hoje) e só até o fim de M+2. Nenhum vencimento antes
+ *   de `startDate` — nem gerado (schedule.ts) nem movido pela edição do dia.
  * - Ocorrência "futura" = período posterior ao período ATUAL; o período
  *   atual nunca é cancelado/alterado automaticamente.
  */
@@ -636,21 +637,30 @@ export async function updateFinancialRecurrence(
         changes.dueDay = { from: before.dueDay, to: dueDay };
         if (frequency !== "WEEKLY" && !structural) {
           let count = 0;
+          let keptBeforeStart = 0;
           for (const row of eligible) {
             const period = row.recurrencePeriod ?? "";
             // Vencimento personalizado no lançamento: preserva.
             if (keyOf(row.dueDate) !== dueDateForPeriod(before, period)) {
               continue;
             }
+            const nextDueDate = dueDateForPeriod(after, period);
+            // Nunca antes do início (F3.1): no período do início, um dia
+            // menor que o dia do início manteria o vencimento atual (válido).
+            if (nextDueDate < after.startDate) {
+              keptBeforeStart += 1;
+              continue;
+            }
             const result = await tx.financialEntry.updateMany({
               where: { id: row.id, dueDate: row.dueDate, ...eligibleRowWhere },
-              data: {
-                dueDate: toDateOnlyInstant(dueDateForPeriod(after, period)),
-              },
+              data: { dueDate: toDateOnlyInstant(nextDueDate) },
             });
             count += result.count;
           }
           propagated.dueDay = count;
+          if (keptBeforeStart > 0) {
+            propagated.dueDayKeptBeforeStart = keptBeforeStart;
+          }
         }
       }
       if (structural) {

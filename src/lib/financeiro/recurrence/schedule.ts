@@ -17,6 +17,14 @@
  * - WEEKLY: vencimento = âncora + 7·interval·n dias. Período = semana ISO
  *   "YYYY-Www" (ano-semana ISO, não o ano civil).
  *
+ * Início (F3.1): NENHUM vencimento é anterior a `startDate`. Em MONTHLY/YEARLY
+ * com `dueDay` menor que o dia do início, o vencimento de n = 0 cairia antes
+ * dele (início 25/10, dia 5 → 05/10): esse termo sai da série, que começa no
+ * termo seguinte DA SEQUÊNCIA (n = 1: 05/11 no mensal, 05/12 com interval 2 —
+ * nenhum período intermediário é inventado). Só n = 0 pode cair antes do
+ * início (n >= 1 está num mês posterior). `occurrenceAt` é o termo BRUTO; as
+ * enumerações abaixo aplicam o filtro.
+ *
  * O período identifica a ocorrência dentro da regra (UNIQUE com
  * recurrenceId): a série nunca tem duas ocorrências no mesmo mês/ano/semana
  * ISO, com qualquer `interval` (o passo mínimo é 1 mês, 1 ano ou 7 dias).
@@ -148,6 +156,20 @@ export function occurrenceAt(
   return { period: recurrencePeriodOf(frequency, dueDate), dueDate };
 }
 
+/** Vencimento válido da série: nunca antes da data de início. */
+function startsOnOrAfterStart(
+  schedule: RecurrenceSchedule,
+  occurrence: RecurrenceOccurrence,
+): boolean {
+  return occurrence.dueDate >= schedule.startDate;
+}
+
+/** O dia de vencimento no período do início já é anterior à data de início
+ * (ex.: início 25/10, dia 5): a série começa no próximo termo da sequência. */
+export function skipsStartPeriod(schedule: RecurrenceSchedule): boolean {
+  return !startsOnOrAfterStart(schedule, occurrenceAt(schedule, 0));
+}
+
 /** Índice de uma ocorrência um pouco ANTES de `fromDate` — evita percorrer a
  * série inteira quando a âncora é antiga (o filtro por período acerta o resto). */
 function indexNear(schedule: RecurrenceSchedule, fromDate: string): number {
@@ -168,6 +190,7 @@ function indexNear(schedule: RecurrenceSchedule, fromDate: string): number {
 
 /**
  * Ocorrências a materializar numa janela:
+ * - vencimento >= `startDate` (a regra não existia antes do início);
  * - período >= período de `fromDate` (sem retroativo — ver `generateFrom`);
  * - vencimento <= `untilDate` (horizonte M+2) e <= `endDate` da regra.
  */
@@ -184,7 +207,12 @@ export function occurrencesInWindow(
   for (let n = indexNear(schedule, window.fromDate); ; n += 1) {
     const occurrence = occurrenceAt(schedule, n);
     if (occurrence.dueDate > limit) break;
-    if (occurrence.period >= fromPeriod) result.push(occurrence);
+    if (
+      startsOnOrAfterStart(schedule, occurrence) &&
+      occurrence.period >= fromPeriod
+    ) {
+      result.push(occurrence);
+    }
   }
   return result;
 }
@@ -215,7 +243,8 @@ export function plannedOccurrences(
 }
 
 /** As próximas `count` ocorrências com vencimento DEPOIS de `afterDate`
- * (respeita `endDate`) — previsão do que as sincronizações futuras gerarão. */
+ * (respeita `startDate` e `endDate`) — previsão do que as sincronizações
+ * futuras gerarão. */
 export function occurrencesAfter(
   schedule: RecurrenceSchedule,
   afterDate: string,
@@ -226,7 +255,10 @@ export function occurrencesAfter(
   for (let n = indexNear(schedule, afterDate); ; n += 1) {
     const occurrence = occurrenceAt(schedule, n);
     if (schedule.endDate && occurrence.dueDate > schedule.endDate) break;
-    if (occurrence.dueDate > afterDate) {
+    if (
+      occurrence.dueDate > afterDate &&
+      startsOnOrAfterStart(schedule, occurrence)
+    ) {
       result.push(occurrence);
       if (result.length === count) break;
     }

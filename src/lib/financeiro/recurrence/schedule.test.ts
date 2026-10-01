@@ -11,8 +11,11 @@ import {
   generationStart,
   materializationHorizon,
   occurrenceAt,
+  occurrencesAfter,
   occurrencesInWindow,
+  plannedOccurrences,
   recurrencePeriodOf,
+  skipsStartPeriod,
   type RecurrenceFrequency,
   type RecurrenceSchedule,
 } from "./schedule";
@@ -338,5 +341,160 @@ describe("creationDueDay — dia de vencimento gravado na criação (F3-H)", () 
       period: "2026-10",
       dueDate: "2026-10-20",
     });
+  });
+});
+
+describe("F3.1 — nenhum vencimento antes da data de início", () => {
+  /** O que a CRIAÇÃO lança "hoje" + o que as sincronizações seguintes
+   * gerariam: a série efetiva a partir do início. */
+  const firstDueDates = (s: RecurrenceSchedule, count = 3) =>
+    occurrencesAfter(s, "2000-01-01", count).map((o) => o.dueDate);
+  const created = (s: RecurrenceSchedule, todayKey: string) =>
+    plannedOccurrences(s, generationStart(s.startDate, todayKey), todayKey);
+
+  it("1. mensal, início 25/10/2026, dia 5 → 05/11, 05/12, 05/01 (nunca 05/10)", () => {
+    const s = schedule("MONTHLY", "2026-10-25", { dueDay: 5 });
+    expect(skipsStartPeriod(s)).toBe(true);
+    expect(firstDueDates(s)).toEqual([
+      "2026-11-05",
+      "2026-12-05",
+      "2027-01-05",
+    ]);
+    expect(created(s, "2026-10-01").map((o) => o.dueDate)).toEqual([
+      "2026-11-05",
+      "2026-12-05",
+    ]);
+    // o período vem do vencimento: novembro, não outubro
+    expect(created(s, "2026-10-01")[0].period).toBe("2026-11");
+    // criada no próprio dia do início: também não volta para 05/10
+    expect(created(s, "2026-10-25")[0].dueDate).toBe("2026-11-05");
+  });
+
+  it("2. mensal, início 01/10/2026, dia 20 → 20/10", () => {
+    const s = schedule("MONTHLY", "2026-10-01", { dueDay: 20 });
+    expect(skipsStartPeriod(s)).toBe(false);
+    expect(firstDueDates(s)).toEqual([
+      "2026-10-20",
+      "2026-11-20",
+      "2026-12-20",
+    ]);
+  });
+
+  it("3. vencimento no próprio dia do início vale: 20/10 com dia 20 → 20/10", () => {
+    const s = schedule("MONTHLY", "2026-10-20", { dueDay: 20 });
+    expect(skipsStartPeriod(s)).toBe(false);
+    expect(firstDueDates(s, 1)).toEqual(["2026-10-20"]);
+  });
+
+  it("4. interval 2, início 25/10, dia 5 → segue a sequência (dez, fev, abr), sem inventar novembro", () => {
+    const s = schedule("MONTHLY", "2026-10-25", { interval: 2, dueDay: 5 });
+    const dates = firstDueDates(s, 4);
+    expect(dates).toEqual([
+      "2026-12-05",
+      "2027-02-05",
+      "2027-04-05",
+      "2027-06-05",
+    ]);
+    // mesmos termos da sequência bruta (n >= 1), só sem o termo anterior ao início
+    expect(dates).toEqual([1, 2, 3, 4].map((n) => occurrenceAt(s, n).dueDate));
+    expect(dates.every((d) => d >= s.startDate)).toBe(true);
+    expect(created(s, "2026-10-01").map((o) => o.period)).toEqual(["2026-12"]);
+  });
+
+  it("5. 31/01/2027 com dia 31 → 31/01, 28/02, 31/03 (último dia válido preservado)", () => {
+    const s = schedule("MONTHLY", "2027-01-31", { dueDay: 31 });
+    expect(firstDueDates(s)).toEqual([
+      "2027-01-31",
+      "2027-02-28",
+      "2027-03-31",
+    ]);
+  });
+
+  it("6. anual com dia anterior ao do início → só no ano seguinte; 29/02 preservado", () => {
+    const s = schedule("YEARLY", "2026-10-25", { dueDay: 5 });
+    expect(skipsStartPeriod(s)).toBe(true);
+    expect(firstDueDates(s, 2)).toEqual(["2027-10-05", "2028-10-05"]);
+    expect(created(s, "2026-10-01")).toEqual([]); // 2027 está além de M+2
+    const leap = schedule("YEARLY", "2028-02-29", { dueDay: 29 });
+    expect(firstDueDates(leap, 5)).toEqual([
+      "2028-02-29",
+      "2029-02-28",
+      "2030-02-28",
+      "2031-02-28",
+      "2032-02-29",
+    ]);
+  });
+
+  it("7. semanal sem mudança: a própria data de início é o 1º vencimento", () => {
+    const s = schedule("WEEKLY", "2026-10-25", { interval: 2 });
+    expect(skipsStartPeriod(s)).toBe(false);
+    expect(firstDueDates(s)).toEqual([
+      "2026-10-25",
+      "2026-11-08",
+      "2026-11-22",
+    ]);
+    expect(created(s, "2026-10-01").map((o) => o.dueDate)).toEqual([
+      "2026-10-25",
+      "2026-11-08",
+      "2026-11-22",
+      "2026-12-06",
+      "2026-12-20",
+    ]);
+  });
+
+  it("8. início antigo + generateFrom atual: nenhum retroativo, período atual mantido", () => {
+    const s = schedule("MONTHLY", "2025-01-25", { dueDay: 5 });
+    const list = created(s, "2026-10-15");
+    expect(list.map((o) => o.dueDate)).toEqual([
+      "2026-10-05", // período atual (já vencido), como na F2
+      "2026-11-05",
+      "2026-12-05",
+    ]);
+    expect(list.every((o) => o.period >= "2026-10")).toBe(true);
+  });
+
+  it("início no mês atual depois do dia do vencimento: 1º no próximo período (não nasce vencido)", () => {
+    const s = schedule("MONTHLY", "2026-10-20", { dueDay: 5 });
+    expect(created(s, "2026-10-20").map((o) => o.dueDate)).toEqual([
+      "2026-11-05",
+      "2026-12-05",
+    ]);
+  });
+
+  it("propriedade: em qualquer combinação, nenhum vencimento antes do início e o 1º é o primeiro termo válido da sequência", () => {
+    const frequencies: RecurrenceFrequency[] = ["MONTHLY", "YEARLY", "WEEKLY"];
+    for (const frequency of frequencies) {
+      for (const interval of [1, 2, 3]) {
+        for (const startDate of [
+          "2026-01-31",
+          "2026-02-28",
+          "2026-10-01",
+          "2026-10-15",
+          "2026-10-25",
+          "2028-02-29",
+        ]) {
+          for (const dueDay of frequency === "WEEKLY"
+            ? [null]
+            : [1, 5, 15, 25, 28, 29, 30, 31]) {
+            const s = schedule(frequency, startDate, { interval, dueDay });
+            const dates = occurrencesAfter(s, "2000-01-01", 6).map(
+              (o) => o.dueDate,
+            );
+            expect(dates.every((d) => d >= startDate)).toBe(true);
+            const raw = [0, 1, 2, 3, 4, 5, 6].map(
+              (n) => occurrenceAt(s, n).dueDate,
+            );
+            expect(dates).toEqual(
+              raw.filter((d) => d >= startDate).slice(0, 6),
+            );
+            for (const today of ["2026-09-15", "2026-10-20", "2027-03-01"]) {
+              expect(
+                created(s, today).every((o) => o.dueDate >= startDate),
+              ).toBe(true);
+            }
+          }
+        }
+      }
+    }
   });
 });

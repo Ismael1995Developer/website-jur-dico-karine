@@ -52,6 +52,10 @@ export function frequencyDescription(
 export const DUE_DAY_CLAMP_HINT =
   "Se o mês não tiver este dia, será utilizado o último dia do mês (ex.: dia 31 → 28 ou 29 em fevereiro).";
 
+/** Mostrado só quando se aplica (ex.: início 25/10, dia 5 → 1º em 05/11). */
+export const START_NEXT_PERIOD_HINT =
+  "O dia de vencimento deste mês já é anterior à data de início: o primeiro lançamento será criado no próximo período.";
+
 /**
  * Como os próximos lançamentos são mantidos. Honesto com e sem o agendador
  * externo (rota /api/cron/financial-recurrences): não promete que a geração

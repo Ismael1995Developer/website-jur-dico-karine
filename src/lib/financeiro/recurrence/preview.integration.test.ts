@@ -279,6 +279,95 @@ describe.skipIf(!isLocalDb)(
       },
     );
 
+    /* ----------- F3.1: nenhum vencimento antes da data de início ----------- */
+
+    it.each([
+      // rótulo, frequência, intervalo, início, dueDay, hoje, vencimentos esperados
+      [
+        "mensal: início 25/10, dia 5 → começa em 05/11",
+        "MONTHLY",
+        "1",
+        "2026-10-25",
+        "5",
+        "2026-10-01",
+        ["2026-11-05", "2026-12-05"],
+      ],
+      [
+        "mensal interval 2: início 25/10, dia 5 → 05/12 (sem novembro)",
+        "MONTHLY",
+        "2",
+        "2026-10-25",
+        "5",
+        "2026-10-01",
+        ["2026-12-05"],
+      ],
+      [
+        "início hoje (20/10) depois do dia 5 → não nasce vencido",
+        "MONTHLY",
+        "1",
+        "2026-10-20",
+        "5",
+        "2026-10-20",
+        ["2026-11-05", "2026-12-05"],
+      ],
+      [
+        "anual: início 25/11, dia 5 → só no ano seguinte (além de M+2)",
+        "YEARLY",
+        "1",
+        "2026-11-25",
+        "5",
+        "2026-10-01",
+        [],
+      ],
+      [
+        "semanal sem mudança",
+        "WEEKLY",
+        "2",
+        "2026-10-25",
+        "",
+        "2026-10-01",
+        ["2026-10-25", "2026-11-08", "2026-11-22", "2026-12-06", "2026-12-20"],
+      ],
+      [
+        "início antigo + generateFrom atual: sem retroativo",
+        "MONTHLY",
+        "1",
+        "2025-01-25",
+        "5",
+        "2026-10-15",
+        ["2026-10-05", "2026-11-05", "2026-12-05"],
+      ],
+    ] as const)(
+      "F3.1 — %s: banco = prévia",
+      async (
+        label,
+        frequency,
+        interval,
+        startDate,
+        dueDay,
+        todayKey,
+        expected,
+      ) => {
+        const { rule, preview, created } = await createLikeTheScreen(
+          label,
+          { frequency, startDate, dueDay, interval },
+          todayKey,
+        );
+        expect(created).toEqual(preview.createdNow);
+        expect(created.map((o) => o.dueDate)).toEqual(expected);
+        expect(
+          created.every((o) => o.dueDate !== null && o.dueDate >= startDate),
+        ).toBe(true);
+        expect(rule.startDate).toBe(startDate);
+        // a lista ("próximo vencimento") e a prévia seguem a mesma regra
+        expect(
+          [...preview.createdNow, ...preview.later].every(
+            (o) => o.dueDate >= startDate,
+          ),
+        ).toBe(true);
+      },
+    );
+
     it("primeira ocorrência vencida: a prévia avisa e o lançamento nasce vencido no dia escolhido", async () => {
       const { preview, rule } = await createLikeTheScreen(
         "aviso de vencido",
