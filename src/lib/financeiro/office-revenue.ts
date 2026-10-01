@@ -25,6 +25,7 @@ import type { Prisma } from "@prisma/client";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import {
   partnerShareOnInstallment,
+  partnerSharesOnInstallment,
   type PartnerParticipationLike,
 } from "@/lib/parceiros/agreement-share";
 
@@ -32,6 +33,8 @@ interface PartnerRelationLike {
   participationType: string;
   percentage: Prisma.Decimal | number | null;
   includeSuccumbency: boolean;
+  /** Só em `officeRevenueWithLawyersRelation` (relatório por advogado). */
+  lawyerId?: number;
 }
 
 export interface RevenueEntryLike {
@@ -88,6 +91,31 @@ export const officeRevenueRelation = {
   },
 } satisfies Prisma.FinancialEntrySelect;
 
+const partnerLawyersSelect =
+  officeRevenueRelation.agreementInstallment.select.agreement.select.process
+    .select.partnerLawyers.select;
+
+/** `officeRevenueRelation` + o advogado de cada participação — para repartir
+ * a participação por parceiro (`partnerSharesByLawyer`) sem 2ª consulta. */
+export const officeRevenueWithLawyersRelation = {
+  agreementInstallment: {
+    select: {
+      ...officeRevenueRelation.agreementInstallment.select,
+      agreement: {
+        select: {
+          process: {
+            select: {
+              partnerLawyers: {
+                select: { ...partnerLawyersSelect, lawyerId: true },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.FinancialEntrySelect;
+
 /** Honorários BRUTOS do escritório (antes da participação de parceiros). */
 export function officeRevenueAmount(entry: RevenueEntryLike): number {
   if (entry.agreementInstallment) {
@@ -110,6 +138,39 @@ export function partnerShareAmount(entry: RevenueEntryLike): number {
     decimalToNumber(installment.feeAmount),
     decimalToNumber(installment.succumbencyFeeAmount),
     partnersOf(entry),
+  );
+}
+
+/** A mesma `partnerShareAmount`, repartida por advogado (soma das partes =
+ * total). Exige a relação `officeRevenueWithLawyersRelation`; participação
+ * sem `lawyerId` carregado fica de fora da lista (nunca da soma total). */
+export function partnerSharesByLawyer(
+  entry: RevenueEntryLike,
+): { lawyerId: number; amount: number }[] {
+  const installment = entry.agreementInstallment;
+  const relations = installment?.agreement?.process?.partnerLawyers ?? [];
+  if (!installment || relations.length === 0) return [];
+  const shares = partnerSharesOnInstallment(
+    decimalToNumber(installment.feeAmount),
+    decimalToNumber(installment.succumbencyFeeAmount),
+    partnersOf(entry),
+  );
+  return relations.flatMap((relation, index) =>
+    relation.lawyerId === undefined || shares[index] === 0
+      ? []
+      : [{ lawyerId: relation.lawyerId, amount: shares[index] }],
+  );
+}
+
+/** Valor efetivo de uma despesa paga: o valor pago informado na baixa ou,
+ * sem ele, o valor do lançamento — a regra de todos os agregados de
+ * despesa (Financeiro, Dashboard, Rentabilidade). */
+export function expensePaidAmount(entry: {
+  amount: Prisma.Decimal | number;
+  paidAmount: Prisma.Decimal | number | null;
+}): number {
+  return (
+    decimalToNumberOrNull(entry.paidAmount) ?? decimalToNumber(entry.amount)
   );
 }
 
