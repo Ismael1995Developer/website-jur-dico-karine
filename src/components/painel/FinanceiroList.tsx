@@ -37,6 +37,7 @@ import PeriodFilter, {
 } from "@/components/painel/PeriodFilter";
 import { formatDateBR, parseDateInput, saoPauloDateKey } from "@/lib/datas";
 import { RecurrentEntryBadge } from "@/components/painel/recorrencias/RecurrenceBadges";
+import FinanceOverviewSection from "@/components/painel/financeiro-overview/FinanceOverviewSection";
 
 export default function FinanceiroList() {
   const [data, setData] = useState<EntryListResult | null>(null);
@@ -51,6 +52,10 @@ export default function FinanceiroList() {
   const [period, setPeriod] = useState<PeriodFilterState>(defaultPeriodFilters);
   const { from, to } = periodRange(period);
   const [page, setPage] = useState(1);
+  // Visão Geral (F4B): recarrega depois de baixa/exclusão feitas aqui. Criar,
+  // cancelar e sincronizar acontecem em outras telas — ao voltar, a página
+  // monta de novo e busca dados novos.
+  const [overviewVersion, setOverviewVersion] = useState(0);
 
   // Agrupamento de parcelas (Épico 04) — parcelas carregadas sob demanda ao
   // expandir um título, reaproveitando o endpoint de detalhe já existente.
@@ -175,6 +180,7 @@ export default function FinanceiroList() {
       body: JSON.stringify(payload),
     });
     if (res.ok) {
+      setOverviewVersion((v) => v + 1);
       await load();
       if (e.installmentGroupId)
         await refreshExpandedGroup(e.installmentGroupId, e.id);
@@ -186,8 +192,10 @@ export default function FinanceiroList() {
     const res = await fetch(`/api/painel/financeiro/${e.id}`, {
       method: "DELETE",
     });
-    if (res.ok) load();
-    else if (res.status === 403)
+    if (res.ok) {
+      setOverviewVersion((v) => v + 1);
+      load();
+    } else if (res.status === 403)
       alert("Apenas administradores podem excluir lançamentos.");
     else {
       // 409 traz a orientação do domínio (ex.: lançamento pago → cancelar).
@@ -225,82 +233,105 @@ export default function FinanceiroList() {
         <PeriodFilter value={period} onChange={setPeriod} loading={loading} />
       </div>
 
+      {/* 3. Visão geral financeira (F4B) — mesmo período, dados da F4A. */}
+      <FinanceOverviewSection
+        from={from}
+        to={to}
+        periodKind={period.kind}
+        periodLabel={periodLabel(period)}
+        refreshKey={overviewVersion}
+      />
+
+      {/* 4. Indicadores por vencimento (os de antes) — recolhidos, intactos. */}
       {data && (
-        <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-            {periodLabel(period)}
-          </p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <SummaryCard
-              label="Previsto no período"
-              value={data.summary.periodo.previsto}
-              tone="blue"
-              hint="Receita do escritório que vence neste período — inclui parcela de acordo ainda não recebida."
+        <details className="group rounded-xl border border-gray-200 bg-white">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 [&::-webkit-details-marker]:hidden">
+            <span>
+              <span className="block text-sm font-semibold text-gray-900">
+                Detalhamento por vencimento
+              </span>
+              <span className="block text-xs text-gray-500">
+                Indicadores pela data de vencimento · {periodLabel(period)}
+              </span>
+            </span>
+            <ChevronDown
+              className="h-4 w-4 shrink-0 text-gray-500 transition-transform group-open:rotate-180"
+              aria-hidden
             />
-            <SummaryCard
-              label="Recebido"
-              value={data.summary.periodo.recebido}
-              tone="emerald"
-            />
-            <SummaryCard
-              label="A receber"
-              value={data.summary.periodo.aReceber}
-              tone="amber"
-              hint="Vence neste período e ainda não venceu."
-            />
-            <SummaryCard
-              label="Atrasado"
-              value={data.summary.periodo.atrasado}
-              tone="red"
-              hint="Venceu neste período e não foi recebido."
-            />
+          </summary>
+          <div className="space-y-3 px-4 pb-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <SummaryCard
+                label="Previsto no período"
+                value={data.summary.periodo.previsto}
+                tone="blue"
+                hint="Receita do escritório que vence neste período — inclui parcela de acordo ainda não recebida."
+              />
+              <SummaryCard
+                label="Recebido"
+                value={data.summary.periodo.recebido}
+                tone="emerald"
+              />
+              <SummaryCard
+                label="A receber"
+                value={data.summary.periodo.aReceber}
+                tone="amber"
+                hint="Vence neste período e ainda não venceu."
+              />
+              <SummaryCard
+                label="Atrasado"
+                value={data.summary.periodo.atrasado}
+                tone="red"
+                hint="Venceu neste período e não foi recebido."
+              />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <SummaryCard
+                label="Honorários brutos"
+                value={data.summary.periodo.bruto}
+                tone="slate"
+                hint="Antes da participação dos advogados parceiros."
+              />
+              <SummaryCard
+                label="Participação parceiros"
+                value={data.summary.periodo.parceiros}
+                tone="violet"
+                hint="Fatia dos advogados parceiros — só transita, não é receita do escritório."
+              />
+              <SummaryCard
+                label="Despesas no período"
+                value={data.summary.periodo.despesas}
+                tone="red"
+              />
+              <SummaryCard
+                label="Saldo do período"
+                value={data.summary.periodo.saldo}
+                tone="slate"
+                hint="Recebido menos despesas pagas no período."
+              />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <SummaryCard
+                label="A receber (carteira total)"
+                value={data.summary.aReceber}
+                tone="amber"
+                hint="Tudo que falta receber, sem recorte de período."
+              />
+              <SummaryCard
+                label="A pagar (carteira total)"
+                value={data.summary.aPagar}
+                tone="red"
+              />
+            </div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <SummaryCard
-              label="Honorários brutos"
-              value={data.summary.periodo.bruto}
-              tone="slate"
-              hint="Antes da participação dos advogados parceiros."
-            />
-            <SummaryCard
-              label="Participação parceiros"
-              value={data.summary.periodo.parceiros}
-              tone="violet"
-              hint="Fatia dos advogados parceiros — só transita, não é receita do escritório."
-            />
-            <SummaryCard
-              label="Despesas no período"
-              value={data.summary.periodo.despesas}
-              tone="red"
-            />
-            <SummaryCard
-              label="Saldo do período"
-              value={data.summary.periodo.saldo}
-              tone="slate"
-              hint="Recebido menos despesas pagas no período."
-            />
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <SummaryCard
-              label="A receber (carteira total)"
-              value={data.summary.aReceber}
-              tone="amber"
-              hint="Tudo que falta receber, sem recorte de período."
-            />
-            <SummaryCard
-              label="A pagar (carteira total)"
-              value={data.summary.aPagar}
-              tone="red"
-            />
-          </div>
-        </div>
+        </details>
       )}
 
-      {/* 3. Rentabilidade — mesmo componente/cálculos, seguindo o período
+      {/* 5. Rentabilidade — mesmo componente/cálculos, seguindo o período
           escolhido acima (sem seletor próprio). */}
       <RentabilidadeHome embedded period={period} />
 
-      {/* 4. Filtros da tabela */}
+      {/* 6. Filtros da tabela */}
       <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap items-center gap-3">
         <FilterSelect
           aria-label="Tipo de lançamento"
@@ -345,7 +376,7 @@ export default function FinanceiroList() {
         </div>
       </div>
 
-      {/* 5. Lançamentos */}
+      {/* 7. Lançamentos */}
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

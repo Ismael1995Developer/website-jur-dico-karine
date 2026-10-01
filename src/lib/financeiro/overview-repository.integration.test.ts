@@ -46,6 +46,10 @@ import { createRecurrenceSchema } from "./recurrence/validation";
 const NOW = new Date("2026-10-20T15:00:00.000Z");
 const OCT = { from: "2026-10-01", to: "2026-10-31" };
 const noon = (day: string) => new Date(`${day}T15:00:00.000Z`);
+/** Semeadura/limpeza do cenário: muitos inserts — com a suíte inteira
+ * disputando o banco, passa do limite padrão de 10 s dos hooks (e um hook
+ * estourado continua rodando por trás da limpeza). */
+const HOOK_TIMEOUT = 120_000;
 
 describe.skipIf(!isLocalDb)(
   "F4A — Visão Geral do Financeiro (PostgreSQL)",
@@ -405,7 +409,7 @@ describe.skipIf(!isLocalDb)(
 
       tenantEmpty = await office("vazio");
       a = await overview(tenantA);
-    });
+    }, HOOK_TIMEOUT);
 
     afterAll(async () => {
       const inTenants = { tenantId: { in: tenantIds } };
@@ -426,7 +430,7 @@ describe.skipIf(!isLocalDb)(
       await db.tenant.deleteMany({ where: { id: { in: tenantIds } } });
       if (userId) await db.user.delete({ where: { id: userId } });
       await db.$disconnect();
-    });
+    }, HOOK_TIMEOUT);
 
     /* --------------------------------- cards --------------------------------- */
 
