@@ -72,7 +72,9 @@ describe("computeDashboardFinance", () => {
         where: expect.objectContaining({
           tenantId: TENANT,
           type: "receita",
-          dueDate: { lt: periods.todayStart },
+          // Dia civil de hoje em SP (05/08) numa coluna date-only: meia-noite
+          // UTC — o legado gravado à 00:00Z de hoje não conta como vencido.
+          dueDate: { lt: new Date("2026-08-05T00:00:00.000Z") },
         }),
       }),
     );

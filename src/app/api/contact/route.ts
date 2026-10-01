@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { requireAdmin } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
+import { formatDateTimeBR } from "@/lib/datas";
 
 function escapeHtml(input: string) {
   return input
@@ -237,7 +238,8 @@ export async function POST(request: NextRequest) {
     const fromName =
       process.env.EMAIL_FROM_NAME?.trim() || "Karine Paulino Advocacia";
 
-    const dataHora = new Date().toLocaleString("pt-BR");
+    // Hora de São Paulo — o servidor roda em UTC (antes saía +3h).
+    const dataHora = formatDateTimeBR(new Date());
 
     const safeName = escapeHtml(data.name);
     const safeEmail = escapeHtml(data.email);

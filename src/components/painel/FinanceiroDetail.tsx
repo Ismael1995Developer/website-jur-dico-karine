@@ -20,10 +20,7 @@ import {
   formatBRL,
 } from "@/lib/financeiro/labels";
 import type { EntryDetailResult } from "@/lib/financeiro/types";
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("pt-BR", { dateStyle: "short" });
-}
+import { formatDateBR, parseDateInput, saoPauloDateKey } from "@/lib/datas";
 
 export default function FinanceiroDetail({ entryId }: { entryId: number }) {
   const router = useRouter();
@@ -54,14 +51,19 @@ export default function FinanceiroDetail({ entryId }: { entryId: number }) {
     const target = data?.title.find((item) => item.id === id);
     let payload: Record<string, unknown> = { paid };
     if (paid) {
-      const today = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Sao_Paulo",
-      }).format(new Date());
-      const paidAt = window.prompt(
-        "Data efetiva do pagamento (AAAA-MM-DD):",
-        today,
+      const informed = window.prompt(
+        "Data efetiva do pagamento (DD/MM/AAAA):",
+        formatDateBR(saoPauloDateKey()),
       );
-      if (!paidAt) return;
+      if (!informed) return;
+      // O usuário informa DD/MM/AAAA; a API recebe o valor técnico YYYY-MM-DD.
+      const paidAt = parseDateInput(informed);
+      if (!paidAt) {
+        alert(
+          "Data inválida. Informe uma data que exista, no formato DD/MM/AAAA (ex.: 30/09/2026).",
+        );
+        return;
+      }
       const paidAmount = window.prompt(
         "Valor efetivamente pago (R$):",
         String(target?.amount ?? "").replace(".", ","),
@@ -302,10 +304,10 @@ export default function FinanceiroDetail({ entryId }: { entryId: number }) {
                 : null
             }
           />
-          <Item label="Vencimento" value={formatDate(entry.dueDate)} />
+          <Item label="Vencimento" value={formatDateBR(entry.dueDate)} />
           <Item
             label="Pago em"
-            value={entry.paidAt ? formatDate(entry.paidAt) : null}
+            value={entry.paidAt ? formatDateBR(entry.paidAt) : null}
           />
           <Item label="Observações" value={entry.notes} wide />
         </dl>
@@ -347,7 +349,7 @@ export default function FinanceiroDetail({ entryId }: { entryId: number }) {
                       Parcela {t.installmentNumber}/{t.installmentTotal}
                     </Link>
                     <p className="text-xs text-gray-400">
-                      Vence {formatDate(t.dueDate)}
+                      Vence {formatDateBR(t.dueDate)}
                     </p>
                   </div>
                   <span className="text-sm text-gray-700">

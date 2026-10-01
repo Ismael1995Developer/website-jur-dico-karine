@@ -7,6 +7,7 @@ import { formatBRL } from "@/lib/financeiro/labels";
 import { formatCnj } from "@/lib/processos/cnj";
 import { cn } from "@/lib/utils";
 import type { ClientFinancialSummary } from "@/lib/financeiro/client-case-receipt";
+import { formatDateBR } from "@/lib/datas";
 
 const STATUS_LABEL: Record<string, { label: string; className: string }> = {
   previsto: { label: "Previsto", className: "bg-blue-50 text-blue-700" },
@@ -15,10 +16,6 @@ const STATUS_LABEL: Record<string, { label: string; className: string }> = {
   atrasado: { label: "Atrasado", className: "bg-red-100 text-red-800" },
   cancelado: { label: "Cancelado", className: "bg-gray-100 text-gray-600" },
 };
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("pt-BR", { dateStyle: "short" });
-}
 
 /** "RESULTADO FINANCEIRO DO CLIENTE" (Épico 07.1) — valor destinado ao
  * cliente (nunca receita do escritório): processos, acordos e o total, com
@@ -101,7 +98,8 @@ export default function ClienteResultadoFinanceiro({
                 </div>
                 <span className="flex shrink-0 items-center gap-2 text-xs">
                   <span className="text-gray-600">
-                    {formatDate(receipt.dueDate)} · {formatBRL(receipt.amount)}
+                    {formatDateBR(receipt.dueDate)} ·{" "}
+                    {formatBRL(receipt.amount)}
                   </span>
                   <span
                     className={`rounded-full px-2 py-0.5 font-medium ${meta.className}`}

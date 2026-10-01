@@ -4,20 +4,60 @@ const attendance = vi.hoisted(() => ({
   findFirst: vi.fn(),
   delete: vi.fn(),
 }));
+const workflowInstance = vi.hoisted(() => ({ count: vi.fn() }));
 const $transaction = vi.hoisted(() =>
-  vi.fn(async (cb: (tx: unknown) => unknown) => cb({ attendance })),
+  vi.fn(async (cb: (tx: unknown) => unknown) =>
+    cb({ attendance, workflowInstance }),
+  ),
 );
 vi.mock("@/lib/prisma", () => ({ prisma: { attendance, $transaction } }));
 
 const recordAudit = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock("@/lib/audit", () => ({ recordAudit }));
 
-import { deleteAttendance } from "./repository";
+import { AttendanceConflictError, deleteAttendance } from "./repository";
 
 const TENANT = "karine";
 
+describe("deleteAttendance — atendimento com caso jurídico (Workflow Rodada 1)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    attendance.findFirst.mockResolvedValue({
+      clientId: 5,
+      area: "trabalhista",
+      processId: null,
+    });
+  });
+
+  it("com WorkflowInstance vinculada: recusa com 409, sem DELETE físico e sem audit de exclusão", async () => {
+    workflowInstance.count.mockResolvedValue(2);
+
+    const attempt = deleteAttendance(1, TENANT, 9);
+
+    await expect(attempt).rejects.toBeInstanceOf(AttendanceConflictError);
+    await expect(attempt).rejects.toMatchObject({ status: 409 });
+    expect(workflowInstance.count).toHaveBeenCalledWith({
+      where: { attendanceId: 1 },
+    });
+    expect(attendance.delete).not.toHaveBeenCalled();
+    expect(recordAudit).not.toHaveBeenCalled();
+  });
+
+  it("sem caso: segue o comportamento atual (audit + delete)", async () => {
+    workflowInstance.count.mockResolvedValue(0);
+
+    await deleteAttendance(1, TENANT, 9);
+
+    expect(recordAudit).toHaveBeenCalledTimes(1);
+    expect(attendance.delete).toHaveBeenCalledWith({ where: { id: 1 } });
+  });
+});
+
 describe("deleteAttendance — BUG-015 (exclusão sem trilha de auditoria)", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    workflowInstance.count.mockResolvedValue(0);
+  });
 
   it("registra snapshot mínimo no AuditLog antes de apagar, na mesma transação", async () => {
     attendance.findFirst.mockResolvedValue({
@@ -36,7 +76,7 @@ describe("deleteAttendance — BUG-015 (exclusão sem trilha de auditoria)", () 
         entityId: 1,
         changes: { clientId: 5, area: "trabalhista", processId: 10 },
       },
-      { attendance },
+      { attendance, workflowInstance },
     );
     expect(attendance.delete).toHaveBeenCalledWith({ where: { id: 1 } });
   });

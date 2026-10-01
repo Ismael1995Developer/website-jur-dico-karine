@@ -18,18 +18,13 @@ import {
   type ProcessPriority,
 } from "@/lib/processos/types";
 import { cn } from "@/lib/utils";
+import { BrDateInput } from "@/components/ui/BrDateInput";
+import { saoPauloDateKey } from "@/lib/datas";
 
 const inputClass =
   "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
 
 const REMINDER_PRESETS = [2, 7, 15, 30];
-
-function todayDateInput(): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
-  }).format(new Date());
-  return parts;
-}
 
 export default function ContratoForm({
   initialClientId,
@@ -44,7 +39,7 @@ export default function ContratoForm({
   const [claimValue, setClaimValue] = useState(0);
   const [priority, setPriority] = useState<ProcessPriority>("normal");
   const [responsibleId, setResponsibleId] = useState("");
-  const [signedAt, setSignedAt] = useState(todayDateInput);
+  const [signedAt, setSignedAt] = useState(() => saoPauloDateKey());
   const [notes, setNotes] = useState("");
   const [reminderMode, setReminderMode] = useState<"preset" | "date">("preset");
   const [reminderDays, setReminderDays] = useState(7);
@@ -244,10 +239,9 @@ export default function ContratoForm({
             <span className="mb-1 block text-sm font-medium text-gray-700">
               Data da assinatura *
             </span>
-            <input
-              type="date"
+            <BrDateInput
               value={signedAt}
-              onChange={(e) => setSignedAt(e.target.value)}
+              onChange={(value) => setSignedAt(value)}
               className={inputClass}
             />
           </label>
@@ -311,11 +305,10 @@ export default function ContratoForm({
               Escolher data
             </button>
             {reminderMode === "date" && (
-              <input
-                type="date"
+              <BrDateInput
                 aria-label="Data do lembrete"
                 value={reminderDate}
-                onChange={(e) => setReminderDate(e.target.value)}
+                onChange={(value) => setReminderDate(value)}
                 className={cn(inputClass, "w-auto")}
               />
             )}

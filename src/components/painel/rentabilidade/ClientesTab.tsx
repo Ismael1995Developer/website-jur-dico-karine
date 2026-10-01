@@ -8,14 +8,7 @@ import { marketingChannelLabel } from "@/lib/marketing/channels";
 import type { ClientProfitabilityRow } from "@/lib/rentabilidade/types";
 import { SEM_DADOS, formatBRLOrNA } from "./format";
 import ClienteDrillDown from "./ClienteDrillDown";
-
-function formatDate(iso: string | null): string {
-  return iso
-    ? new Date(iso).toLocaleDateString("pt-BR", {
-        timeZone: "America/Sao_Paulo",
-      })
-    : "—";
-}
+import { formatDateBR } from "@/lib/datas";
 
 export default function ClientesTab({ query }: { query: string }) {
   const [rows, setRows] = useState<ClientProfitabilityRow[]>([]);
@@ -155,7 +148,7 @@ export default function ClientesTab({ query }: { query: string }) {
                       {row.origem ? marketingChannelLabel(row.origem) : "—"}
                     </td>
                     <td className="px-4 py-3 text-gray-500">
-                      {formatDate(row.ultimaReceitaEm)}
+                      {formatDateBR(row.ultimaReceitaEm)}
                     </td>
                   </tr>
                 ))

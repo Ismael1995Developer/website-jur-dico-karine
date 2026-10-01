@@ -7,6 +7,7 @@
 import type { AgendaItem } from "./repository";
 import type { KanbanCardItem } from "./kanban-repository";
 import { dateKeyInSaoPaulo } from "@/lib/dashboard/date";
+import { dateOnlyKey, isPastDateOnly, saoPauloDateKey } from "@/lib/datas";
 
 function agendaDateKey(value: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
@@ -100,7 +101,32 @@ export function isLateItem(item: AgendaItem, now = new Date()): boolean {
     item.status === "cancelada" ||
     item.status === "CONFIRMADO";
   if (terminal) return false;
+  // Prazo e evento de dia inteiro são DIA CIVIL: atrasados só a partir do
+  // dia seguinte em SP (não ao meio-dia do próprio dia). Com hora: instante.
+  if (isDateOnlyAgendaItem(item)) return isPastDateOnly(item.date, now);
   return new Date(item.date).getTime() < now.getTime();
+}
+
+/** Prazo e evento de dia inteiro são DIA CIVIL (date-only); o resto
+ * (audiência, agendamento, evento com hora) é INSTANTE. */
+export function isDateOnlyAgendaItem(item: {
+  kind: string;
+  allDay?: boolean;
+}): boolean {
+  return item.kind === "prazo" || item.allDay === true;
+}
+
+/** Dia ("YYYY-MM-DD") em que o item cai na Agenda: o dia civil gravado
+ * (date-only) ou o dia de São Paulo do instante — nunca o fuso do
+ * navegador. "" se a data for inválida. */
+export function agendaItemDayKey(item: {
+  kind: string;
+  date: string;
+  allDay?: boolean;
+}): string {
+  if (isDateOnlyAgendaItem(item)) return dateOnlyKey(item.date) ?? "";
+  const instant = new Date(item.date);
+  return Number.isNaN(instant.getTime()) ? "" : saoPauloDateKey(instant);
 }
 
 export function countActiveFilters(f: AgendaFilterState): number {

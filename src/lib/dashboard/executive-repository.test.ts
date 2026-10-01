@@ -97,6 +97,31 @@ describe("computeExecutiveFinance", () => {
     expect(result.receita).toBe(1_000);
     expect(result.receitaAnterior).toBe(800);
   });
+
+  it("vencidos: limite é o dia civil de hoje em SP — vence hoje não conta nem às 21:30", async () => {
+    // Antes: `dueDate < agora` — título que vence hoje (gravado ao meio-dia
+    // de SP) já era "vencido" a partir das 12:00.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-08-11T00:30:00.000Z")); // 10/08 21:30 SP
+      const range = resolveDashboardPeriod({ kind: "month" }, NOW);
+      financialEntry.findMany.mockResolvedValue([]);
+      financialEntry.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
+
+      await computeExecutiveFinance(range, TENANT);
+
+      const vencidas = financialEntry.findMany.mock.calls
+        .map(([args]) => args as { where: { dueDate?: { lt?: Date } } })
+        .find((args) => args.where.dueDate?.lt !== undefined);
+      expect(vencidas?.where.dueDate?.lt?.toISOString()).toBe(
+        "2026-08-10T00:00:00.000Z",
+      );
+    } finally {
+      vi.useRealTimers();
+      financialEntry.findMany.mockReset();
+      financialEntry.aggregate.mockReset();
+    }
+  });
 });
 
 describe("computeExecutiveCommercial", () => {

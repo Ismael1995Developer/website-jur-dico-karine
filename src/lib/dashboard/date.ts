@@ -5,6 +5,7 @@ const SAO_PAULO_OFFSET = "-03:00";
 const DAY_MS = 86_400_000;
 
 export function dateKeyInSaoPaulo(value = new Date()): string {
+  // eslint-disable-next-line no-restricted-syntax -- técnico: chave YYYY-MM-DD do dia em São Paulo (períodos do painel), não é data exibida.
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: DASHBOARD_TIME_ZONE,
     year: "numeric",

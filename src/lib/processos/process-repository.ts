@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { saoPauloDateRange } from "@/lib/dashboard/date";
 import { parseBrazilDate } from "@/lib/acordos/status";
+import { parseDateTimeInput } from "@/lib/datas";
 import { decimalToNumberOrNull } from "@/lib/money";
 import type {
   Deadline,
@@ -147,8 +148,11 @@ function toHearingDTO(h: HearingWithRel): HearingDTO {
   };
 }
 
-async function ensureProcess(processId: number): Promise<void> {
-  const exists = await prisma.process.findUnique({
+async function ensureProcess(
+  processId: number,
+  db: ProcessDb = prisma,
+): Promise<void> {
+  const exists = await db.process.findUnique({
     where: { id: processId },
     select: { id: true },
   });
@@ -512,6 +516,10 @@ export async function countProcessDependents(
           agendaEvents: true,
           agreements: true,
           legalActions: true,
+          // Workflow jurídico: FKs RESTRICT — contar aqui mantém o 409
+          // amigável em vez de um erro de FK.
+          workflowInstances: true,
+          judicialEvents: true,
         },
       },
     },
@@ -560,12 +568,15 @@ export async function deleteProcess(
 
 /* ------------------------------- Prazos ------------------------------ */
 
+/** `db` opcional (mesmo padrão de createProcess): permite criar o prazo
+ * dentro da transação de um chamador (efeitos futuros do workflow). */
 export async function addDeadline(
   processId: number,
   input: DeadlineCreateInput,
+  db: ProcessDb = prisma,
 ): Promise<DeadlineDTO> {
-  await ensureProcess(processId);
-  const d = await prisma.deadline.create({
+  await ensureProcess(processId, db);
+  const d = await db.deadline.create({
     data: {
       processId,
       title: input.title,
@@ -655,15 +666,29 @@ export async function deleteDeadline(
 
 /* ----------------------------- Audiências ---------------------------- */
 
+/** Data/hora da audiência → instante. O formulário envia o valor do
+ * `datetime-local` ("2026-09-30T14:30", sem fuso): é hora de SÃO PAULO.
+ * `new Date(...)` usava o fuso do servidor — em produção (UTC) gravava
+ * 14:30Z e a tela mostrava 11:30. Texto com fuso (ISO "…Z") segue valendo. */
+function hearingInstant(value: string): Date {
+  const instant = parseDateTimeInput(value);
+  if (!instant) {
+    throw new RangeError(`Data/hora da audiência inválida: ${value}`);
+  }
+  return instant;
+}
+
+/** `db` opcional — mesmo motivo de `addDeadline`. */
 export async function addHearing(
   processId: number,
   input: HearingCreateInput,
+  db: ProcessDb = prisma,
 ): Promise<HearingDTO> {
-  await ensureProcess(processId);
-  const h = await prisma.hearing.create({
+  await ensureProcess(processId, db);
+  const h = await db.hearing.create({
     data: {
       processId,
-      date: new Date(input.date),
+      date: hearingInstant(input.date),
       type: input.type,
       location: input.location ?? null,
       court: input.court ?? null,
@@ -710,7 +735,7 @@ export async function updateHearing(
   if (!existing) throw new NotFoundError("Audiência não encontrada");
 
   const data: Prisma.HearingUncheckedUpdateInput = {};
-  if (input.date !== undefined) data.date = new Date(input.date);
+  if (input.date !== undefined) data.date = hearingInstant(input.date);
   if (input.type !== undefined) data.type = input.type;
   if (input.location !== undefined) data.location = input.location ?? null;
   if (input.court !== undefined) data.court = input.court ?? null;

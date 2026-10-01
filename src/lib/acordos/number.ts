@@ -18,6 +18,7 @@ function randomSuffix(length = SUFFIX_LENGTH): string {
 }
 
 function yearMonth(date: Date): string {
+  // eslint-disable-next-line no-restricted-syntax -- técnico: AAMM do número do acordo (ex.: ACD-2609-…) em São Paulo, não é data exibida.
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Sao_Paulo",
     year: "2-digit",

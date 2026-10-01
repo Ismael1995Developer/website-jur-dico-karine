@@ -6,6 +6,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
+import { toDateOnlyInstant } from "@/lib/datas";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import {
   assertProcessTenant,
@@ -266,7 +267,9 @@ export async function createPartnerLawyer(
       percentage: input.percentage ?? null,
       fixedAmount: input.fixedAmount ?? null,
       includeSuccumbency: input.includeSuccumbency,
-      agreementDate: input.agreementDate ? new Date(input.agreementDate) : null,
+      agreementDate: input.agreementDate
+        ? toDateOnlyInstant(input.agreementDate)
+        : null,
       notes: input.notes ?? null,
     },
     include: partnerInclude,
@@ -325,7 +328,7 @@ export async function updatePartnerLawyer(
     data: {
       ...input,
       agreementDate: input.agreementDate
-        ? new Date(input.agreementDate)
+        ? toDateOnlyInstant(input.agreementDate)
         : undefined,
     },
     include: partnerInclude,
@@ -393,7 +396,9 @@ export async function createPartnerPayout(
       type: "despesa",
       description: `Repasse — ${partner.lawyer.name}`,
       amount: input.amount,
-      dueDate: new Date(input.dueDate),
+      // Vencimento é date-only: meio-dia de SP. `new Date("YYYY-MM-DD")`
+      // gravava 00:00Z e o repasse aparecia no dia anterior em São Paulo.
+      dueDate: toDateOnlyInstant(input.dueDate),
       category: "outros",
       notes: input.notes ?? null,
       clientId: partner.process.clientId,

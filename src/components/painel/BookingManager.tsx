@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select, FilterSelect } from "@/components/ui/Select";
+import { BrDateInput } from "@/components/ui/BrDateInput";
+import { formatDateBR, formatDateTimeBR } from "@/lib/datas";
 
 export interface PanelBooking {
   id: number;
@@ -71,27 +73,6 @@ const URGENCY_LABEL: Record<string, string> = {
 };
 
 const FILTERS = ["TODOS", "NOVO", "CONFIRMADO", "CONCLUIDO", "CANCELADO"];
-
-function formatDate(isoDate: string) {
-  // preferredDate vem como YYYY-MM-DD
-  const [y, m, d] = isoDate.split("-");
-  if (y && m && d) return `${d}/${m}/${y}`;
-  return isoDate;
-}
-
-function formatCreatedAt(iso: string) {
-  try {
-    return new Date(iso).toLocaleString("pt-BR", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return iso;
-  }
-}
 
 export default function BookingManager({
   bookings,
@@ -231,7 +212,7 @@ export default function BookingManager({
                       </span>
                     </div>
                     <p className="text-xs text-gray-400 mt-1">
-                      Recebido em {formatCreatedAt(b.createdAt)}
+                      Recebido em {formatDateTimeBR(b.createdAt)}
                     </p>
                   </div>
 
@@ -291,7 +272,7 @@ export default function BookingManager({
                   </p>
                   <p className="flex items-center gap-2">
                     <CalendarDays className="w-4 h-4 text-gray-400" />
-                    {formatDate(b.preferredDate)} às {b.preferredTime}
+                    {formatDateBR(b.preferredDate)} às {b.preferredTime}
                   </p>
                   <p className="flex items-center gap-2">
                     <MapPin className="w-4 h-4 text-gray-400" />
@@ -435,7 +416,7 @@ function ConfirmScheduleModal({
 
           <p className="text-sm text-gray-600">
             Cliente <strong>{booking.clientName}</strong> solicitou{" "}
-            {formatDate(booking.preferredDate)} às {booking.preferredTime}.
+            {formatDateBR(booking.preferredDate)} às {booking.preferredTime}.
             Ajuste abaixo se necessário.
           </p>
 
@@ -444,10 +425,9 @@ function ConfirmScheduleModal({
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Data
               </label>
-              <input
-                type="date"
+              <BrDateInput
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(value) => setDate(value)}
                 required
                 className={modalInputCls}
               />

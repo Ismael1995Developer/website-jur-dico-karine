@@ -4,14 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarClock, Plus } from "lucide-react";
 import type { AgendaItem } from "@/lib/agenda/repository";
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
+import { formatDateBR, formatDateTimeBR } from "@/lib/datas";
+import { isDateOnlyAgendaItem } from "@/lib/agenda/filters";
 
 export default function ClienteAgenda({ clienteId }: { clienteId: number }) {
   const [items, setItems] = useState<AgendaItem[] | null>(null);
@@ -60,7 +54,9 @@ export default function ClienteAgenda({ clienteId }: { clienteId: number }) {
                 </span>
               </span>
               <span className="shrink-0 text-xs text-gray-500">
-                {formatDate(item.date)}
+                {isDateOnlyAgendaItem(item)
+                  ? formatDateBR(item.date)
+                  : formatDateTimeBR(item.date)}
               </span>
             </li>
           ))}

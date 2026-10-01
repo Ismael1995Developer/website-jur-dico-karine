@@ -12,6 +12,11 @@ export interface LegalActionChecklistDTO {
   title: string;
   completed: boolean;
   position: number;
+  required: boolean;
+  /** Nulo em item não concluído — e em itens legados concluídos antes deste
+   * campo existir (data real desconhecida). */
+  completedAt: string | null;
+  completedById: number | null;
 }
 
 export interface LegalActionHistoryDTO {
@@ -41,6 +46,9 @@ export interface LegalActionDTO {
   stage: LegalActionStageDTO;
   checklist: LegalActionChecklistDTO[];
   documents: { id: number; title: string }[];
+  /** Preenchido = TAREFA de um caso do workflow (conclusão/cancelamento só
+   * pelo caso); nulo = ação avulsa, com o comportamento de sempre. */
+  workflowInstanceId: number | null;
   history?: LegalActionHistoryDTO[];
   isLate: boolean;
   createdAt: string;

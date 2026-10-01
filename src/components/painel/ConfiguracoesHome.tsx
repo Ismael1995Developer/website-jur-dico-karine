@@ -24,6 +24,7 @@ import {
 } from "@/lib/config/options";
 import type { LegalActionStageDTO } from "@/lib/acoes/types";
 import type { TagDTO } from "@/lib/tags/types";
+import { formatDateTimeBR } from "@/lib/datas";
 
 export default function ConfiguracoesHome() {
   return (
@@ -474,9 +475,7 @@ function MetaAdsCard() {
           {!loading && (
             <p className="text-xs text-gray-400 mt-0.5">
               Última sincronização:{" "}
-              {lastSyncedAt
-                ? new Date(lastSyncedAt).toLocaleString("pt-BR")
-                : "nunca"}
+              {lastSyncedAt ? formatDateTimeBR(lastSyncedAt) : "nunca"}
             </p>
           )}
         </div>
@@ -706,7 +705,7 @@ function GoogleCard() {
               {status.lastSyncError
                 ? `Falha na última leitura: ${status.lastSyncError}`
                 : status.lastSyncedAt
-                  ? `Última leitura: ${new Date(status.lastSyncedAt).toLocaleString("pt-BR")}`
+                  ? `Última leitura: ${formatDateTimeBR(status.lastSyncedAt)}`
                   : "Ainda não sincronizado."}
             </p>
           )}

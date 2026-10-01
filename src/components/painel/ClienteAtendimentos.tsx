@@ -5,10 +5,7 @@ import Link from "next/link";
 import { ClipboardList, Plus } from "lucide-react";
 import { AREA_LABELS } from "@/lib/processos/labels";
 import type { AttendanceListResult } from "@/lib/atendimentos/types";
-
-function fmtDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("pt-BR", { dateStyle: "short" });
-}
+import { formatInstantDateBR } from "@/lib/datas";
 
 export default function ClienteAtendimentos({
   clienteId,
@@ -62,7 +59,7 @@ export default function ClienteAtendimentos({
                 </span>
               </span>
               <span className="text-xs text-gray-600 shrink-0">
-                {fmtDate(a.createdAt)}
+                {formatInstantDateBR(a.createdAt)}
               </span>
             </li>
           ))}

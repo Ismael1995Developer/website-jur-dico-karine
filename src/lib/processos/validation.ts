@@ -12,6 +12,7 @@ import {
   HEARING_TYPES,
 } from "./types";
 import { parseMoneyInput } from "@/lib/money";
+import { parseDateTimeInput } from "@/lib/datas";
 import { BRAZILIAN_STATES } from "@/data/br-locations";
 
 const BRAZILIAN_STATE_CODES = new Set(
@@ -68,6 +69,18 @@ const optDate = z.preprocess(
     .refine((v) => !Number.isNaN(new Date(v).getTime()), "Data inválida")
     .optional(),
 );
+
+/** Data + hora obrigatórias (audiência): o valor do `datetime-local`
+ * ("2026-09-30T14:30", hora de São Paulo) ou ISO com fuso — o MESMO parser
+ * da gravação (src/lib/datas.ts), então o que passa aqui sempre grava. */
+const requiredDateTime = (msg: string) =>
+  z.preprocess(
+    (v) => (v == null ? "" : v),
+    z
+      .string()
+      .min(1, msg)
+      .refine((v) => parseDateTimeInput(v) !== null, "Data/hora inválida"),
+  );
 
 /* ----------------------------- Processo ----------------------------- */
 
@@ -132,7 +145,7 @@ export const updateDeadlineSchema = z.object({
 /* ---------------------------- Audiência ----------------------------- */
 
 export const createHearingSchema = z.object({
-  date: requiredDate("Informe a data da audiência"),
+  date: requiredDateTime("Informe a data da audiência"),
   type: z.enum(HEARING_TYPES),
   location: optStr(180),
   court: optStr(180),

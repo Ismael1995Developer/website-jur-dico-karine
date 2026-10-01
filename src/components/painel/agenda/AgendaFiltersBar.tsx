@@ -18,6 +18,7 @@ import {
 import { fetchActiveUsers, type BasicUser } from "./pickers";
 import { Button } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/Select";
+import { BrDateInput } from "@/components/ui/BrDateInput";
 
 const selectCls =
   "rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-700 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30";
@@ -56,17 +57,15 @@ export function AgendaFiltersBar({
             className={`${selectCls} w-full pl-8`}
           />
         </div>
-        <input
-          type="date"
+        <BrDateInput
           value={filters.from}
-          onChange={(e) => set("from", e.target.value)}
+          onChange={(value) => set("from", value)}
           className={selectCls}
           aria-label="De"
         />
-        <input
-          type="date"
+        <BrDateInput
           value={filters.to}
-          onChange={(e) => set("to", e.target.value)}
+          onChange={(value) => set("to", value)}
           className={selectCls}
           aria-label="Até"
         />

@@ -18,6 +18,7 @@ import {
   DOCUMENT_TYPE_BADGE,
 } from "@/lib/documentos/labels";
 import type { TemplateDTO, GeneratedDocDTO } from "@/lib/documentos/types";
+import { formatInstantDateBR } from "@/lib/datas";
 
 export default function DocumentosHome() {
   const [templates, setTemplates] = useState<TemplateDTO[] | null>(null);
@@ -201,7 +202,7 @@ export default function DocumentosHome() {
                   <p className="text-xs text-gray-400 truncate">
                     {d.clientName ?? "—"}
                     {d.processNumber ? ` · ${d.processNumber}` : ""} ·{" "}
-                    {new Date(d.createdAt).toLocaleDateString("pt-BR")}
+                    {formatInstantDateBR(d.createdAt)}
                   </p>
                 </div>
                 <div className="flex items-center gap-1">

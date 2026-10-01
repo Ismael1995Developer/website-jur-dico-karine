@@ -11,7 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import type { MonthlyCommercialPoint } from "@/lib/dashboard/executive-repository";
-import { MONTHS_PT } from "./DashboardPeriodFilter";
+import { formatMonthYearBR } from "@/lib/datas";
 
 const CLIENTES_COLOR = "#2563eb"; // blue-600 — validado (ver skill dataviz)
 const CONTRATOS_COLOR = "#059669"; // emerald-600
@@ -45,7 +45,8 @@ export default function CommercialChart({
   data: MonthlyCommercialPoint[];
 }) {
   const chartData = data.map((point) => ({
-    label: `${MONTHS_PT[point.month - 1].slice(0, 3)}/${String(point.year).slice(2)}`,
+    // Eixo mensal no padrão brasileiro MM/AAAA (ex.: 09/2026).
+    label: formatMonthYearBR({ year: point.year, month: point.month }),
     "Novos clientes": point.novosClientes,
     "Contratos fechados": point.contratosFechados,
   }));

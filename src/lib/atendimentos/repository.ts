@@ -4,11 +4,10 @@
  * (processo/honorários) já criados pelos respectivos módulos.
  *
  * Fase 1.2 — `tenantId` explícito (ver client-repository.ts para o mesmo
- * padrão): `string` nas rotas migradas (src/app/api/painel/atendimentos/**),
- * `string | null` em `createAttendance` porque também é chamada por
- * `src/lib/atendimentos/wizard.ts` (ainda não migrado, `null` preserva o
- * comportamento atual — pendência registrada em docs/legispro/
- * FASE_1_2_EXECUCAO.md).
+ * padrão): `string` nas rotas migradas (src/app/api/painel/atendimentos/**).
+ * `createAttendance` ainda aceita `string | null` por compatibilidade de
+ * assinatura, mas nenhum chamador passa `null` desde que o wizard passou a
+ * receber o tenant da rota (Workflow Rodada 1).
  */
 
 import { prisma } from "@/lib/prisma";
@@ -87,11 +86,14 @@ export async function listAttendances(
   };
 }
 
+/** `db` opcional: a abertura de caso (src/lib/casos) lê o atendimento DENTRO
+ * da própria transação. */
 export async function getAttendance(
   id: number,
   tenantId: string,
+  db: PrismaClient | Prisma.TransactionClient = prisma,
 ): Promise<AttendanceDTO | null> {
-  const a = await prisma.attendance.findFirst({
+  const a = await db.attendance.findFirst({
     where: { id, tenantId },
     include: relInclude,
   });
@@ -155,12 +157,22 @@ export class AttendanceCrossTenantError extends Error {
   status = 404;
 }
 
+/** Atendimento que originou caso(s) jurídico(s) — `handleApiError` → 409. */
+export class AttendanceConflictError extends Error {
+  status = 409;
+}
+
 /**
  * BUG-015: exclusão era um `delete` puro, sem nenhuma trilha — dado jurídico
  * apagado sem registrar quem/quando/o quê. Snapshot mínimo (nunca as
  * respostas do checklist, que podem conter dado sensível) + delete na
  * mesma transação, para nunca existir um "apagou mas não conseguiu
  * auditar" nem um "audit de algo que não foi apagado de verdade".
+ *
+ * Workflow jurídico: atendimento que abriu caso (WorkflowInstance) NUNCA é
+ * apagado fisicamente — o caso guarda a origem. Checagem dentro da mesma
+ * transação do delete; o FK RESTRICT de WorkflowInstance.attendanceId é a
+ * última barreira contra corrida. Atendimento sem caso segue como antes.
  */
 export async function deleteAttendance(
   id: number,
@@ -174,6 +186,14 @@ export async function deleteAttendance(
   if (!existing) return;
 
   await prisma.$transaction(async (tx) => {
+    const cases = await tx.workflowInstance.count({
+      where: { attendanceId: id },
+    });
+    if (cases > 0) {
+      throw new AttendanceConflictError(
+        "Este atendimento originou caso(s) jurídico(s) e não pode ser excluído.",
+      );
+    }
     if (actorId) {
       await recordAudit(
         {

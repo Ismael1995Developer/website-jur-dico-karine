@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { formatInstantDateBR } from "@/lib/datas";
 
 export const metadata: Metadata = {
   title: "Política de Privacidade - Dra. Karine Paulino",
@@ -18,7 +19,7 @@ export default function PrivacidadePage() {
         <div className="prose prose-lg max-w-none">
           <p className="text-gray-600 mb-6">
             <strong>Última atualização:</strong>{" "}
-            {new Date().toLocaleDateString("pt-BR")}
+            {formatInstantDateBR(new Date())}
           </p>
 
           <h2 className="text-2xl font-bold text-gray-900 mt-8 mb-4">

@@ -1,8 +1,22 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { runInTransaction, type DbClient } from "@/lib/db-transaction";
 import { saoPauloDateRange } from "@/lib/dashboard/date";
+import {
+  dateOnlyRange,
+  isPastDateOnly,
+  saoPauloDateKey,
+  startOfDateOnlyDay,
+} from "@/lib/datas";
 import { recordAudit } from "@/lib/audit";
 import { parseBrazilDate } from "@/lib/acordos/status";
+import { CaseError } from "@/lib/casos/errors";
+import {
+  ACTIVE_CHECKLIST_ITEM,
+  planChecklistSync,
+  syncLegalActionChecklist,
+  type ChecklistPlanGuard,
+} from "./checklist-sync";
 import type {
   LegalActionCreateInput,
   LegalActionFilters,
@@ -35,7 +49,11 @@ const actionInclude = {
   process: { select: { processNumber: true } },
   responsible: { select: { name: true } },
   stage: true,
-  checklist: { orderBy: { position: "asc" as const } },
+  // Lista operacional: item removido (remoção lógica) fica só no histórico.
+  checklist: {
+    where: ACTIVE_CHECKLIST_ITEM,
+    orderBy: [{ position: "asc" as const }, { id: "asc" as const }],
+  },
   documents: { select: { id: true, title: true } },
 } satisfies Prisma.LegalActionInclude;
 
@@ -77,11 +95,16 @@ function toDTO(action: ActionWithRelations): LegalActionDTO {
       title: item.title,
       completed: item.completed,
       position: item.position,
+      required: item.required,
+      completedAt: item.completedAt?.toISOString() ?? null,
+      completedById: item.completedById,
     })),
     documents: action.documents,
+    workflowInstanceId: action.workflowInstanceId ?? null,
+    // Prazo da ação é DIA CIVIL: atrasada só a partir do dia seguinte em SP
+    // (antes, `dueDate < agora` marcava atraso ao meio-dia do vencimento).
     isLate:
-      !!action.dueDate &&
-      action.dueDate.getTime() < Date.now() &&
+      isPastDateOnly(action.dueDate) &&
       !TERMINAL_STAGE_KEYS.includes(action.stage.key),
     createdAt: action.createdAt.toISOString(),
     updatedAt: action.updatedAt.toISOString(),
@@ -100,10 +123,11 @@ function buildWhere(filters: LegalActionFilters): Prisma.LegalActionWhereInput {
     where.createdAt = saoPauloDateRange(filters.createdFrom, filters.createdTo);
   }
   if (filters.dueFrom || filters.dueTo) {
-    where.dueDate = saoPauloDateRange(filters.dueFrom, filters.dueTo);
+    where.dueDate = dateOnlyRange(filters.dueFrom, filters.dueTo);
   }
   if (filters.overdue) {
-    where.dueDate = { lt: new Date() };
+    // Mesma regra do `isLate`: dia civil do prazo antes de hoje em SP.
+    where.dueDate = { lt: startOfDateOnlyDay(saoPauloDateKey()) };
     where.stage = { key: { notIn: TERMINAL_STAGE_KEYS } };
   }
   if (filters.q) {
@@ -151,17 +175,18 @@ export async function listLegalActions(
 }
 
 async function assertRelations(
+  db: DbClient,
   clientId: number,
   processId?: number | null,
   stageId?: number | null,
 ) {
-  const client = await prisma.client.findUnique({
+  const client = await db.client.findUnique({
     where: { id: clientId },
     select: { id: true },
   });
   if (!client) throw new LegalActionError("Cliente não encontrado", 404);
   if (processId) {
-    const process = await prisma.process.findFirst({
+    const process = await db.process.findFirst({
       where: { id: processId, clientId },
       select: { id: true },
     });
@@ -171,7 +196,7 @@ async function assertRelations(
       );
   }
   if (stageId) {
-    const stage = await prisma.legalActionStage.findFirst({
+    const stage = await db.legalActionStage.findFirst({
       where: { id: stageId, active: true },
       select: { id: true },
     });
@@ -179,10 +204,66 @@ async function assertRelations(
   }
 }
 
+/* `db` opcional nas funções abaixo: com o `prisma` padrão o comportamento é
+ * exatamente o de antes (transação própria); com um TransactionClient, tudo
+ * roda dentro da transação do chamador — preparação para os efeitos do
+ * workflow (Rodadas 2B/4) criarem/editarem tarefas atomicamente. */
+
+/*
+ * Tarefa do workflow (workflowInstanceId preenchido): as operações genéricas
+ * (Kanban, edição, exclusão) continuam valendo para o trabalho do dia a dia —
+ * etapas não terminais, notas, prazo, responsável (delegação), marcar item
+ * do checklist — mas NÃO podem concluir/cancelar a tarefa, mudar cliente ou
+ * processo (vêm do caso), apagá-la ou relaxar o checklist obrigatório. Isso
+ * é do caso (src/lib/casos). Ação avulsa (workflowInstanceId nulo) segue
+ * exatamente como antes.
+ */
+const workflowTaskManaged = (actionId: number, what: string) =>
+  new CaseError(
+    "WORKFLOW_TASK_MANAGED",
+    `A ação #${actionId} é tarefa de um caso do workflow: ${what}.`,
+    { actionId },
+  );
+
+const isWorkflowTask = (action: { workflowInstanceId?: number | null }) =>
+  action.workflowInstanceId != null;
+
+/** Item obrigatório (ativo) de tarefa do workflow não pode ser removido nem
+ * virar opcional — contornaria a trava de conclusão. Itens opcionais e itens
+ * novos continuam livres. */
+export function requiredChecklistGuard(actionId: number): ChecklistPlanGuard {
+  return (plan, existing) => {
+    const required = new Set(
+      existing
+        .filter((item) => item.removedAt === null && item.required)
+        .map((item) => item.id),
+    );
+    const removed = plan.removeIds.filter((id) => required.has(id));
+    const relaxed = plan.updates
+      .filter((u) => required.has(u.id) && u.data.required === false)
+      .map((u) => u.id);
+    if (removed.length > 0 || relaxed.length > 0) {
+      throw workflowTaskManaged(
+        actionId,
+        "item obrigatório do checklist não pode ser removido nem virar opcional",
+      );
+    }
+  };
+}
+
+/** Só para a camada de casos (CREATE_TASK) — nunca vem do payload HTTP: o
+ * schema público de criação não tem workflowInstanceId. */
+export interface LegalActionInternalOptions {
+  workflowInstanceId?: number | null;
+  /** Etapa inicial por key (padrão: NOVA). */
+  stageKey?: string;
+}
+
 export async function getLegalAction(
   id: number,
+  db: DbClient = prisma,
 ): Promise<LegalActionDTO | null> {
-  const action = await prisma.legalAction.findUnique({
+  const action = await db.legalAction.findUnique({
     where: { id },
     include: {
       ...actionInclude,
@@ -209,21 +290,36 @@ export async function getLegalAction(
   };
 }
 
+/** `actorId` nulo = criação pelo SISTEMA (ex.: tarefa do workflow nascida de
+ * um sinal sem usuário). */
 export async function createLegalAction(
   input: LegalActionCreateInput,
-  actorId: number,
+  actorId: number | null,
+  db: DbClient = prisma,
+  internal: LegalActionInternalOptions = {},
 ): Promise<LegalActionDTO> {
   let stageId = input.stageId;
   if (!stageId) {
     stageId = (
-      await prisma.legalActionStage.findFirst({ where: { key: "NOVA" } })
+      await db.legalActionStage.findFirst({
+        where: { key: internal.stageKey ?? "NOVA" },
+      })
     )?.id;
   }
   if (!stageId)
     throw new LegalActionError("A etapa inicial do Kanban não foi configurada");
-  await assertRelations(input.clientId, input.processId, stageId);
+  await assertRelations(db, input.clientId, input.processId, stageId);
 
-  const id = await prisma.$transaction(async (tx) => {
+  // Mesmas regras do checklist incremental (completedAt/completedById de
+  // itens que já nascem concluídos) — sem nada existente, o plano só cria.
+  const { creates: checklist } = planChecklistSync(
+    [],
+    input.checklist,
+    [],
+    actorId,
+  );
+
+  const id = await runInTransaction(db, async (tx) => {
     const action = await tx.legalAction.create({
       data: {
         title: input.title,
@@ -239,13 +335,9 @@ export async function createLegalAction(
         dueDate: input.dueDate ? parseBrazilDate(input.dueDate) : null,
         description: input.description ?? null,
         notes: input.notes ?? null,
+        workflowInstanceId: internal.workflowInstanceId ?? null,
         createdById: actorId,
-        checklist: {
-          create: input.checklist.map((item, position) => ({
-            ...item,
-            position,
-          })),
-        },
+        checklist: { create: checklist },
         documents: { connect: input.documentIds.map((id) => ({ id })) },
       },
     });
@@ -268,7 +360,7 @@ export async function createLegalAction(
     );
     return action.id;
   });
-  const result = await getLegalAction(id);
+  const result = await getLegalAction(id, db);
   if (!result) throw new LegalActionError("Ação não encontrada", 404);
   return result;
 }
@@ -277,15 +369,28 @@ export async function updateLegalAction(
   id: number,
   input: LegalActionUpdateInput,
   actorId: number,
+  db: DbClient = prisma,
 ): Promise<LegalActionDTO> {
-  const existing = await prisma.legalAction.findUnique({ where: { id } });
+  const existing = await db.legalAction.findUnique({ where: { id } });
   if (!existing) throw new LegalActionError("Ação não encontrada", 404);
+  const workflowTask = isWorkflowTask(existing);
+  if (workflowTask) {
+    if (input.clientId !== undefined && input.clientId !== existing.clientId) {
+      throw workflowTaskManaged(id, "o cliente vem do caso");
+    }
+    if (
+      input.processId !== undefined &&
+      (input.processId ?? null) !== existing.processId
+    ) {
+      throw workflowTaskManaged(id, "o processo vem do caso");
+    }
+  }
   const clientId = input.clientId ?? existing.clientId;
   const processId =
     input.processId === undefined ? existing.processId : input.processId;
-  await assertRelations(clientId, processId);
+  await assertRelations(db, clientId, processId);
 
-  await prisma.$transaction(async (tx) => {
+  await runInTransaction(db, async (tx) => {
     const data: Prisma.LegalActionUpdateInput = {
       ...(input.title !== undefined && { title: input.title }),
       ...(input.actionType !== undefined && { actionType: input.actionType }),
@@ -322,18 +427,21 @@ export async function updateLegalAction(
       }),
     };
     await tx.legalAction.update({ where: { id }, data });
-    if (input.checklist !== undefined) {
-      await tx.legalActionChecklistItem.deleteMany({ where: { actionId: id } });
-      if (input.checklist.length) {
-        await tx.legalActionChecklistItem.createMany({
-          data: input.checklist.map((item, position) => ({
-            actionId: id,
-            title: item.title,
-            completed: item.completed,
-            position,
-          })),
-        });
-      }
+    // Incremental (checklist-sync.ts): preserva ids e só remove — de forma
+    // lógica, sem DELETE — o que vier em `checklistRemovedIds`.
+    if (
+      input.checklist !== undefined ||
+      input.checklistRemovedIds !== undefined
+    ) {
+      await syncLegalActionChecklist(
+        tx,
+        id,
+        input.checklist ?? [],
+        input.checklistRemovedIds ?? [],
+        actorId,
+        new Date(),
+        workflowTask ? requiredChecklistGuard(id) : undefined,
+      );
     }
     await recordAudit(
       {
@@ -346,7 +454,7 @@ export async function updateLegalAction(
       tx,
     );
   });
-  const result = await getLegalAction(id);
+  const result = await getLegalAction(id, db);
   if (!result) throw new LegalActionError("Ação não encontrada", 404);
   return result;
 }
@@ -355,12 +463,27 @@ export async function moveLegalAction(
   id: number,
   stageId: number,
   actorId: number,
+  db: DbClient = prisma,
 ): Promise<LegalActionDTO> {
-  const existing = await prisma.legalAction.findUnique({ where: { id } });
+  const existing = await db.legalAction.findUnique({ where: { id } });
   if (!existing) throw new LegalActionError("Ação não encontrada", 404);
-  await assertRelations(existing.clientId, existing.processId, stageId);
+  await assertRelations(db, existing.clientId, existing.processId, stageId);
+  if (isWorkflowTask(existing) && existing.stageId !== stageId) {
+    // Entre etapas não terminais pode; entrar ou sair de CONCLUIDA/CANCELADA,
+    // só pelo caso (conclusão da tarefa / COMPLETE_TASK).
+    const stages = await db.legalActionStage.findMany({
+      where: { id: { in: [existing.stageId, stageId] } },
+      select: { key: true },
+    });
+    if (stages.some((stage) => TERMINAL_STAGE_KEYS.includes(stage.key))) {
+      throw workflowTaskManaged(
+        id,
+        "conclusão e cancelamento são feitos pelo caso",
+      );
+    }
+  }
   if (existing.stageId !== stageId) {
-    await prisma.$transaction(async (tx) => {
+    await runInTransaction(db, async (tx) => {
       await tx.legalAction.update({ where: { id }, data: { stageId } });
       await tx.legalActionStageHistory.create({
         data: {
@@ -382,15 +505,25 @@ export async function moveLegalAction(
       );
     });
   }
-  const result = await getLegalAction(id);
+  const result = await getLegalAction(id, db);
   if (!result) throw new LegalActionError("Ação não encontrada", 404);
   return result;
 }
 
-export async function deleteLegalAction(id: number, actorId: number) {
-  const existing = await prisma.legalAction.findUnique({ where: { id } });
+export async function deleteLegalAction(
+  id: number,
+  actorId: number,
+  db: DbClient = prisma,
+) {
+  const existing = await db.legalAction.findUnique({ where: { id } });
   if (!existing) throw new LegalActionError("Ação não encontrada", 404);
-  await prisma.$transaction(async (tx) => {
+  if (isWorkflowTask(existing)) {
+    throw workflowTaskManaged(
+      id,
+      "não pode ser excluída (é histórico do caso)",
+    );
+  }
+  await runInTransaction(db, async (tx) => {
     await recordAudit(
       {
         actorId,

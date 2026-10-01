@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/Select";
 import { formatBRL } from "@/lib/financeiro/labels";
 import type { FeeConfigurationDTO, FeeKind } from "@/lib/processos/fee-types";
 import type { ContractualFeeBase } from "@/lib/processos/fee-repository";
+import { BrDateInput } from "@/components/ui/BrDateInput";
 
 const KIND_LABELS: Record<FeeKind, string> = {
   percentual: "Percentual sobre o valor da causa",
@@ -222,10 +223,9 @@ export default function ProcessoHonorarios({
                 <span className="mb-1 block text-xs text-gray-500">
                   Data inicial
                 </span>
-                <input
-                  type="date"
+                <BrDateInput
                   value={recurringStartDate}
-                  onChange={(e) => setRecurringStartDate(e.target.value)}
+                  onChange={(value) => setRecurringStartDate(value)}
                   className={inputClass}
                 />
               </label>

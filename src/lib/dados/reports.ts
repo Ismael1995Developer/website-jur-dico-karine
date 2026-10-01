@@ -6,6 +6,7 @@
 import ExcelJS from "exceljs";
 import type { DataImportRow } from "@prisma/client";
 import type { EntityAdapter } from "./types";
+import { formatDateTimeBR } from "@/lib/datas";
 import { workbookToBuffer } from "./workbook";
 
 export async function buildErrorReportWorkbook(
@@ -95,8 +96,9 @@ export async function buildSummaryReportWorkbook(
     ["Sem alteração / ignorados", batch.skippedRows],
     ["Linhas com erro", batch.errorRows],
     ["Responsável pela importação", userName ?? "—"],
-    ["Início", batch.startedAt ? batch.startedAt.toLocaleString("pt-BR") : "—"],
-    ["Fim", batch.finishedAt ? batch.finishedAt.toLocaleString("pt-BR") : "—"],
+    // Hora de São Paulo (planilha montada no servidor, que roda em UTC).
+    ["Início", formatDateTimeBR(batch.startedAt)],
+    ["Fim", formatDateTimeBR(batch.finishedAt)],
     [
       "Duração",
       durationMs != null ? `${(durationMs / 1000).toFixed(1)} s` : "—",

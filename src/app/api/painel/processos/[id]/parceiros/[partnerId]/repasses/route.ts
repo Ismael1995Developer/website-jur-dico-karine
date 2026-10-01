@@ -4,6 +4,7 @@ import { requireTenantPermission } from "@/lib/tenant/context";
 import { handleApiError, parsePositiveId } from "@/lib/api";
 import { createPartnerPayout } from "@/lib/parceiros/repository";
 import { parseMoneyInput } from "@/lib/money";
+import { dateOnlyKey } from "@/lib/datas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ const payoutSchema = z.object({
   dueDate: z
     .string()
     .min(1, "Informe o vencimento")
-    .refine((v) => !Number.isNaN(Date.parse(v)), "Data inválida"),
+    .refine((v) => dateOnlyKey(v) !== null, "Data inválida"),
   notes: z.string().trim().max(2000).optional(),
 });
 

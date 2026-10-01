@@ -21,6 +21,7 @@ import ClienteAtendimentos from "./ClienteAtendimentos";
 import AcoesBoard from "./AcoesBoard";
 import AcordosList from "./AcordosList";
 import ClienteAgenda from "./ClienteAgenda";
+import { formatDateBR } from "@/lib/datas";
 
 const CLIENT_TABS = [
   ["cadastro", "Cadastro"],
@@ -48,12 +49,6 @@ const GENDER_LABELS: Record<string, string> = {
   F: "Feminino",
   O: "Outro",
 };
-
-function formatBirth(v: string | null): string | null {
-  if (!v) return null;
-  const [y, m, d] = v.split("-");
-  return y && m && d ? `${d}/${m}/${y}` : v;
-}
 
 function composeAddress(c: ClientDTO): string | null {
   const line1 = [c.address, c.number].filter(Boolean).join(", ");
@@ -279,7 +274,10 @@ export default function ClienteDetail({
           {client.type === "PF" && (
             <Card title="Dados pessoais">
               <Item label="RG" value={client.rg} />
-              <Item label="Nascimento" value={formatBirth(client.birthDate)} />
+              <Item
+                label="Nascimento"
+                value={client.birthDate ? formatDateBR(client.birthDate) : null}
+              />
               <Item
                 label="Sexo"
                 value={client.gender ? GENDER_LABELS[client.gender] : null}

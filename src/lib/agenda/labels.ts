@@ -3,6 +3,8 @@
  * Prioridade reaproveita `PRIORITY_LABELS`/`PRIORITY_CLASS` de processos.
  */
 
+import { formatDateBR, formatDateTimeBR } from "@/lib/datas";
+
 export const AGENDA_CATEGORIES = [
   "PRAZO",
   "AUDIENCIA",
@@ -104,4 +106,11 @@ export function reminderOffsetLabel(minutes: number): string {
   if (minutes % 1440 === 0) return `${minutes / 1440} dia(s) antes`;
   if (minutes % 60 === 0) return `${minutes / 60} hora(s) antes`;
   return `${minutes} minuto(s) antes`;
+}
+
+/** "Quando" de avisos e lembretes por e-mail: dia inteiro → "30/09/2026";
+ * com hora → "30/09/2026 14:30" em São Paulo. Montado no SERVIDOR (UTC em
+ * produção) — `toLocaleString` sem fuso mandava a hora +3h. */
+export function agendaWhenLabel(start: Date, allDay: boolean): string {
+  return allDay ? formatDateBR(start) : formatDateTimeBR(start);
 }

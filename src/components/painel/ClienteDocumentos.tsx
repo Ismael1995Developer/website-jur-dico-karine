@@ -9,10 +9,7 @@ import {
   DOCUMENT_TYPE_BADGE,
 } from "@/lib/documentos/labels";
 import type { GeneratedDocListResult } from "@/lib/documentos/types";
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("pt-BR", { dateStyle: "short" });
-}
+import { formatInstantDateBR } from "@/lib/datas";
 
 export default function ClienteDocumentos({
   clienteId,
@@ -65,7 +62,9 @@ export default function ClienteDocumentos({
                 {d.title}
               </button>
               <span className="flex items-center gap-2 shrink-0 text-xs">
-                <span className="text-gray-600">{formatDate(d.createdAt)}</span>
+                <span className="text-gray-600">
+                  {formatInstantDateBR(d.createdAt)}
+                </span>
                 <span
                   className={`px-2 py-0.5 rounded-full font-medium ${DOCUMENT_TYPE_BADGE[d.type]}`}
                 >

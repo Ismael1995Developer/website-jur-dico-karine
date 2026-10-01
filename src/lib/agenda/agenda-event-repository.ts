@@ -14,7 +14,11 @@ import {
   type CalendarEventInput,
 } from "@/lib/integracoes/google";
 import { notifyAgendaEvent, type AgendaEventNotice } from "./notify";
-import { AGENDA_CATEGORY_LABELS, type AgendaCategory } from "./labels";
+import {
+  AGENDA_CATEGORY_LABELS,
+  agendaWhenLabel,
+  type AgendaCategory,
+} from "./labels";
 import { syncReminders, cancelReminders } from "./reminder-repository";
 import type {
   CreateAgendaEventInput,
@@ -112,12 +116,6 @@ async function pushToGoogle(
   }
 }
 
-function whenLabel(start: Date, allDay: boolean): string {
-  return allDay
-    ? start.toLocaleDateString("pt-BR")
-    : start.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-}
-
 export async function createAgendaEvent(
   input: CreateAgendaEventInput,
   createdById: number,
@@ -181,7 +179,7 @@ export async function createAgendaEvent(
   await notifyAgendaEvent({
     kind: NOTICE_KIND[input.category] ?? "outro",
     title: input.title,
-    whenLabel: whenLabel(start, input.allDay),
+    whenLabel: agendaWhenLabel(start, input.allDay),
     clientName: null,
     location: updated.location,
     extraTo: [updated.responsible?.email],

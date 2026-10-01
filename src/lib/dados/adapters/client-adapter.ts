@@ -42,6 +42,7 @@ import type {
 } from "../types";
 import { zodErrors } from "../zod-helpers";
 import type { z } from "zod";
+import { formatInstantDateBR } from "@/lib/datas";
 
 const TYPE_OPTIONS = [
   { value: "PF", label: "Pessoa Física" },
@@ -610,7 +611,7 @@ export const clientAdapter: EntityAdapter<
       dependents: record.dependents,
       isActive: record.isActive ? "Sim" : "Não",
       notes: record.notes ?? "",
-      createdAt: formatBrDate(record.createdAt),
+      createdAt: formatInstantDateBR(record.createdAt, ""),
     };
   },
 };

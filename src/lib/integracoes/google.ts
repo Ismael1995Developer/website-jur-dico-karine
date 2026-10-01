@@ -316,6 +316,7 @@ export interface CalendarEventInput {
 
 /** Data YYYY-MM-DD no fuso de São Paulo (evita deslocar o dia por UTC). */
 function ymdInSaoPaulo(d: Date): string {
+  // eslint-disable-next-line no-restricted-syntax -- técnico: data YYYY-MM-DD de evento de dia inteiro enviada à API do Google, não é data exibida.
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: TIME_ZONE,
     year: "numeric",

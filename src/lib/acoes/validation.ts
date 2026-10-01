@@ -32,6 +32,16 @@ export const ACTION_PRIORITIES = [
 const checklistItem = z.object({
   title: z.string().trim().min(1, "Descreva o item").max(255),
   completed: z.boolean().default(false),
+  /** Obrigatório para concluir a etapa. Omitido = default do banco (true) na
+   * criação, e "não mexer" na edição. */
+  required: z.boolean().optional(),
+});
+
+/** Na edição, `id` identifica um item JÁ existente — atualizado no lugar,
+ * preservando o id. Sem `id` é item novo (ou, para payloads antigos sem ids,
+ * casado por título com um item existente — ver checklist-sync.ts). */
+const checklistItemUpdate = checklistItem.extend({
+  id: z.number().int().positive().optional(),
 });
 
 export const legalActionFiltersSchema = z.object({
@@ -79,6 +89,21 @@ export const updateLegalActionSchema = createLegalActionSchema
     dueDate: optionalDate.nullable().optional(),
     description: optionalText(4000).nullable().optional(),
     notes: optionalText(2000).nullable().optional(),
+    // Sem `.default()` de propósito: no Zod 4 o default do create sobrevive
+    // ao `.partial()`, e um PATCH parcial (ex.: marcar um item do checklist
+    // no detalhe) chegava com `priority: "normal"`/`documentIds: []`/
+    // `checklist: []`, resetando a prioridade e desvinculando documentos.
+    // Omitido agora = "não mexer".
+    priority: z.enum(ACTION_PRIORITIES).optional(),
+    documentIds: z.array(z.number().int().positive()).max(50).optional(),
+    checklist: z.array(checklistItemUpdate).max(50).optional(),
+    /** Remoção EXPLÍCITA (e lógica: a linha fica no histórico) de itens do
+     * checklist — item ausente de `checklist` nunca é removido
+     * implicitamente. Id já removido ou inexistente é ignorado (idempotente). */
+    checklistRemovedIds: z
+      .array(z.number().int().positive())
+      .max(50)
+      .optional(),
   });
 
 export const moveLegalActionSchema = z.object({
@@ -105,6 +130,7 @@ export const updateLegalActionStageSchema = createLegalActionStageSchema
 export type LegalActionFilters = z.infer<typeof legalActionFiltersSchema>;
 export type LegalActionCreateInput = z.infer<typeof createLegalActionSchema>;
 export type LegalActionUpdateInput = z.infer<typeof updateLegalActionSchema>;
+export type LegalActionChecklistItemInput = z.infer<typeof checklistItemUpdate>;
 export type LegalActionStageCreateInput = z.infer<
   typeof createLegalActionStageSchema
 >;

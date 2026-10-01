@@ -12,21 +12,7 @@ import {
 } from "recharts";
 import { formatBRL } from "@/lib/financeiro/labels";
 import type { RevenueSeriesPoint } from "@/lib/rentabilidade/types";
-
-const MONTHS_SHORT = [
-  "Jan",
-  "Fev",
-  "Mar",
-  "Abr",
-  "Mai",
-  "Jun",
-  "Jul",
-  "Ago",
-  "Set",
-  "Out",
-  "Nov",
-  "Dez",
-];
+import { formatMonthYearBR } from "@/lib/datas";
 
 // Mesma paleta validada de RevenueChart (ver skill dataviz) + violeta para
 // sucumbência, consistente com o resumo financeiro do Acordo.
@@ -68,7 +54,8 @@ export default function RevenueSeriesChart({
   data: RevenueSeriesPoint[];
 }) {
   const chartData = data.map((p) => ({
-    label: `${MONTHS_SHORT[p.month - 1]}/${String(p.year).slice(2)}`,
+    // Eixo mensal no padrão brasileiro MM/AAAA (ex.: 09/2026).
+    label: formatMonthYearBR({ year: p.year, month: p.month }),
     Honorários: p.honorarios,
     Sucumbência: p.sucumbencia,
   }));

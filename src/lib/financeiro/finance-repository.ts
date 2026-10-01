@@ -9,12 +9,9 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { parseBrazilDate } from "@/lib/acordos/status";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
-import {
-  saoPauloDateRange,
-  startOfToday as startOfSaoPauloToday,
-} from "@/lib/dashboard/date";
+import { dateOnlyRange } from "@/lib/datas";
 import type { FinancialEntry, Prisma, PrismaClient } from "@prisma/client";
-import { computeEntryStatus } from "./entry-status";
+import { computeEntryStatus, overdueDueDateLimit } from "./entry-status";
 import { generateInstallments } from "./installments";
 import {
   nonPartnerPayoutExpenseWhere,
@@ -85,11 +82,9 @@ function toEntryDTO(e: EntryWithRels, now = new Date()): EntryDTO {
   };
 }
 
-function startOfToday(): Date {
-  return startOfSaoPauloToday();
-}
-
-/** Traduz o status derivado em condições de query (paidAt/dueDate). */
+/** Traduz o status derivado em condições de query (paidAt/dueDate). O limite
+ * de vencido é o de `computeEntryStatus` (dia civil de hoje em SP), para o
+ * filtro nunca discordar do selo da linha. */
 function statusWhere(status?: string): Prisma.FinancialEntryWhereInput {
   if (status === "cancelado") return { canceledAt: { not: null } };
   if (status === "aberto") {
@@ -97,9 +92,17 @@ function statusWhere(status?: string): Prisma.FinancialEntryWhereInput {
   }
   if (status === "pago") return { canceledAt: null, paidAt: { not: null } };
   if (status === "pendente")
-    return { canceledAt: null, paidAt: null, dueDate: { gte: startOfToday() } };
+    return {
+      canceledAt: null,
+      paidAt: null,
+      dueDate: { gte: overdueDueDateLimit() },
+    };
   if (status === "vencido")
-    return { canceledAt: null, paidAt: null, dueDate: { lt: startOfToday() } };
+    return {
+      canceledAt: null,
+      paidAt: null,
+      dueDate: { lt: overdueDueDateLimit() },
+    };
   return {};
 }
 
@@ -187,10 +190,12 @@ async function computePeriodSummary(
   from?: string,
   to?: string,
 ): Promise<FinancePeriodSummary> {
-  const range = saoPauloDateRange(from, to);
+  // Vencimento é date-only: faixa por DIA CIVIL (inclui o legado 00:00Z do
+  // dia 1º, que a faixa em meia-noite de SP jogava no mês anterior).
+  const range = dateOnlyRange(from, to);
   const hasRange = Object.keys(range).length > 0;
   const dueDate = hasRange ? range : undefined;
-  const today = startOfToday();
+  const overdueLimit = overdueDueDateLimit();
 
   const [receitas, despesas] = await Promise.all([
     prisma.financialEntry.findMany({
@@ -236,7 +241,7 @@ async function computePeriodSummary(
     result.parceiros += parceiros;
     result.previsto += liquido;
     if (entry.paidAt) result.recebido += liquido;
-    else if (entry.dueDate.getTime() < today.getTime())
+    else if (entry.dueDate.getTime() < overdueLimit.getTime())
       result.atrasado += liquido;
     else result.aReceber += liquido;
   }
@@ -265,7 +270,8 @@ export async function listEntries(
   if (filters.type) where.type = filters.type;
   if (filters.clientId) where.clientId = filters.clientId;
   if (filters.from || filters.to) {
-    const period = saoPauloDateRange(filters.from, filters.to);
+    // Vencimento e data de pagamento são date-only: faixa por dia civil.
+    const period = dateOnlyRange(filters.from, filters.to);
     if (filters.status === "pago") where.paidAt = period;
     else where.dueDate = period;
   }

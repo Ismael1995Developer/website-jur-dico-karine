@@ -166,6 +166,14 @@ model User {
   sessionsInvalidatedAt DateTime?
   lastLoginAt           DateTime?
 
+  /// Inscrição na OAB de usuário INTERNO que é advogado (ex.: Karine). Ambos
+  /// opcionais — nem todo User é advogado. Advogado parceiro/externo NÃO é
+  /// User: continua em `Lawyer.oab`. Nomes alinhados a `LAWYER_CONFIG`
+  /// (src/config/lawyer.ts, que ainda guarda a OAB fixa do escritório — não
+  /// migrada automaticamente para cá).
+  oabNumber String?
+  oabState  String? // UF da seccional (ex.: RS)
+
   // LegisPro — Fase 1.1: vínculo com tenant(s) via membership (nunca FK direta)
   tenantMemberships TenantMembership[]
 
@@ -231,6 +239,20 @@ model User {
   // ERP — Rentabilidade / Marketing
   createdMarketingInvestments MarketingInvestment[] @relation("MarketingInvestmentCreatedBy")
   triggeredMarketingSyncs     MarketingSyncLog[]    @relation("MarketingSyncTriggeredBy")
+
+  // ERP — checklist de ações e prazos (preparação do workflow jurídico)
+  completedChecklistItems LegalActionChecklistItem[] @relation("ChecklistItemCompletedBy")
+  removedChecklistItems   LegalActionChecklistItem[] @relation("ChecklistItemRemovedBy")
+  confirmedFatalDeadlines Deadline[]                 @relation("DeadlineFatalConfirmedBy")
+  canceledDeadlines       Deadline[]                 @relation("DeadlineCanceledBy")
+
+  // ERP — motor de workflow jurídico (fundação)
+  publishedWorkflowDefinitions WorkflowDefinition[] @relation("WorkflowDefinitionPublishedBy")
+  closedWorkflowInstances      WorkflowInstance[]   @relation("WorkflowInstanceClosedBy")
+  workflowTransitions          WorkflowTransition[] @relation("WorkflowTransitionActor")
+  createdJudicialEvents        JudicialEvent[]      @relation("JudicialEventCreatedBy")
+  caseAssignments              CaseAssignment[]     @relation("CaseAssignmentUser")
+  createdCaseAssignments       CaseAssignment[]     @relation("CaseAssignmentCreatedBy")
 
   @@index([status])
   @@index([roleId])
@@ -678,6 +700,10 @@ model Client {
   // ERP — recebimentos do cliente (valor repassado, não é receita do escritório)
   caseReceipts ClientCaseReceipt[]
 
+  // Workflow jurídico — casos (WorkflowInstance) do cliente. Vínculo
+  // obrigatório desde o nascimento do caso, antes mesmo de existir Process.
+  workflowInstances WorkflowInstance[]
+
   @@unique([tenantId, externalCode])
   @@index([type, isActive])
   @@index([name])
@@ -761,6 +787,12 @@ model Process {
   // ERP — recebimentos do cliente originados de acordos deste processo
   clientCaseReceipts ClientCaseReceipt[]
 
+  // Workflow jurídico — casos/subfluxos que referenciam este processo (no
+  // máximo UM caso raiz, ver WorkflowInstance.rootProcessId) e eventos
+  // judiciais registrados para ele.
+  workflowInstances WorkflowInstance[]
+  judicialEvents    JudicialEvent[]
+
   @@unique([tenantId, externalCode])
   @@index([clientId])
   @@index([status])
@@ -800,6 +832,14 @@ model Contract {
 
   signedAt DateTime
   notes    String?
+
+  /// Forma da assinatura: FISICA | DIGITAL. Nulo em contratos anteriores a
+  /// este campo (forma desconhecida — nunca inferida).
+  signatureMethod String?
+  /// Chave de idempotência da confirmação de assinatura (Rodada 4: repetir a
+  /// mesma confirmação nunca cria um segundo contrato). Nula em registros
+  /// antigos; UNIQUE ignora NULLs no PostgreSQL.
+  requestKey      String? @unique
 
   // Automação disparada por este contrato — no máximo 1 de cada (idempotência
   // garantida por unique constraint, não por checagem de aplicação).
@@ -846,12 +886,55 @@ model Deadline {
   syncStatus       String?
   syncError        String?
 
+  // ---- Workflow jurídico (preparação — nenhum comportamento usa ainda) ----
+  // Todos opcionais ou com default: prazos antigos continuam exatamente como
+  // eram, e o status derivado não olha para estes campos. `dueDate` segue
+  // sendo a ÚNICA data definitiva do prazo (Agenda, status, ordenação) —
+  // inclusive do prazo fatal; não existe segunda data "definitiva".
+
+  /// INTERNO | JUDICIAL. Nulo = prazo legado, nunca classificado (não inferir).
+  kind               String?
+  /// Onde o prazo nasceu: MANUAL | WORKFLOW | API. Todo prazo existente foi
+  /// criado à mão pela ficha do processo, daí o default.
+  origin             String    @default("MANUAL")
+  /// Data da intimação que abriu a contagem (prazo JUDICIAL).
+  intimationAt       DateTime?
+  /// Regra de contagem aplicada (ex.: CLT_DIAS_UTEIS) e quantos dias foram
+  /// considerados — guardados para auditar como a data foi obtida.
+  countingRule       String?
+  countDays          Int?
+  /// Data que o SISTEMA calculou/sugeriu antes da confirmação humana. Só
+  /// auditoria/comparação — nunca definitiva; pode diferir de `dueDate`
+  /// quando o usuário corrigiu a sugestão. Sugestão ainda não confirmada vive
+  /// no estado do workflow, não como Deadline rascunho.
+  suggestedDueDate   DateTime?
+  /// `dueDate` é prazo fatal/preclusivo. Só é gravado true já com a
+  /// confirmação humana — CHECK Deadline_fatal_confirmation_check:
+  /// isFatal=true ⇔ fatalConfirmedAt e fatalConfirmedById preenchidos;
+  /// isFatal=false ⇔ ambos nulos. Legados: false.
+  isFatal            Boolean   @default(false)
+  fatalConfirmedAt   DateTime?
+  fatalConfirmedById Int?
+  /// RESTRICT (não SET NULL): "quem confirmou" é trilha de auditoria — e um
+  /// SET NULL violaria o CHECK acima ao excluir o usuário.
+  fatalConfirmedBy   User?     @relation("DeadlineFatalConfirmedBy", fields: [fatalConfirmedById], references: [id], onDelete: Restrict)
+  /// Data interna desejável (meta do escritório, antes da fatal).
+  internalTargetDate DateTime?
+  /// Cancelamento (prazo deixou de existir — ex.: acordo, despacho revogado)
+  /// sem apagar a linha. Nulo = não cancelado.
+  canceledAt         DateTime?
+  canceledById       Int?
+  canceledBy         User?     @relation("DeadlineCanceledBy", fields: [canceledById], references: [id], onDelete: SetNull)
+  cancelReason       String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   reminders Reminder[]
 
   @@index([processId])
+  // Também atende a futura consulta de urgência (isFatal + abertos por
+  // dueDate) enquanto não houver query real que justifique índice composto.
   @@index([dueDate])
   @@index([responsibleId])
 }
@@ -875,6 +958,11 @@ model Hearing {
   priority String    @default("normal") // baixa | normal | alta | urgente
   endDate  DateTime?
   allDay   Boolean   @default(false)
+
+  /// Onde a audiência nasceu: MANUAL | WORKFLOW | API. Toda audiência
+  /// existente foi cadastrada à mão, daí o default (sem mudança de
+  /// comportamento — nenhum código lê este campo ainda).
+  origin String @default("MANUAL")
 
   // Sincronização com o Google Agenda (evita duplicar no re-sync).
   googleEventId    String?
@@ -1102,6 +1190,11 @@ model Attendance {
   createdBy   User?    @relation("AttendanceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  // Workflow jurídico — casos abertos a partir deste atendimento (0..N; cada
+  // caso é independente). Atendimento com caso não pode ser excluído
+  // fisicamente (ver deleteAttendance + FK RESTRICT).
+  workflowInstances WorkflowInstance[]
 
   @@index([clientId])
   @@index([area])
@@ -1482,6 +1575,10 @@ model Lawyer {
 
   participations ProcessPartnerLawyer[]
 
+  // Workflow jurídico — papéis operacionais em casos (ex.: EXECUTOR externo).
+  // NÃO é participação financeira: essa continua em ProcessPartnerLawyer.
+  caseAssignments CaseAssignment[]
+
   @@index([active])
   @@index([tenantId])
   @@index([name])
@@ -1785,6 +1882,14 @@ model LegalAction {
   contractId Int?      @unique
   contract   Contract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
 
+  // Workflow jurídico — quando preenchido, esta ação é uma TAREFA (unidade de
+  // trabalho humano) do caso; o caso em si é a WorkflowInstance. Nulo = ação
+  // avulsa/legada, que continua funcionando exatamente como antes.
+  // `responsibleId` segue sendo sempre um User (responsável operacional no
+  // sistema) — executor externo (Lawyer) fica em CaseAssignment, de propósito.
+  workflowInstanceId Int?
+  workflowInstance   WorkflowInstance? @relation(fields: [workflowInstanceId], references: [id], onDelete: Restrict)
+
   createdById Int?
   createdBy   User? @relation("LegalActionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
@@ -1803,17 +1908,39 @@ model LegalAction {
   @@index([tenantId])
   // Dashboard executivo: ações cadastradas por período.
   @@index([createdAt])
+  @@index([workflowInstanceId])
 }
 
+/// Item de checklist de uma ação. Atualizado de forma INCREMENTAL (ver
+/// src/lib/acoes/checklist-sync.ts): a linha preserva o id entre salvamentos
+/// e só sai da lista por pedido explícito — nunca "apaga tudo e recria".
+/// Remoção é LÓGICA (removedAt/removedById): a linha fica no banco como
+/// histórico, e as listas operacionais filtram `removedAt: null`.
 model LegalActionChecklistItem {
-  id        Int         @id @default(autoincrement())
-  actionId  Int
-  action    LegalAction @relation(fields: [actionId], references: [id], onDelete: Cascade)
-  title     String
-  completed Boolean     @default(false)
-  position  Int         @default(0)
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  id            Int         @id @default(autoincrement())
+  actionId      Int
+  action        LegalAction @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  title         String
+  completed     Boolean     @default(false)
+  position      Int         @default(0)
+  /// Obrigatório para concluir a etapa (ex.: DOCUMENTOS só conclui quando
+  /// todos os `required` estão concluídos; opcionais não bloqueiam). Default
+  /// true: itens existentes já eram apresentados como "necessários para
+  /// concluir a ação".
+  required      Boolean     @default(true)
+  /// Preenchidos na transição false → true e limpos na volta. Itens legados
+  /// já concluídos antes deste campo ficam com NULL (data real desconhecida).
+  completedAt   DateTime?
+  completedById Int?
+  completedBy   User?       @relation("ChecklistItemCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
+  /// Remoção lógica. Preenchidos quando o item é removido do checklist; o
+  /// sync nunca os limpa (item removido não "ressuscita"), e a conclusão
+  /// anterior (completedAt/completedById) é preservada.
+  removedAt     DateTime?
+  removedById   Int?
+  removedBy     User?       @relation("ChecklistItemRemovedBy", fields: [removedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 
   @@index([actionId, position])
 }
@@ -1952,4 +2079,276 @@ model DataExportBatch {
   @@index([entityType, createdAt])
   @@index([userId, createdAt])
   @@index([tenantId])
+}
+
+// ============================================================================
+// Motor de Workflow Jurídico — fundação (Rodada 1)
+//
+// Nenhum destes 6 models tem tenantId, DE PROPÓSITO: o Sistema Karine não é
+// um SaaS multi-tenant — a camada tenant existente é compatibilidade legada e
+// não é ampliada aqui. Nenhum código da aplicação usa estes models ainda
+// (motor/decide/dispatch = Rodada 2+). Vocabulários em String seguem o padrão
+// do schema (sem enum Prisma). As poucas regras que o Prisma não expressa
+// (CHECKs e a imutabilidade de versão publicada) estão em SQL manual no fim
+// da migration `workflow_foundation`.
+// ============================================================================
+
+/// Template de workflow + versão (ex.: key "trabalhista", version 1). Versão
+/// fora de DRAFT (PUBLISHED/RETIRED) tem o conteúdo imutável — trigger no
+/// banco (WorkflowDefinition_immutable) além da regra de aplicação — e não
+/// pode ser apagada nem voltar a DRAFT. Instâncias apontam sempre para a
+/// versão exata com que nasceram.
+model WorkflowDefinition {
+  id      Int    @id @default(autoincrement())
+  key     String // identificador estável do template (ex.: trabalhista)
+  area    String // mesmas áreas de Process (civil | trabalhista | ...)
+  name    String
+  version Int
+  status  String @default("DRAFT") // DRAFT | PUBLISHED | RETIRED (CHECK)
+
+  /// Grafo do template (nós, opções, efeitos) — formato definido pelo motor.
+  definition    Json
+  /// Hash do `definition` canônico — obrigatório fora de DRAFT (CHECK).
+  checksum      String?
+  /// Versão do motor para a qual o `definition` foi escrito.
+  engineVersion Int     @default(1)
+
+  publishedAt   DateTime?
+  publishedById Int?
+  publishedBy   User?     @relation("WorkflowDefinitionPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  instances WorkflowInstance[]
+
+  @@unique([key, version])
+  @@index([status])
+}
+
+/// Caso jurídico completo (futuro card do quadro). Nasce no Atendimento
+/// ("Abrir caso"), ANTES de existir Process: `clientId` é obrigatório desde o
+/// nascimento; `processId` só é preenchido quando o contrato é assinado e o
+/// pré-processo é criado (Rodada 4). Subfluxos futuros (perícia, recurso) são
+/// instâncias filhas via `parentInstanceId`.
+model WorkflowInstance {
+  id Int @id @default(autoincrement())
+
+  definitionId Int
+  definition   WorkflowDefinition @relation(fields: [definitionId], references: [id], onDelete: Restrict)
+
+  clientId Int
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Restrict)
+
+  /// Atendimento de origem — opcional e NÃO único: um atendimento pode abrir
+  /// vários casos independentes.
+  attendanceId Int?
+  attendance   Attendance? @relation(fields: [attendanceId], references: [id], onDelete: Restrict)
+
+  processId Int?
+  process   Process? @relation(fields: [processId], references: [id], onDelete: Restrict)
+
+  /// Espelho de `processId` preenchido SÓ no caso raiz (parentInstanceId
+  /// nulo) e sempre nulo em subfluxos. O UNIQUE garante "no máximo um caso
+  /// raiz por Process" sem índice parcial; subfluxos podem referenciar
+  /// qualquer processo (inclusive o do pai). Consistência com
+  /// processId/parentInstanceId garantida por CHECK
+  /// (WorkflowInstance_root_process_check) — a aplicação grava os dois juntos.
+  rootProcessId Int? @unique
+
+  parentInstanceId Int?
+  parentInstance   WorkflowInstance?  @relation("WorkflowSubflows", fields: [parentInstanceId], references: [id], onDelete: Restrict)
+  subflows         WorkflowInstance[] @relation("WorkflowSubflows")
+  /// Tipo do subfluxo (ex.: PERICIA, RECURSO). Nulo se e só se caso raiz (CHECK).
+  subflowKey       String?
+  /// Ordinal entre irmãos do mesmo subfluxo (2º recurso = 2). 1 na raiz.
+  sequence         Int                @default(1)
+
+  status         String   @default("ACTIVE") // ACTIVE | PAUSED | CLOSED | CANCELED
+  currentNodeKey String
+  boardColumn    String
+  nodeEnteredAt  DateTime @default(now())
+  /// Quantas vezes o nó atual já foi visitado (laços, ex.: revisão/elaboração).
+  nodeVisit      Int      @default(1)
+  context        Json     @default("{}")
+  /// Trava otimista: cada transição incrementa; escrita com versão velha falha.
+  lockVersion    Int      @default(0)
+  /// Como o caso começou: ATTENDANCE | MANUAL | CONTRACT | MIGRATION | SUBFLOW
+  startedVia     String
+
+  /// Idempotência do START do caso RAIZ: chave estável gerada pela borda (UUID
+  /// da ação "Abrir caso", `migration:{source}:{sourceId}`...). NÃO é o
+  /// atendimento (um atendimento abre vários casos). Nula em subfluxos (já
+  /// protegidos pelo ledger SPAWN_SUBFLOW). O hash da intenção fica nos
+  /// metadados da transição START (`__workflow.startRequestHash`).
+  startRequestKey String? @unique
+
+  // Encerramento
+  closedAt    DateTime?
+  closedById  Int?
+  closedBy    User?     @relation("WorkflowInstanceClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+  closeReason String? // código (ex.: ACORDO, SENTENCA_TRANSITADA, DESISTENCIA)
+  closeNote   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transitions           WorkflowTransition[]
+  effects               WorkflowEffect[]
+  assignments           CaseAssignment[]
+  tasks                 LegalAction[]
+  appliedJudicialEvents JudicialEvent[]      @relation("JudicialEventAppliedInstance")
+
+  // Também cobre as buscas por parentInstanceId (prefixo do índice).
+  @@unique([parentInstanceId, subflowKey, sequence])
+  @@index([clientId])
+  @@index([attendanceId])
+  @@index([processId])
+  @@index([definitionId])
+  // Quadro: casos ativos por coluna (status sozinho usa o prefixo).
+  @@index([status, boardColumn])
+}
+
+/// Histórico do workflow — append-oriented (a aplicação nunca edita nem apaga;
+/// sem updatedAt de propósito). Idempotência futura do dispatch: o mesmo
+/// sinal (signalKey) aplicado duas vezes à mesma instância esbarra no UNIQUE
+/// [instanceId, signalKey].
+model WorkflowTransition {
+  id Int @id @default(autoincrement())
+
+  instanceId Int
+  instance   WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Restrict)
+
+  signalType  String // tipo do sinal do motor (START | DECISION_ANSWERED | SUBFLOW_ENDED | ...) ou AUTO
+  signalKey   String // chave de idempotência do sinal
+  fromNodeKey String? // nulo no START
+  toNodeKey   String
+  optionKey   String?
+  otherText   String? // texto livre quando a opção escolhida é "Outro"
+  note        String?
+  payload     Json?
+
+  judicialEventId Int?
+  judicialEvent   JudicialEvent? @relation(fields: [judicialEventId], references: [id], onDelete: Restrict)
+
+  actorId Int?
+  actor   User?  @relation("WorkflowTransitionActor", fields: [actorId], references: [id], onDelete: SetNull)
+  source  String // USER | SYSTEM | API | MIGRATION
+
+  createdAt DateTime @default(now())
+
+  effects WorkflowEffect[]
+
+  @@unique([instanceId, signalKey])
+  @@index([instanceId, createdAt])
+}
+
+/// Ledger de efeitos do motor (criar tarefa/prazo/audiência/lembrete...).
+/// UNIQUE [instanceId, effectKey] impede aplicar o mesmo efeito duas vezes
+/// (effectKey determinístico, ex.: "ELABORAR_INICIAL#1:task"). O alvo
+/// (targetType/targetId) é polimórfico — mesmo padrão de AuditLog/
+/// EntityReminder, sem FK real.
+model WorkflowEffect {
+  id Int @id @default(autoincrement())
+
+  instanceId Int
+  instance   WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Restrict)
+
+  transitionId Int
+  transition   WorkflowTransition @relation(fields: [transitionId], references: [id], onDelete: Restrict)
+
+  effectKey  String
+  kind       String // CREATE_TASK | CREATE_DEADLINE | CREATE_HEARING | CREATE_REMINDER | ...
+  targetType String? // LegalAction | Deadline | Hearing | EntityReminder | ...
+  targetId   Int?
+
+  createdAt DateTime @default(now())
+
+  @@unique([instanceId, effectKey])
+  @@index([transitionId])
+}
+
+/// Evento judicial de um processo (intimação, sentença, laudo...). Hoje só
+/// entrada MANUAL; a ingestão por API (DJEN/DataJud) usará os mesmos campos
+/// depois. `dedupeKey` (única por processo) torna o registro idempotente.
+/// Triagem: PENDING → APPLIED (virou transição em `appliedInstance`) ou
+/// DISMISSED (com `reviewNote`).
+model JudicialEvent {
+  id Int @id @default(autoincrement())
+
+  processId Int
+  process   Process @relation(fields: [processId], references: [id], onDelete: Restrict)
+
+  type       String // INTIMACAO | SENTENCA | AUDIENCIA_DESIGNADA | LAUDO | ...
+  source     String  @default("MANUAL") // MANUAL | API
+  provider   String? // DJEN | DATAJUD | ... (nulo quando MANUAL)
+  externalId String? // id do evento no provedor
+  dedupeKey  String
+
+  occurredAt   DateTime
+  intimationAt DateTime?
+  payload      Json?
+  rawText      String?
+
+  status     String  @default("PENDING") // PENDING | APPLIED | DISMISSED
+  reviewNote String?
+
+  appliedInstanceId Int?
+  appliedInstance   WorkflowInstance? @relation("JudicialEventAppliedInstance", fields: [appliedInstanceId], references: [id], onDelete: Restrict)
+  appliedAt         DateTime?
+
+  createdById Int?
+  createdBy   User?    @relation("JudicialEventCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  transitions WorkflowTransition[]
+
+  @@unique([processId, dedupeKey])
+  @@index([processId, occurredAt])
+  @@index([status])
+}
+
+/// Papel operacional de uma pessoa num CASO — ligado à WorkflowInstance, não
+/// ao Process (os papéis já existem antes do processo). Papéis: TITULAR |
+/// PROCESSUAL | EXECUTOR (CHECK). Parceiro FINANCEIRO não é papel daqui —
+/// continua em ProcessPartnerLawyer.
+///
+/// Pessoa: exatamente um de `userId` (usuário interno) ou `lawyerId` (advogado
+/// externo de Configurações) — CHECK. User e Lawyer não são equivalentes.
+///
+/// Histórico: nunca sobrescrever. Troca = encerrar o vigente (endedAt +
+/// activeSlot = NULL) e criar outro. `activeSlot` =
+/// "<workflowInstanceId>:<role>" enquanto vigente; o UNIQUE nele garante no
+/// máximo UM vínculo ativo por caso + papel sem índice parcial, e o CHECK
+/// (CaseAssignment_active_slot_check) impede slot fora do formato ou slot
+/// preenchido em vínculo encerrado.
+model CaseAssignment {
+  id Int @id @default(autoincrement())
+
+  workflowInstanceId Int
+  workflowInstance   WorkflowInstance @relation(fields: [workflowInstanceId], references: [id], onDelete: Restrict)
+
+  role String // TITULAR | PROCESSUAL | EXECUTOR
+
+  userId   Int?
+  user     User?   @relation("CaseAssignmentUser", fields: [userId], references: [id], onDelete: Restrict)
+  lawyerId Int?
+  lawyer   Lawyer? @relation(fields: [lawyerId], references: [id], onDelete: Restrict)
+
+  activeSlot String? @unique
+
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+  reason    String?
+
+  createdById Int?
+  createdBy   User?    @relation("CaseAssignmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([workflowInstanceId, role])
+  // "Meus casos" (usuário interno) e casos de um parceiro externo.
+  @@index([userId])
+  @@index([lawyerId])
 }

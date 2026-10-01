@@ -12,6 +12,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import { isPastDateOnly } from "@/lib/datas";
 import { processSel, agendaEventInclude } from "./repository-shared";
 import {
   deadlineStatusToKanban,
@@ -84,7 +85,8 @@ export async function getKanbanItems(): Promise<KanbanCardItem[]> {
       clientName: d.process.client?.name ?? null,
       responsibleId: d.responsibleId,
       responsibleName: d.responsible?.name ?? null,
-      isLate: !d.completedAt && d.dueDate.getTime() < now.getTime(),
+      // Prazo é dia civil: atrasado só a partir do dia seguinte em SP.
+      isLate: !d.completedAt && isPastDateOnly(d.dueDate, now),
     })),
     ...hearings.map((h) => ({
       kind: "audiencia" as const,
@@ -135,9 +137,12 @@ export async function getKanbanItems(): Promise<KanbanCardItem[]> {
       clientName: e.client?.name ?? e.process?.client?.name ?? null,
       responsibleId: e.responsibleId,
       responsibleName: e.responsible?.name ?? null,
+      // Dia inteiro é dia civil; evento com hora é instante.
       isLate:
         !["CONCLUIDO", "CANCELADO"].includes(e.status) &&
-        e.start.getTime() < now.getTime(),
+        (e.allDay
+          ? isPastDateOnly(e.start, now)
+          : e.start.getTime() < now.getTime()),
     })),
   ];
 

@@ -7,7 +7,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { getMailer, escapeHtml } from "@/lib/email/mailer";
-import { reminderOffsetLabel } from "./labels";
+import { formatDateBR, formatDateTimeBR } from "@/lib/datas";
+import { agendaWhenLabel, reminderOffsetLabel } from "./labels";
 import {
   computeScheduledFor,
   shouldSendReminder,
@@ -113,7 +114,8 @@ async function resolveReminder(
     if (!d) return null;
     return {
       title: `Prazo: ${d.title}`,
-      whenLabel: d.dueDate.toLocaleDateString("pt-BR"),
+      // Vencimento do prazo é date-only (dia civil).
+      whenLabel: formatDateBR(d.dueDate),
       startAt: d.dueDate,
       status: d.completedAt ? "CONCLUIDO" : "PENDENTE",
       terminalStatuses: TERMINAL_STATUSES.deadline,
@@ -132,10 +134,8 @@ async function resolveReminder(
     if (!h) return null;
     return {
       title: `Audiência: ${h.type}`,
-      whenLabel: h.date.toLocaleString("pt-BR", {
-        dateStyle: "short",
-        timeStyle: "short",
-      }),
+      // Instante: hora de São Paulo, nunca a do servidor (UTC em produção).
+      whenLabel: formatDateTimeBR(h.date),
       startAt: h.date,
       status: h.status,
       terminalStatuses: TERMINAL_STATUSES.hearing,
@@ -149,7 +149,8 @@ async function resolveReminder(
     const start = new Date(`${b.preferredDate}T${b.preferredTime}:00-03:00`);
     return {
       title: `Agendamento: ${b.clientName}`,
-      whenLabel: `${b.preferredDate} às ${b.preferredTime}`,
+      // Dia civil escolhido ("YYYY-MM-DD") exibido como DD/MM/AAAA.
+      whenLabel: `${formatDateBR(b.preferredDate)} às ${b.preferredTime}`,
       startAt: start,
       status: b.status,
       terminalStatuses: TERMINAL_STATUSES.booking,
@@ -173,12 +174,7 @@ async function resolveReminder(
     ];
     return {
       title: e.title,
-      whenLabel: e.allDay
-        ? e.start.toLocaleDateString("pt-BR")
-        : e.start.toLocaleString("pt-BR", {
-            dateStyle: "short",
-            timeStyle: "short",
-          }),
+      whenLabel: agendaWhenLabel(e.start, e.allDay),
       startAt: e.start,
       status: e.status,
       terminalStatuses: TERMINAL_STATUSES.agendaEvent,

@@ -7,6 +7,7 @@ import remarkGfm from "remark-gfm";
 import { getPublishedPostBySlug, getRelatedPosts } from "@/lib/blog";
 import BlogSidebar from "@/components/BlogSidebar";
 import { generateSEOMetadata } from "@/components/SEO";
+import { formatInstantDateBR } from "@/lib/datas";
 
 // Posts são criados em runtime (banco) — renderização dinâmica.
 export const dynamic = "force-dynamic";
@@ -46,7 +47,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   }
 
   const relatedPosts = await getRelatedPosts(post.slug, post.category, 3);
-  const formattedDate = new Date(post.date).toLocaleDateString("pt-BR");
+  const formattedDate = formatInstantDateBR(post.date, post.date);
 
   return (
     <div className="min-h-screen bg-gray-50">

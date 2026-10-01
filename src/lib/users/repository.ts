@@ -617,6 +617,19 @@ export interface CascadeContentSummary {
 
 /** Erro específico de "tem conteúdo que seria apagado junto" — carrega as
  * contagens para a UI oferecer a transferência ao invés de só barrar. */
+async function assertNoCaseAssignments(
+  db: Pick<Prisma.TransactionClient, "caseAssignment">,
+  userId: number,
+): Promise<void> {
+  const count = await db.caseAssignment.count({ where: { userId } });
+  if (count > 0) {
+    throw new UserRepositoryError(
+      "Este usuário já foi responsável (titular, processual ou executor) em casos jurídicos — esse histórico não pode ser apagado. Desative o usuário em vez de excluí-lo.",
+      409,
+    );
+  }
+}
+
 export class UserHasContentError extends UserRepositoryError {
   constructor(public content: CascadeContentSummary) {
     super(
@@ -702,6 +715,12 @@ export async function deleteUser(
     }
   }
 
+  // Workflow jurídico: CaseAssignment.userId é RESTRICT de propósito — o
+  // histórico de responsáveis dos casos nunca é apagado. Quem já foi
+  // TITULAR/PROCESSUAL/EXECUTOR (vigente ou não) só pode ser desativado.
+  // Checado antes (mensagem clara) e de novo na transação (corrida).
+  await assertNoCaseAssignments(prisma, id);
+
   const content = await getCascadeContentSummary(id);
   const hasContent = content.posts + content.leadNotes > 0;
 
@@ -736,6 +755,7 @@ export async function deleteUser(
   // dado — só passa a exigir que o delete tenha realmente acontecido antes
   // de registrar que aconteceu.
   await prisma.$transaction(async (tx) => {
+    await assertNoCaseAssignments(tx, id);
     if (transferContentToUserId && hasContent) {
       await tx.post.updateMany({
         where: { authorId: id },
@@ -793,6 +813,18 @@ const TRANSFERABLE: Record<
   attendances: { model: "attendance", field: "createdById" },
 };
 
+/**
+ * Filtro extra por item. `actions`: só ações AVULSAS — tarefa do workflow
+ * (workflowInstanceId preenchido) segue o CaseAssignment do caso, e
+ * transferir caso é operação própria da camada de casos (não mexe em
+ * CaseAssignment aqui).
+ */
+const TRANSFER_EXTRA_WHERE: Partial<
+  Record<keyof typeof TRANSFERABLE, Record<string, unknown>>
+> = {
+  actions: { workflowInstanceId: null },
+};
+
 /** Transferência de responsabilidade (Épico 37/38) — transacional. */
 export async function transferResponsibilities(
   fromUserId: number,
@@ -826,7 +858,7 @@ export async function transferResponsibilities(
           }) => Promise<{ count: number }>;
         }
       ).updateMany({
-        where: { [field]: fromUserId },
+        where: { [field]: fromUserId, ...TRANSFER_EXTRA_WHERE[item] },
         data: { [field]: toUserId },
       });
       result[item] = updateResult.count;

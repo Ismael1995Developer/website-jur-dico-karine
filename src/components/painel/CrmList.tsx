@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Flame, Search, Bot, ChevronLeft, ChevronRight } from "lucide-react";
 import { FilterSelect } from "@/components/ui/Select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { formatDateTimeBR } from "@/lib/datas";
 
 interface LeadRow {
   id: number;
@@ -51,13 +52,6 @@ const STATUS_LABEL: Record<string, string> = {
   GANHO: "Ganho",
   PERDIDO: "Perdido",
 };
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
-}
 
 export default function CrmList() {
   const [data, setData] = useState<ApiResp | null>(null);
@@ -253,7 +247,7 @@ export default function CrmList() {
                       {STATUS_LABEL[lead.status] || lead.status}
                     </td>
                     <td className="px-4 py-3 text-gray-500">
-                      {formatDate(lead.lastSeenAt)}
+                      {formatDateTimeBR(lead.lastSeenAt)}
                     </td>
                   </tr>
                 ))}

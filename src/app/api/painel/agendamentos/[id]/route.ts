@@ -14,6 +14,7 @@ import {
   syncBooking,
   removeBookingEvent,
 } from "@/lib/agenda/google-sync";
+import { formatDateBR } from "@/lib/datas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,11 +30,6 @@ function escapeHtml(input: string) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
-}
-
-function formatDateBR(isoDate: string) {
-  const [y, m, d] = isoDate.split("-");
-  return y && m && d ? `${d}/${m}/${y}` : isoDate;
 }
 
 async function buildScopeContext(

@@ -14,6 +14,8 @@ import {
   Mail,
 } from "lucide-react";
 import type { AgendaItem } from "@/lib/agenda/repository";
+import { agendaItemDayKey } from "@/lib/agenda/filters";
+import { formatLongDateBR, formatTimeBR } from "@/lib/datas";
 
 const KIND_LABEL: Record<AgendaItem["kind"], string> = {
   prazo: "Prazo",
@@ -30,30 +32,6 @@ const KIND_CHIP: Record<AgendaItem["kind"], string> = {
   google_event: "bg-sky-100 text-sky-700",
   agenda_event: "bg-indigo-100 text-indigo-700",
 };
-
-function toLocalDate(iso: string): Date {
-  if (!iso.includes("T")) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, (m ?? 1) - 1, d ?? 1);
-  }
-  return new Date(iso);
-}
-
-function fullDay(iso: string): string {
-  return toLocalDate(iso).toLocaleDateString("pt-BR", {
-    weekday: "long",
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-  });
-}
-
-function hm(iso: string): string {
-  return toLocalDate(iso).toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 
 function Field({
   icon: Icon,
@@ -86,8 +64,8 @@ export function EventDetailModal({
   const timeText = allDay
     ? "Dia inteiro"
     : endDate
-      ? `${hm(item.date)} – ${hm(endDate)}`
-      : hm(item.date);
+      ? `${formatTimeBR(item.date)} – ${formatTimeBR(endDate)}`
+      : formatTimeBR(item.date);
 
   const modality =
     item.kind === "agendamento" ? item.modality : meetLink ? "online" : null;
@@ -122,7 +100,9 @@ export function EventDetailModal({
 
         <div className="p-6 space-y-3">
           <Field icon={Clock}>
-            <span className="capitalize">{fullDay(item.date)}</span>
+            <span className="capitalize">
+              {formatLongDateBR(agendaItemDayKey(item))}
+            </span>
             <span className="text-gray-400"> · {timeText}</span>
           </Field>
 

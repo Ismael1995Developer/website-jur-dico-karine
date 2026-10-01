@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2, Search, X } from "lucide-react";
@@ -23,6 +23,7 @@ import {
 } from "@/lib/financeiro/types";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/Select";
+import { BrDateInput } from "@/components/ui/BrDateInput";
 
 interface FormValues {
   type: EntryType;
@@ -70,6 +71,7 @@ export default function FinanceiroForm({
 
   const {
     register,
+    control,
     handleSubmit,
     watch,
     setError,
@@ -452,7 +454,23 @@ export default function FinanceiroForm({
           label={parcelar ? "Vencimento da 1ª parcela" : "Vencimento"}
           error={errors.dueDate?.message}
         >
-          <input {...register("dueDate")} type="date" className={inputClass} />
+          {/* DD/MM/AAAA na tela; o formulário guarda YYYY-MM-DD. */}
+          <Controller
+            control={control}
+            name="dueDate"
+            render={({ field }) => (
+              <BrDateInput
+                name={field.name}
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                aria-label={
+                  parcelar ? "Vencimento da 1ª parcela" : "Vencimento"
+                }
+                className={inputClass}
+              />
+            )}
+          />
         </Field>
 
         <Field label="Categoria" error={errors.category?.message}>

@@ -9,13 +9,23 @@ const user = vi.hoisted(() => ({
 const role = vi.hoisted(() => ({ findFirst: vi.fn() }));
 const post = vi.hoisted(() => ({ count: vi.fn(), updateMany: vi.fn() }));
 const leadNote = vi.hoisted(() => ({ count: vi.fn(), updateMany: vi.fn() }));
+const caseAssignment = vi.hoisted(() => ({ count: vi.fn() }));
+const legalAction = vi.hoisted(() => ({ updateMany: vi.fn() }));
 const $transaction = vi.hoisted(() =>
   vi.fn(async (cb: (tx: unknown) => unknown) =>
-    cb({ user, role, post, leadNote }),
+    cb({ user, role, post, leadNote, caseAssignment, legalAction }),
   ),
 );
 vi.mock("@/lib/prisma", () => ({
-  prisma: { user, role, post, leadNote, $transaction },
+  prisma: {
+    user,
+    role,
+    post,
+    leadNote,
+    caseAssignment,
+    legalAction,
+    $transaction,
+  },
 }));
 
 const recordAudit = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
@@ -26,8 +36,27 @@ import {
   deleteUser,
   resetUserPassword,
   revokeUserSessions,
+  transferResponsibilities,
   UserRepositoryError,
 } from "./repository";
+
+describe("transferResponsibilities — tarefas do workflow seguem o CaseAssignment", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("'actions' transfere só ações AVULSAS (workflowInstanceId nulo); CaseAssignment não é tocado", async () => {
+    user.findUnique.mockResolvedValueOnce({ id: 7, status: "ACTIVE" });
+    legalAction.updateMany.mockResolvedValueOnce({ count: 3 });
+
+    const result = await transferResponsibilities(5, 7, ["actions"], 1);
+
+    expect(legalAction.updateMany).toHaveBeenCalledWith({
+      where: { responsibleId: 5, workflowInstanceId: null },
+      data: { responsibleId: 7 },
+    });
+    expect(result).toEqual({ actions: 3 });
+    expect(caseAssignment.count).not.toHaveBeenCalled();
+  });
+});
 
 describe("changeOwnPassword — BUG-009 (troca obrigatória de senha) / BUG-022 (audit atômico)", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -48,7 +77,7 @@ describe("changeOwnPassword — BUG-009 (troca obrigatória de senha) / BUG-022 
     expect(data.passwordHash).not.toBe(currentHash); // foi re-hasheada
     expect(recordAudit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "PASSWORD_CHANGED_SELF" }),
-      { user, role, post, leadNote },
+      { user, role, post, leadNote, caseAssignment, legalAction },
     );
   });
 
@@ -96,7 +125,7 @@ describe("resetUserPassword / revokeUserSessions — BUG-022 (update + audit at�
     );
     expect(recordAudit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "PASSWORD_RESET", entityId: 5 }),
-      { user, role, post, leadNote },
+      { user, role, post, leadNote, caseAssignment, legalAction },
     );
   });
 
@@ -107,7 +136,7 @@ describe("resetUserPassword / revokeUserSessions — BUG-022 (update + audit at�
     expect($transaction).toHaveBeenCalledTimes(1);
     expect(recordAudit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "SESSIONS_REVOKED", entityId: 5 }),
-      { user, role, post, leadNote },
+      { user, role, post, leadNote, caseAssignment, legalAction },
     );
   });
 });
@@ -118,6 +147,42 @@ describe("deleteUser — BUG-022 (sem mais audit fantasma antes do delete)", () 
     role.findFirst.mockResolvedValue(null); // não é gestor ativo
     post.count.mockResolvedValue(0);
     leadNote.count.mockResolvedValue(0);
+    caseAssignment.count.mockResolvedValue(0);
+  });
+
+  it("usuário com histórico de responsável em caso jurídico ⇒ erro de domínio claro (409), sem transação e sem depender da FK", async () => {
+    user.findUnique.mockResolvedValueOnce({
+      id: 3,
+      name: "Fulano",
+      email: "fulano@x.com",
+      status: "INACTIVE",
+      roleId: null,
+    });
+    caseAssignment.count.mockResolvedValueOnce(2);
+
+    const error = await deleteUser(3, 10).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(UserRepositoryError);
+    expect((error as UserRepositoryError).status).toBe(409);
+    expect((error as Error).message).toMatch(/Desative o usuário/);
+    expect(caseAssignment.count).toHaveBeenCalledWith({ where: { userId: 3 } });
+    expect($transaction).not.toHaveBeenCalled();
+    expect(user.delete).not.toHaveBeenCalled();
+  });
+
+  it("vínculo criado entre a checagem e o delete ⇒ a transação checa de novo e recusa", async () => {
+    user.findUnique.mockResolvedValueOnce({
+      id: 3,
+      name: "Fulano",
+      email: "fulano@x.com",
+      status: "ACTIVE",
+      roleId: null,
+    });
+    caseAssignment.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+
+    await expect(deleteUser(3, 10)).rejects.toThrow(UserRepositoryError);
+    expect($transaction).toHaveBeenCalledTimes(1);
+    expect(user.delete).not.toHaveBeenCalled();
   });
 
   it("audita DEPOIS do delete, dentro da mesma transação — nunca audit sem o delete ter de fato acontecido", async () => {
@@ -148,7 +213,7 @@ describe("deleteUser — BUG-022 (sem mais audit fantasma antes do delete)", () 
           email: "fulano@x.com",
         }),
       }),
-      { user, role, post, leadNote },
+      { user, role, post, leadNote, caseAssignment, legalAction },
     );
   });
 

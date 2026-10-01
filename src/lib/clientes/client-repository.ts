@@ -160,6 +160,8 @@ export async function countClientDependents(
           legalActions: true,
           generatedDocuments: true,
           attendances: true,
+          // Workflow jurídico: caso pode existir sem atendimento (FK RESTRICT).
+          workflowInstances: true,
         },
       },
     },

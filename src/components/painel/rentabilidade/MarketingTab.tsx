@@ -17,6 +17,8 @@ import {
   formatPercentOrNA,
 } from "./format";
 import MetaCampaignsPanel from "./MetaCampaignsPanel";
+import { BrDateInput } from "@/components/ui/BrDateInput";
+import { formatDateBR, saoPauloDateKey } from "@/lib/datas";
 
 const inputClass =
   "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -31,12 +33,6 @@ interface InvestmentRow {
   createdByName: string | null;
 }
 
-function todayInput(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
-  }).format(new Date());
-}
-
 export default function MarketingTab({ query }: { query: string }) {
   const [investments, setInvestments] = useState<InvestmentRow[]>([]);
   const [channels, setChannels] = useState<ChannelPerformanceRow[]>([]);
@@ -48,8 +44,8 @@ export default function MarketingTab({ query }: { query: string }) {
 
   const [channel, setChannel] = useState<string>(MARKETING_CHANNELS[2]);
   const [campaign, setCampaign] = useState("");
-  const [startDate, setStartDate] = useState(todayInput);
-  const [endDate, setEndDate] = useState(todayInput);
+  const [startDate, setStartDate] = useState(() => saoPauloDateKey());
+  const [endDate, setEndDate] = useState(() => saoPauloDateKey());
   const [amount, setAmount] = useState(0);
   const [notes, setNotes] = useState("");
 
@@ -198,11 +194,10 @@ export default function MarketingTab({ query }: { query: string }) {
                 <span className="mb-1 block text-sm font-medium text-gray-700">
                   Data inicial *
                 </span>
-                <input
-                  type="date"
+                <BrDateInput
                   required
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  onChange={(value) => setStartDate(value)}
                   className={inputClass}
                 />
               </label>
@@ -210,11 +205,10 @@ export default function MarketingTab({ query }: { query: string }) {
                 <span className="mb-1 block text-sm font-medium text-gray-700">
                   Data final *
                 </span>
-                <input
-                  type="date"
+                <BrDateInput
                   required
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  onChange={(value) => setEndDate(value)}
                   className={inputClass}
                 />
               </label>
@@ -292,13 +286,8 @@ export default function MarketingTab({ query }: { query: string }) {
                     </td>
                     <td className="px-3 py-2">{inv.campaign ?? "—"}</td>
                     <td className="px-3 py-2 text-gray-500">
-                      {new Date(inv.startDate).toLocaleDateString("pt-BR", {
-                        timeZone: "America/Sao_Paulo",
-                      })}{" "}
-                      →{" "}
-                      {new Date(inv.endDate).toLocaleDateString("pt-BR", {
-                        timeZone: "America/Sao_Paulo",
-                      })}
+                      {formatDateBR(inv.startDate)} →{" "}
+                      {formatDateBR(inv.endDate)}
                     </td>
                     <td className="px-3 py-2 font-medium">
                       {formatBRL(inv.amount)}

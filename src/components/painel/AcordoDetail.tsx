@@ -27,6 +27,13 @@ import { Button } from "@/components/ui/button";
 import { EntityCombobox, type ComboboxOption } from "./agenda/EntityCombobox";
 import { fetchProcessOptions } from "./agenda/pickers";
 import { formatCnj } from "@/lib/processos/cnj";
+import { BrDateInput } from "@/components/ui/BrDateInput";
+import {
+  dateOnlyKey,
+  formatDateBR,
+  formatInstantDateBR,
+  saoPauloDateKey,
+} from "@/lib/datas";
 
 const inputClass =
   "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -40,27 +47,6 @@ const statusMeta: Record<
   atrasado: { label: "Atrasado", className: "bg-red-50 text-red-700" },
   cancelado: { label: "Cancelado", className: "bg-gray-100 text-gray-600" },
 };
-
-function dateLabel(value: string | null) {
-  return value
-    ? new Intl.DateTimeFormat("pt-BR", {
-        timeZone: "America/Sao_Paulo",
-      }).format(new Date(value))
-    : "—";
-}
-
-function inputDate(value: string) {
-  const date = new Date(value);
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const get = (type: string) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-  return `${get("year")}-${get("month")}-${get("day")}`;
-}
 
 export default function AcordoDetail({ agreementId }: { agreementId: number }) {
   const router = useRouter();
@@ -169,9 +155,10 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
     setModalFee(installment.feeAmount);
     setModalSuccumbencyFee(installment.succumbencyFeeAmount);
     setModalDate(
+      // Valor técnico YYYY-MM-DD: hoje em SP (baixa) ou o dia do vencimento.
       kind === "pay"
-        ? inputDate(new Date().toISOString())
-        : inputDate(installment.dueDate),
+        ? saoPauloDateKey()
+        : (dateOnlyKey(installment.dueDate) ?? ""),
     );
   }
 
@@ -584,7 +571,7 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
             Atualizado em
           </p>
           <p className="mt-1 text-sm font-semibold text-gray-900">
-            {dateLabel(agreement.updatedAt)}
+            {formatInstantDateBR(agreement.updatedAt)}
           </p>
         </div>
       </div>
@@ -658,8 +645,8 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
                       </td>
                     </>
                   )}
-                  <td className="px-4 py-3">{dateLabel(item.dueDate)}</td>
-                  <td className="px-4 py-3">{dateLabel(item.paidAt)}</td>
+                  <td className="px-4 py-3">{formatDateBR(item.dueDate)}</td>
+                  <td className="px-4 py-3">{formatDateBR(item.paidAt)}</td>
                   <td className="px-4 py-3">
                     {item.paidAmount != null ? formatBRL(item.paidAmount) : "—"}
                   </td>
@@ -775,11 +762,10 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
                     ? "Data efetiva do pagamento"
                     : "Vencimento"}
                 </span>
-                <input
+                <BrDateInput
                   required
-                  type="date"
                   value={modalDate}
-                  onChange={(e) => setModalDate(e.target.value)}
+                  onChange={(value) => setModalDate(value)}
                   className={inputClass}
                 />
               </label>

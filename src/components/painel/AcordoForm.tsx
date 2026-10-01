@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/Select";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
 import { cn } from "@/lib/utils";
+import { BrDateInput } from "@/components/ui/BrDateInput";
+import { formatDateBR } from "@/lib/datas";
 
 const inputClass =
   "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -489,10 +491,9 @@ export default function AcordoForm({
                 <span className="mb-1 block text-sm font-medium text-gray-700">
                   Primeiro vencimento *
                 </span>
-                <input
-                  type="date"
+                <BrDateInput
                   value={planFirstDueDate}
-                  onChange={(e) => setPlanFirstDueDate(e.target.value)}
+                  onChange={(value) => setPlanFirstDueDate(value)}
                   className={inputClass}
                 />
               </label>
@@ -616,11 +617,10 @@ export default function AcordoForm({
                             )}
                           </td>
                           <td className="px-3 py-2">
-                            <input
-                              type="date"
+                            <BrDateInput
                               value={row.dueDate}
-                              onChange={(e) =>
-                                updateRow(row.key, { dueDate: e.target.value })
+                              onChange={(value) =>
+                                updateRow(row.key, { dueDate: value })
                               }
                               className={cn(inputClass, "min-w-[9.5rem]")}
                             />
@@ -776,13 +776,7 @@ export default function AcordoForm({
             />
             <SummaryItem
               label="Primeiro vencimento"
-              value={
-                rows[0]
-                  ? new Intl.DateTimeFormat("pt-BR", {
-                      timeZone: "America/Sao_Paulo",
-                    }).format(new Date(`${rows[0].dueDate}T12:00:00-03:00`))
-                  : "—"
-              }
+              value={rows[0] ? formatDateBR(rows[0].dueDate) : "—"}
             />
             <SummaryItem
               label="Periodicidade"
