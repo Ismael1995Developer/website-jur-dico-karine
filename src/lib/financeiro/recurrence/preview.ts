@@ -16,6 +16,7 @@ import {
   occurrencesAfter,
   plannedOccurrences,
   recurrencePeriodOf,
+  skipsStartPeriod,
   type RecurrenceFrequency,
   type RecurrenceOccurrence,
   type RecurrenceSchedule,
@@ -50,6 +51,9 @@ export interface RecurrencePreview {
   /** O início cai num período ANTERIOR ao atual: esses períodos não são
    * lançados (sem retroativo). */
   skipsPastPeriods: boolean;
+  /** O dia de vencimento no período do início já é anterior à data de
+   * início: o primeiro lançamento fica no próximo período da sequência. */
+  startsNextPeriod: boolean;
 }
 
 /** Agenda que a CRIAÇÃO grava — mesmo `creationDueDay` do repositório. */
@@ -75,6 +79,9 @@ export function previewRecurrenceCreation(
   const generateFrom = generationStart(input.startDate, todayKey);
   const horizon = materializationHorizon(todayKey);
   const createdNow = plannedOccurrences(schedule, generateFrom, todayKey);
+  const skipsPastPeriods =
+    recurrencePeriodOf(input.frequency, input.startDate) <
+    recurrencePeriodOf(input.frequency, generateFrom);
   const later = occurrencesAfter(
     schedule,
     horizon,
@@ -87,9 +94,9 @@ export function previewRecurrenceCreation(
     createdNow,
     later,
     overdue: createdNow.filter((occurrence) => occurrence.dueDate < todayKey),
-    skipsPastPeriods:
-      recurrencePeriodOf(input.frequency, input.startDate) <
-      recurrencePeriodOf(input.frequency, generateFrom),
+    skipsPastPeriods,
+    // Início antigo: o período dele já ficou para trás de qualquer forma.
+    startsNextPeriod: !skipsPastPeriods && skipsStartPeriod(schedule),
   };
 }
 

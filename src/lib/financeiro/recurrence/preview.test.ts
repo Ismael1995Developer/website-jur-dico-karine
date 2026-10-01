@@ -284,3 +284,54 @@ describe("próximo vencimento da lista", () => {
     ).toBeNull();
   });
 });
+
+describe("F3.1 — prévia nunca mostra vencimento antes do início", () => {
+  it("início 25/10/2026, dia 5: começa em 05/11 e avisa que fica no próximo período", () => {
+    const preview = previewRecurrenceCreation(
+      { frequency: "MONTHLY", interval: 1, startDate: "2026-10-25", dueDay: 5 },
+      "2026-10-01",
+    );
+    expect(dates(preview.createdNow)).toEqual(["2026-11-05", "2026-12-05"]);
+    expect(dates(preview.later)).toEqual(["2027-01-05"]);
+    expect(preview.startsNextPeriod).toBe(true);
+    expect(preview.overdue).toEqual([]);
+  });
+
+  it("sem o caso (dia >= dia do início) não há aviso", () => {
+    const preview = previewRecurrenceCreation(
+      {
+        frequency: "MONTHLY",
+        interval: 1,
+        startDate: "2026-10-01",
+        dueDay: 20,
+      },
+      "2026-10-01",
+    );
+    expect(preview.startsNextPeriod).toBe(false);
+    expect(dates(preview.createdNow)[0]).toBe("2026-10-20");
+  });
+
+  it("início antigo: o aviso não se aplica (o período do início já passou)", () => {
+    const preview = previewRecurrenceCreation(
+      { frequency: "MONTHLY", interval: 1, startDate: "2025-01-25", dueDay: 5 },
+      "2026-10-15",
+    );
+    expect(preview.skipsPastPeriods).toBe(true);
+    expect(preview.startsNextPeriod).toBe(false);
+  });
+
+  it("próximo vencimento previsto da lista também respeita o início", () => {
+    expect(
+      nextForecastDueDate(
+        {
+          frequency: "MONTHLY",
+          interval: 1,
+          startDate: "2026-10-25",
+          endDate: null,
+          dueDay: 5,
+        },
+        "2026-10-01",
+      ),
+    ).toBe("2026-11-05");
+  });
+});

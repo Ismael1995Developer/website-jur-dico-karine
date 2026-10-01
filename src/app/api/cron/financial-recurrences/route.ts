@@ -8,7 +8,11 @@
  *
  * Gera, por escritório, só os lançamentos que faltam até o fim de M+2.
  * Idempotente: chamadas repetidas não duplicam — 1 execução por dia basta.
- * Escritório com falha não impede os demais; vem contado em `failed`.
+ *
+ * Escritório com falha não impede os demais, mas a execução responde 500
+ * (`ok: false`, mesmo resumo, `failed` > 0) para o agendador detectar a
+ * falha; repetir é seguro (idempotente). Diferente de agenda-reminders, que
+ * responde 200 porque o reenvio de e-mail já tem retentativa própria.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -36,7 +40,8 @@ export async function POST(request: NextRequest) {
 
   try {
     const result = await sweepFinancialRecurrences(prisma);
-    return NextResponse.json({ ok: true, ...result });
+    const ok = result.failed === 0;
+    return NextResponse.json({ ok, ...result }, { status: ok ? 200 : 500 });
   } catch (error) {
     console.error("[cron/financial-recurrences] erro:", error);
     return NextResponse.json({ ok: false, error: "INTERNAL" }, { status: 500 });

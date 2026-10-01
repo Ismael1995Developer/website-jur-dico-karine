@@ -16,6 +16,7 @@ vi.mock("next/navigation", () => ({
 import { EntryRow } from "@/components/painel/FinanceiroList";
 import {
   DUE_DAY_CLAMP_HINT,
+  START_NEXT_PERIOD_HINT,
   SYNC_EXPLANATION,
   WEEKLY_DUE_HINT,
 } from "@/lib/financeiro/recurrence/presentation";
@@ -351,6 +352,27 @@ describe("F3-H — dia do vencimento já na criação", () => {
   it("dia inválido: a prévia some em vez de mostrar algo errado", () => {
     const html = renderCreate({ ...OPENAI, dueDay: "32" });
     expect(html).toContain("Informe frequência, intervalo e data de início");
+  });
+
+  it("F3.1 — início 25/10 com dia 5: prévia começa em 05/11 e o aviso aparece só nesse caso", () => {
+    const html = renderCreate({
+      ...OPENAI,
+      startDate: "2026-10-25",
+      dueDay: "5",
+    });
+    const preview = previewOf(html);
+    expect(preview).toMatch(/05\/11\/2026 R\$ 100,00.*05\/12\/2026 R\$ 100,00/);
+    expect(preview).not.toContain("05/10/2026");
+    expect(text(html)).toContain(START_NEXT_PERIOD_HINT);
+    expect(text(html)).toContain(
+      "Nenhum vencimento é gerado antes desta data.",
+    );
+
+    // dia >= dia do início: sem aviso (formulário não fica carregado)
+    expect(text(renderCreate(OPENAI))).not.toContain(START_NEXT_PERIOD_HINT);
+    expect(
+      text(renderCreate({ ...OPENAI, frequency: "WEEKLY" })),
+    ).not.toContain(START_NEXT_PERIOD_HINT);
   });
 
   it("textos não dizem que é preciso sincronizar manualmente", () => {
