@@ -102,6 +102,22 @@ describe("PATCH /api/painel/processos/[id]", () => {
       expect.objectContaining({ area: "civil" }),
     );
   });
+
+  it("Rodada 4B.1: processo de CASO tirado do pré-processo pela ficha — o 409 do domínio chega ao cliente", async () => {
+    tenantMock.requireTenantPermission.mockResolvedValue(ctx(1, "ALL"));
+    repoMock.getProcessDetail.mockResolvedValue({
+      id: 5,
+      responsibleLawyerId: 1,
+    });
+    repoMock.updateProcess.mockRejectedValue(
+      Object.assign(new Error("Este processo pertence ao caso #9."), {
+        status: 409,
+      }),
+    );
+    const res = await PATCH(makePatchRequest({ status: "arquivado" }), params);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/caso #9/);
+  });
 });
 
 describe("DELETE /api/painel/processos/[id]", () => {

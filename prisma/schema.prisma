@@ -753,6 +753,14 @@ model Process {
   claimValue    Decimal? @db.Decimal(14, 2)
   opposingParty String?
 
+  /// Rito processual — vocabulário POR ÁREA, validado na aplicação
+  /// (src/lib/processos/process-rules.ts; trabalhista: ORDINARIO |
+  /// SUMARISSIMO | SUMARIO). Sem CHECK no banco de propósito: outras áreas
+  /// terão listas próprias. Nulo em registros antigos e no pré-processo.
+  rito           String?
+  /// Segredo de justiça. Antigos: false (padrão legal — público).
+  segredoJustica Boolean @default(false)
+
   responsibleLawyerId Int?
   responsibleLawyer   User? @relation("ProcessResponsibleLawyer", fields: [responsibleLawyerId], references: [id], onDelete: SetNull)
 

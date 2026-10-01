@@ -98,6 +98,15 @@ const processNumberField = z.preprocess(
     ),
 );
 
+/** Rito: normalizado em MAIÚSCULAS; "" = não mexe, `null` = limpa. Qual
+ * rito vale para qual área é regra do repositório (process-rules.ts), que
+ * conhece a área efetiva — inclusive num PATCH parcial. */
+const ritoField = z.preprocess((v) => {
+  if (typeof v !== "string") return v;
+  const trimmed = v.trim().toUpperCase();
+  return trimmed === "" ? undefined : trimmed;
+}, z.string().max(40).nullable().optional());
+
 const processBase = z.object({
   processNumber: processNumberField,
   internalNumber: optStr(60),
@@ -110,6 +119,8 @@ const processBase = z.object({
   priority: z.enum(PROCESS_PRIORITIES).optional(),
   claimValue: optNumber,
   opposingParty: optStr(180),
+  rito: ritoField,
+  segredoJustica: z.boolean().optional(),
   /** Partes contrárias (réus) reutilizáveis vinculadas — IDs do registro. */
   adversePartyIds: z.array(z.coerce.number().int().positive()).optional(),
   /** Tags personalizadas (Configurações) vinculadas ao processo. */
@@ -121,6 +132,28 @@ const processBase = z.object({
 
 export const createProcessSchema = processBase;
 export const updateProcessSchema = processBase.partial();
+
+/**
+ * Dados do PROTOCOLO (núcleo `applyProtocol`) — preparado para o protocolo
+ * pelo caso (Rodada 4B.4); nenhuma rota usa ainda (a ficha legada manda só
+ * o CNJ). CNJ obrigatório com 20 dígitos; demais opcionais (ausente = não
+ * mexe). Rito × área é checado no núcleo, com a área do processo.
+ */
+export const protocolDataSchema = z.object({
+  processNumber: z.preprocess(
+    (v) => (v == null ? "" : String(v).replace(/\D/g, "")),
+    z.string().length(20, "Número CNJ deve ter 20 dígitos"),
+  ),
+  court: optStr(180),
+  state: optState,
+  district: optStr(120),
+  rito: ritoField,
+  segredoJustica: z.boolean().optional(),
+  claimValue: optNumber,
+  adversePartyIds: z.array(z.coerce.number().int().positive()).optional(),
+});
+
+export type ProtocolDataInput = z.infer<typeof protocolDataSchema>;
 
 /* ------------------------------ Prazo ------------------------------- */
 
