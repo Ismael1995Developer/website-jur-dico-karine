@@ -13,7 +13,8 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 /** Transição Pré-processo → Protocolado: informa o CNJ. Ver protocolProcess
- * para o que acontece junto (Ação movida, lembrete resolvido, audit log). */
+ * para o que acontece junto (Ação movida, lembrete resolvido, audit log).
+ * Processo de caso responde 409 (o protocolo é feito pelo caso). */
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { user, tenant, scope, scopeCtx } = await requireTenantPermission(
@@ -38,7 +39,12 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const body = await req.json().catch(() => ({}));
     const processNumber = String(body?.processNumber ?? "");
-    const process = await protocolProcess(id, processNumber, user.id);
+    const process = await protocolProcess(
+      id,
+      processNumber,
+      user.id,
+      tenant.tenantId,
+    );
     return NextResponse.json({ process });
   } catch (error) {
     return handleApiError(error);

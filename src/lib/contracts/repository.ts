@@ -1,20 +1,27 @@
 /**
  * Repositório de Contratos — fluxo "contrato assinado" (Contrato → Ação →
- * Pré-processo → Lembrete). `signContract` é o núcleo: cria Contract,
- * LegalAction ("Protocolar inicial"), Process (pré-processo, sem CNJ) e
- * EntityReminder numa ÚNICA transação — ou tudo é criado, ou nada é.
+ * Pré-processo → Lembrete).
  *
- * Idempotência: cada chamada assina um contrato NOVO (não há como deduplicar
- * duas assinaturas distintas por valor de campos — são eventos de negócio
- * legítimos e independentes). A garantia de "nunca duplica" é sobre EDITAR
- * um contrato já existente: `updateContract` só toca os campos do próprio
- * Contract e nunca re-executa a automação, porque nem tenta criar nada.
+ * - `createContractWithPreProcess`: NÚCLEO componível (Contract + Process
+ *   pré-protocolo, sem CNJ), usado pelo avulso e, na Rodada 4B.3, pela
+ *   assinatura pelo caso;
+ * - `signContract`: contrato AVULSO — núcleo + LegalAction ("Protocolar
+ *   inicial") + EntityReminder numa ÚNICA transação — ou tudo, ou nada.
+ *
+ * Idempotência do avulso: cada chamada assina um contrato NOVO (não há como
+ * deduplicar duas assinaturas distintas por valor de campos — são eventos de
+ * negócio legítimos e independentes). O núcleo já grava `requestKey` quando
+ * informada (repetida ⇒ 409); o retorno idempotente é do modo Caso. Editar
+ * um contrato (`updateContract`) só toca os campos do próprio Contract e
+ * nunca re-executa a automação, porque nem tenta criar nada.
  */
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
+import { runInTransaction, type DbClient } from "@/lib/db-transaction";
 import { parseBrazilDate } from "@/lib/acordos/status";
+import { assertAdversePartiesInTenant } from "@/lib/processos/process-repository";
 import type { SignContractInput, UpdateContractInput } from "./validation";
 import type { ContractDTO } from "./types";
 
@@ -72,51 +79,99 @@ export function resolveReminderDueDate(
   return due;
 }
 
-export async function signContract(
-  input: SignContractInput,
-  tenantId: string | null,
-  actorId: number,
-): Promise<ContractDTO> {
-  const client = await prisma.client.findFirst({
-    where: tenantId ? { id: input.clientId, tenantId } : { id: input.clientId },
-    select: { id: true, name: true },
-  });
-  if (!client) throw new ContractError("Cliente não encontrado", 404);
+/** Entrada do NÚCLEO da assinatura (sem nada do fluxo legado: ação,
+ * lembrete). Responsáveis chegam já decididos pelo chamador — o núcleo não
+ * resolve papéis de caso. */
+export interface ContractWithPreProcessInput {
+  tenantId: string | null;
+  actorId: number;
+  clientId: number;
+  area: string;
+  priority: string;
+  signedAt: Date;
+  description?: string | null;
+  opposingParty?: string | null;
+  claimValue?: number | null;
+  notes?: string | null;
+  signatureMethod?: string | null;
+  /** Chave de idempotência da confirmação (Contract.requestKey, UNIQUE).
+   * Repetida ⇒ 409 — o retorno idempotente é do modo Caso (4B.3). */
+  requestKey?: string | null;
+  /** Contract.responsibleLawyerId (User). */
+  contractResponsibleId?: number | null;
+  /** Process.responsibleLawyerId (User ou null — D2: nunca um id de Lawyer
+   * nem um valor substituto). */
+  processResponsibleId?: number | null;
+  /** Partes contrárias vinculadas ao Process (do mesmo tenant). Opcional:
+   * o legado só tem o texto `opposingParty`. */
+  adversePartyIds?: number[];
+}
 
-  const stage = await prisma.legalActionStage.findFirst({
-    where: tenantId
-      ? { key: "PROTOCOLAR_INICIAL", tenantId }
-      : { key: "PROTOCOLAR_INICIAL" },
-    select: { id: true },
-  });
-  if (!stage) {
-    throw new ContractError(
-      'Etapa "Protocolar inicial" não está configurada no Kanban de Ações.',
-      500,
-    );
-  }
+export interface ContractWithPreProcess {
+  client: { id: number; name: string };
+  contractId: number;
+  processId: number;
+}
 
-  const signedAt = parseBrazilDate(input.signedAt);
-  const reminderDueAt = resolveReminderDueDate(input, signedAt);
-  const actionTitle = `Protocolar inicial — ${client.name}`;
+const isRequestKeyConflict = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === "P2002" &&
+  JSON.stringify(error.meta?.target ?? "").includes("requestKey");
 
-  const contractId = await prisma.$transaction(async (tx) => {
-    const contract = await tx.contract.create({
-      data: {
-        clientId: input.clientId,
-        area: input.area,
-        description: input.description ?? null,
-        opposingParty: input.opposingParty ?? null,
-        claimValue: input.claimValue ?? null,
-        priority: input.priority,
-        responsibleLawyerId: input.responsibleLawyerId ?? null,
-        signedAt,
-        signatureMethod: input.signatureMethod ?? null,
-        notes: input.notes ?? null,
-        tenantId,
-        createdById: actorId,
-      },
+/**
+ * NÚCLEO da assinatura — Contract + pré-processo (status pre_protocolo,
+ * SEM CNJ) + AuditLog de cada um, e só isso. Compartilhado pelo contrato
+ * avulso (signContract) e, na Rodada 4B.3, pela assinatura pelo caso.
+ * Todas as leituras da intenção (cliente no tenant, partes contrárias)
+ * acontecem na MESMA transação das escritas; com TransactionClient roda na
+ * transação do chamador (sem transação aninhada, sem o prisma global).
+ */
+export async function createContractWithPreProcess(
+  db: DbClient,
+  input: ContractWithPreProcessInput,
+): Promise<ContractWithPreProcess> {
+  const { tenantId, actorId } = input;
+  return runInTransaction(db, async (tx) => {
+    const client = await tx.client.findFirst({
+      where: tenantId
+        ? { id: input.clientId, tenantId }
+        : { id: input.clientId },
+      select: { id: true, name: true },
     });
+    if (!client) throw new ContractError("Cliente não encontrado", 404);
+    if (input.adversePartyIds?.length) {
+      await assertAdversePartiesInTenant(tx, tenantId, input.adversePartyIds);
+    }
+
+    let contract: { id: number };
+    try {
+      contract = await tx.contract.create({
+        data: {
+          clientId: input.clientId,
+          area: input.area,
+          description: input.description ?? null,
+          opposingParty: input.opposingParty ?? null,
+          claimValue: input.claimValue ?? null,
+          priority: input.priority,
+          responsibleLawyerId: input.contractResponsibleId ?? null,
+          signedAt: input.signedAt,
+          signatureMethod: input.signatureMethod ?? null,
+          notes: input.notes ?? null,
+          requestKey: input.requestKey ?? null,
+          tenantId,
+          createdById: actorId,
+        },
+        select: { id: true },
+      });
+    } catch (error) {
+      if (isRequestKeyConflict(error)) {
+        throw new ContractError(
+          "Esta confirmação de assinatura já foi registrada (requestKey repetida).",
+          409,
+        );
+      }
+      throw error;
+    }
     await recordAudit(
       {
         actorId,
@@ -130,6 +185,7 @@ export async function signContract(
 
     // Pré-processo: sem CNJ, status pre_protocolo. Herda só o que faz
     // sentido reaproveitar do contrato (Épico 08) — não duplica tudo.
+    const adversePartyIds = [...new Set(input.adversePartyIds ?? [])];
     const preProcess = await tx.process.create({
       data: {
         processNumber: null,
@@ -139,12 +195,16 @@ export async function signContract(
         priority: input.priority,
         claimValue: input.claimValue ?? null,
         opposingParty: input.opposingParty ?? null,
-        responsibleLawyerId: input.responsibleLawyerId ?? null,
+        responsibleLawyerId: input.processResponsibleId ?? null,
         description: input.description ?? null,
         contractId: contract.id,
         tenantId,
         createdById: actorId,
+        ...(adversePartyIds.length > 0 && {
+          adverseParties: { connect: adversePartyIds.map((id) => ({ id })) },
+        }),
       },
+      select: { id: true },
     });
     await recordAudit(
       {
@@ -157,6 +217,57 @@ export async function signContract(
       tx,
     );
 
+    return { client, contractId: contract.id, processId: preProcess.id };
+  });
+}
+
+/**
+ * Contrato AVULSO (fluxo legado, POST /api/painel/contratos): o núcleo
+ * acima + Ação "Protocolar inicial" (com histórico) + EntityReminder — numa
+ * ÚNICA transação: ou tudo é criado, ou nada. O mesmo responsável vale para
+ * contrato, processo, ação e lembrete (comportamento de sempre).
+ */
+export async function signContract(
+  input: SignContractInput,
+  tenantId: string | null,
+  actorId: number,
+): Promise<ContractDTO> {
+  const signedAt = parseBrazilDate(input.signedAt);
+  const reminderDueAt = resolveReminderDueDate(input, signedAt);
+
+  const contractId = await runInTransaction(prisma, async (tx) => {
+    const signed = await createContractWithPreProcess(tx, {
+      tenantId,
+      actorId,
+      clientId: input.clientId,
+      area: input.area,
+      priority: input.priority,
+      signedAt,
+      description: input.description ?? null,
+      opposingParty: input.opposingParty ?? null,
+      claimValue: input.claimValue ?? null,
+      notes: input.notes ?? null,
+      signatureMethod: input.signatureMethod ?? null,
+      contractResponsibleId: input.responsibleLawyerId ?? null,
+      processResponsibleId: input.responsibleLawyerId ?? null,
+    });
+
+    // Etapa do Kanban DO TENANT, lida na mesma transação. Ausente ⇒ 500 e
+    // nada do que o núcleo criou fica (rollback).
+    const stage = await tx.legalActionStage.findFirst({
+      where: tenantId
+        ? { key: "PROTOCOLAR_INICIAL", tenantId }
+        : { key: "PROTOCOLAR_INICIAL" },
+      select: { id: true },
+    });
+    if (!stage) {
+      throw new ContractError(
+        'Etapa "Protocolar inicial" não está configurada no Kanban de Ações.',
+        500,
+      );
+    }
+
+    const actionTitle = `Protocolar inicial — ${signed.client.name}`;
     const legalAction = await tx.legalAction.create({
       data: {
         title: actionTitle,
@@ -166,10 +277,10 @@ export async function signContract(
         dueDate: reminderDueAt,
         description: input.description ?? null,
         clientId: input.clientId,
-        processId: preProcess.id,
+        processId: signed.processId,
         responsibleId: input.responsibleLawyerId ?? null,
         stageId: stage.id,
-        contractId: contract.id,
+        contractId: signed.contractId,
         tenantId,
         createdById: actorId,
       },
@@ -187,7 +298,7 @@ export async function signContract(
         action: "INITIAL_ACTION_CREATED",
         entityType: "LegalAction",
         entityId: legalAction.id,
-        changes: { contractId: contract.id, processId: preProcess.id },
+        changes: { contractId: signed.contractId, processId: signed.processId },
       },
       tx,
     );
@@ -215,7 +326,7 @@ export async function signContract(
       tx,
     );
 
-    return contract.id;
+    return signed.contractId;
   });
 
   const result = await getContract(contractId, tenantId);

@@ -85,5 +85,10 @@ export const updateContractSchema = z.object({
   signatureMethod: signatureMethod.nullable(),
 });
 
+/** Chave de idempotência da confirmação de assinatura (Contract.requestKey):
+ * gerada pela tela por envio (UUID), como no "Abrir caso". Preparada para a
+ * assinatura pelo caso (Rodada 4B.3) — o POST avulso não a recebe. */
+export const contractRequestKeySchema = z.string().trim().min(8).max(200);
+
 export type SignContractInput = z.infer<typeof signContractSchema>;
 export type UpdateContractInput = z.infer<typeof updateContractSchema>;

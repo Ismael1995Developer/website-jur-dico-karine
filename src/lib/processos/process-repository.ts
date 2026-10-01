@@ -6,6 +6,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
+import { runInTransaction, type DbClient } from "@/lib/db-transaction";
 import { saoPauloDateRange } from "@/lib/dashboard/date";
 import { parseBrazilDate } from "@/lib/acordos/status";
 import { parseDateTimeInput } from "@/lib/datas";
@@ -18,6 +19,7 @@ import type {
   Process,
 } from "@prisma/client";
 import { isValidCnjFormat, onlyDigits } from "./cnj";
+import { processNumberRuleViolation, ritoRuleViolation } from "./process-rules";
 import { resolveRemindersByTarget } from "@/lib/reminders/repository";
 import { computeDeadlineStatus } from "./deadline-status";
 import type {
@@ -59,25 +61,103 @@ export class ProcessValidationError extends Error {
   status = 400;
 }
 
-/** CNJ é opcional só quando status = "pre_protocolo" (contrato assinado,
- * inicial ainda não protocolada) — qualquer outro status exige um CNJ válido
- * (20 dígitos). Verificado aqui, não no Zod: um PATCH parcial pode mudar só
- * um dos dois campos — só o repositório sabe a combinação efetiva (novo
- * valor ou o que já está salvo). */
+/** CNJ obrigatório só nos status de processo efetivamente protocolado (D1 —
+ * regra em process-rules.ts). Verificado aqui, não no Zod: um PATCH parcial
+ * pode mudar só um dos dois campos — só o repositório sabe a combinação
+ * efetiva (novo valor ou o que já está salvo). */
 function assertProcessNumberRule(
   status: string,
   processNumber: string | null | undefined,
 ) {
-  if (status === "pre_protocolo") return;
-  const digits = (processNumber ?? "").replace(/\D/g, "");
-  if (digits.length === 0) {
+  const violation = processNumberRuleViolation(status, processNumber);
+  if (violation) throw new ProcessValidationError(violation);
+}
+
+/** Rito válido para a área efetiva (D4 — process-rules.ts). */
+function assertRitoRule(area: string, rito: string | null | undefined) {
+  const violation = ritoRuleViolation(area, rito);
+  if (violation) throw new ProcessValidationError(violation);
+}
+
+/** Caso RAIZ que controla este Process (WorkflowInstance.rootProcessId —
+ * no máximo um, UNIQUE). `null` = processo avulso/legado. */
+export async function findRootCaseOfProcess(
+  db: ProcessDb,
+  processId: number,
+): Promise<{ id: number } | null> {
+  return db.workflowInstance.findUnique({
+    where: { rootProcessId: processId },
+    select: { id: true },
+  });
+}
+
+/**
+ * Process de um CASO: a fronteira do pré-processo é do workflow — sair de
+ * (ou voltar a) `pre_protocolo` e gravar o CNJ do pré-processo só pela
+ * operação do caso, nunca pela ficha. Campos administrativos (vara, notas,
+ * prioridade...) e o mesmo status reenviado pelo formulário seguem livres.
+ */
+async function assertNotCaseControlledChange(
+  db: ProcessDb,
+  processId: number,
+  current: { status: string; processNumber: string | null },
+  next: { status: string; processNumber: string | null | undefined },
+): Promise<void> {
+  const crossesPreProtocol =
+    next.status !== current.status &&
+    (current.status === "pre_protocolo" || next.status === "pre_protocolo");
+  const numberOfPreProcess =
+    current.status === "pre_protocolo" &&
+    onlyDigits(next.processNumber) !== onlyDigits(current.processNumber);
+  if (!crossesPreProtocol && !numberOfPreProcess) return;
+  const caseRoot = await findRootCaseOfProcess(db, processId);
+  if (!caseRoot) return;
+  throw new ProcessConflictError(
+    `Este processo pertence ao caso #${caseRoot.id}: o protocolo e a mudança de fase do pré-processo são feitos pelo caso (workflow), não pela ficha do processo.`,
+  );
+}
+
+/** Partes contrárias precisam existir NESTE escritório (connect por id
+ * sozinho aceitaria a de outro tenant). */
+export async function assertAdversePartiesInTenant(
+  db: ProcessDb,
+  tenantId: string | null,
+  adversePartyIds: readonly number[],
+): Promise<void> {
+  const ids = [...new Set(adversePartyIds)];
+  if (ids.length === 0) return;
+  const found = await db.adverseParty.count({
+    where: { id: { in: ids }, ...(tenantId ? { tenantId } : {}) },
+  });
+  if (found !== ids.length) {
     throw new ProcessValidationError(
-      "Informe o número do processo (CNJ) — só pré-processos (aguardando protocolo) podem ficar sem número.",
+      "Parte contrária não encontrada neste escritório.",
     );
   }
-  if (digits.length !== 20) {
-    throw new ProcessValidationError("Número CNJ deve ter 20 dígitos");
-  }
+}
+
+/** Outro processo do MESMO tenant já com este CNJ — base da checagem de
+ * duplicidade do protocolo pelo caso (Rodada 4B.4). Sem unique no banco
+ * (D10); CNJ comparado em dígitos, como é gravado. */
+export async function findProcessByNumberInTenant(
+  db: ProcessDb,
+  tenantId: string | null,
+  processNumber: string,
+  excludeProcessId?: number,
+): Promise<{ id: number } | null> {
+  const digits = onlyDigits(processNumber);
+  if (digits.length === 0) return null;
+  return db.process.findFirst({
+    where: {
+      processNumber: digits,
+      ...(tenantId ? { tenantId } : {}),
+      ...(excludeProcessId !== undefined && {
+        id: { not: excludeProcessId },
+      }),
+    },
+    select: { id: true },
+    orderBy: { id: "asc" },
+  });
 }
 
 export interface AdversePartyRef {
@@ -307,6 +387,7 @@ export async function createProcess(
   db: ProcessDb = prisma,
 ): Promise<ProcessDTO> {
   assertProcessNumberRule(input.status ?? "em_andamento", input.processNumber);
+  assertRitoRule(input.area, input.rito);
   if (tenantId) {
     // Fase 1.2O: cliente precisa pertencer ao MESMO tenant — FK sozinha só
     // garante que o cliente existe, não que é deste tenant.
@@ -356,18 +437,32 @@ export async function updateProcess(
     if (!owned) throw new NotFoundError("Processo não encontrado");
   }
 
-  if (data.status !== undefined || data.processNumber !== undefined) {
+  const touchesProtocol =
+    data.status !== undefined || data.processNumber !== undefined;
+  const touchesRito = data.rito !== undefined || data.area !== undefined;
+  if (touchesProtocol || touchesRito) {
     const existing = await db.process.findUnique({
       where: { id },
-      select: { status: true, processNumber: true },
+      select: { status: true, processNumber: true, area: true, rito: true },
     });
     if (!existing) throw new NotFoundError("Processo não encontrado");
-    assertProcessNumberRule(
-      (data.status as string | undefined) ?? existing.status,
-      data.processNumber !== undefined
-        ? (data.processNumber as string | null)
-        : existing.processNumber,
-    );
+    if (touchesProtocol) {
+      const next = {
+        status: (data.status as string | undefined) ?? existing.status,
+        processNumber:
+          data.processNumber !== undefined
+            ? (data.processNumber as string | null)
+            : existing.processNumber,
+      };
+      assertProcessNumberRule(next.status, next.processNumber);
+      await assertNotCaseControlledChange(db, id, existing, next);
+    }
+    if (touchesRito) {
+      assertRitoRule(
+        (data.area as string | undefined) ?? existing.area,
+        data.rito !== undefined ? (data.rito as string | null) : existing.rito,
+      );
+    }
   }
 
   const p = await db.process.update({
@@ -395,101 +490,266 @@ export async function updateProcess(
   return toProcessDTO(p);
 }
 
+/** Dados judiciais gravados no protocolo. Só `processNumber` é obrigatório;
+ * nos demais, `undefined` = não mexe. São os dados que o protocolo PELO
+ * CASO vai mandar (Rodada 4B.4) — o protocolo legado da ficha manda só o
+ * CNJ. `adversePartyIds` substitui as partes vinculadas (`[]` limpa). */
+export interface ProtocolData {
+  processNumber: string;
+  court?: string | null;
+  state?: string | null;
+  district?: string | null;
+  rito?: string | null;
+  segredoJustica?: boolean;
+  claimValue?: number | null;
+  adversePartyIds?: number[];
+}
+
+/** Process já TRAVADO, como o núcleo do protocolo o enxerga. */
+export interface ProtocolTarget {
+  id: number;
+  tenantId: string | null;
+  status: string;
+  area: string;
+  contractId: number | null;
+}
+
+export interface ApplyProtocolInput extends ProtocolData {
+  processId: number;
+  /** O Process precisa ser deste tenant (nulo = sem filtro). */
+  tenantId: string | null;
+  actorId: number;
+  /** Regra extra do CHAMADOR, com a linha já travada e antes de qualquer
+   * escrita (o legado recusa processo de caso; o caso exigirá o seu). */
+  assertAllowed?: (
+    tx: Prisma.TransactionClient,
+    target: ProtocolTarget,
+  ) => Promise<void>;
+}
+
+/** Um protocolo concorrente ESPERA a trava do Process: folga além dos 5 s
+ * padrão da transação interativa. Só vale quando a chamada abre a transação. */
+const PROTOCOL_TRANSACTION = { maxWait: 10_000, timeout: 20_000 };
+
+/** Trava a linha do Process (FOR NO KEY UPDATE — mesmo modo das travas do
+ * workflow) até o fim da transação. `false` = não existe neste tenant. */
+async function lockProcessRow(
+  tx: Prisma.TransactionClient,
+  processId: number,
+  tenantId: string | null,
+): Promise<boolean> {
+  const rows = tenantId
+    ? await tx.$queryRaw<{ id: number }[]>`
+        SELECT "id" FROM "Process"
+        WHERE "id" = ${processId} AND "tenantId" = ${tenantId}
+        FOR NO KEY UPDATE`
+    : await tx.$queryRaw<{ id: number }[]>`
+        SELECT "id" FROM "Process" WHERE "id" = ${processId}
+        FOR NO KEY UPDATE`;
+  return rows.length > 0;
+}
+
 /**
- * Transição Pré-processo → Protocolado (Épico 10): informa o CNJ, muda o
- * status e — quando o pré-processo nasceu de um contrato assinado — move a
- * Ação "Protocolar inicial" para a etapa "Protocolada" e resolve o lembrete
- * relacionado. Tudo numa transação: ou a transição inteira acontece, ou nada.
- * Processos sem contrato de origem (criados manualmente) só têm o próprio
- * status/CNJ atualizados — não há Ação/Lembrete pra tocar.
+ * NÚCLEO do protocolo (pré-processo → em andamento), compartilhado pelo
+ * protocolo legado da ficha e, na Rodada 4B.4, pelo protocolo do caso.
+ * Componível: com TransactionClient roda na transação do chamador (sem
+ * transação aninhada).
+ *
+ * Ordem: CNJ (formato) → TRAVA o Process no tenant → regra do chamador →
+ * `pre_protocolo`? → rito da área / partes do tenant → UPDATE condicional
+ * (status pre_protocolo no WHERE: 0 linhas = estado mudou) → AuditLog. Dois
+ * protocolos simultâneos: o segundo espera a trava e encontra o processo já
+ * protocolado (400) — nunca grava por cima.
+ */
+export async function applyProtocol(
+  db: DbClient,
+  input: ApplyProtocolInput,
+): Promise<ProtocolTarget & { processNumber: string }> {
+  const digits = onlyDigits(input.processNumber);
+  if (!isValidCnjFormat(digits)) {
+    throw new ProcessValidationError("Número CNJ deve ter 20 dígitos");
+  }
+  return runInTransaction(
+    db,
+    async (tx) => {
+      if (!(await lockProcessRow(tx, input.processId, input.tenantId))) {
+        throw new NotFoundError("Processo não encontrado");
+      }
+      const target = await tx.process.findUniqueOrThrow({
+        where: { id: input.processId },
+        select: {
+          id: true,
+          tenantId: true,
+          status: true,
+          area: true,
+          contractId: true,
+        },
+      });
+      await input.assertAllowed?.(tx, target);
+      if (target.status !== "pre_protocolo") {
+        throw new ProcessValidationError(
+          "Este processo não está aguardando protocolo.",
+        );
+      }
+      assertRitoRule(target.area, input.rito);
+      const adversePartyIds =
+        input.adversePartyIds !== undefined
+          ? [...new Set(input.adversePartyIds)]
+          : undefined;
+      if (adversePartyIds) {
+        await assertAdversePartiesInTenant(
+          tx,
+          target.tenantId,
+          adversePartyIds,
+        );
+      }
+
+      const judicial = {
+        ...(input.court !== undefined && { court: input.court }),
+        ...(input.state !== undefined && { state: input.state }),
+        ...(input.district !== undefined && { district: input.district }),
+        ...(input.rito !== undefined && { rito: input.rito }),
+        ...(input.segredoJustica !== undefined && {
+          segredoJustica: input.segredoJustica,
+        }),
+        ...(input.claimValue !== undefined && {
+          claimValue: input.claimValue,
+        }),
+      };
+      const { count } = await tx.process.updateMany({
+        where: { id: input.processId, status: "pre_protocolo" },
+        data: { processNumber: digits, status: "em_andamento", ...judicial },
+      });
+      if (count !== 1) {
+        throw new ProcessConflictError(
+          "O processo mudou de estado durante o protocolo — recarregue e tente de novo.",
+        );
+      }
+      if (adversePartyIds) {
+        await tx.process.update({
+          where: { id: input.processId },
+          data: {
+            adverseParties: { set: adversePartyIds.map((id) => ({ id })) },
+          },
+        });
+      }
+
+      await recordAudit(
+        {
+          actorId: input.actorId,
+          action: "PROCESS_PROTOCOL_NUMBER_ADDED",
+          entityType: "Process",
+          entityId: input.processId,
+          changes: { processNumber: digits },
+        },
+        tx,
+      );
+      await recordAudit(
+        {
+          actorId: input.actorId,
+          action: "PROCESS_PROTOCOLLED",
+          entityType: "Process",
+          entityId: input.processId,
+          changes: { ...judicial, ...(adversePartyIds && { adversePartyIds }) },
+        },
+        tx,
+      );
+      return { ...target, status: "em_andamento", processNumber: digits };
+    },
+    PROTOCOL_TRANSACTION,
+  );
+}
+
+/** Processo de CASO não é protocolado pela ficha: dessincronizaria o
+ * workflow (o caso continuaria parado na tarefa de protocolo). */
+async function refuseCaseProcess(
+  tx: Prisma.TransactionClient,
+  target: ProtocolTarget,
+): Promise<void> {
+  const caseRoot = await findRootCaseOfProcess(tx, target.id);
+  if (caseRoot) {
+    throw new ProcessConflictError(
+      `Este processo pertence ao caso #${caseRoot.id}: protocole pela tarefa "Protocolar petição inicial" do caso, não pela ficha do processo.`,
+    );
+  }
+}
+
+/**
+ * Protocolo LEGADO da ficha do processo (Épico 10): núcleo `applyProtocol`
+ * e — quando o pré-processo nasceu de um contrato assinado — a Ação
+ * "Protocolar inicial" vai para a etapa "Protocolada" DO MESMO TENANT e os
+ * lembretes dela são resolvidos. Tudo numa transação: ou a transição
+ * inteira acontece, ou nada. Processo sem contrato de origem só tem
+ * status/CNJ atualizados. Processo de caso ⇒ 409.
  */
 export async function protocolProcess(
   id: number,
   processNumber: string,
   actorId: number,
+  tenantId: string | null,
 ): Promise<ProcessDetailDTO> {
-  const digits = onlyDigits(processNumber);
-  if (!isValidCnjFormat(digits)) {
-    throw new ProcessValidationError("Número CNJ deve ter 20 dígitos");
-  }
-
-  const existing = await prisma.process.findUnique({
-    where: { id },
-    select: { id: true, status: true, contractId: true },
-  });
-  if (!existing) throw new NotFoundError("Processo não encontrado");
-  if (existing.status !== "pre_protocolo") {
-    throw new ProcessValidationError(
-      "Este processo não está aguardando protocolo.",
-    );
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.process.update({
-      where: { id },
-      data: { processNumber: digits, status: "em_andamento" },
-    });
-    await recordAudit(
-      {
+  await runInTransaction(
+    prisma,
+    async (tx) => {
+      const target = await applyProtocol(tx, {
+        processId: id,
+        tenantId,
         actorId,
-        action: "PROCESS_PROTOCOL_NUMBER_ADDED",
-        entityType: "Process",
-        entityId: id,
-        changes: { processNumber: digits },
-      },
-      tx,
-    );
-    await recordAudit(
-      {
+        processNumber,
+        assertAllowed: refuseCaseProcess,
+      });
+
+      if (!target.contractId) return;
+      const legalAction = await tx.legalAction.findUnique({
+        where: { contractId: target.contractId },
+        select: { id: true, stageId: true },
+      });
+      if (!legalAction) return;
+
+      // Etapa do tenant DO PROCESSO — nunca a de outro escritório (o
+      // catálogo de etapas é por tenant desde a Fase 1.1).
+      const stage = await tx.legalActionStage.findFirst({
+        where: target.tenantId
+          ? { key: "PROTOCOLADA", tenantId: target.tenantId }
+          : { key: "PROTOCOLADA" },
+        select: { id: true },
+      });
+      if (!stage) return;
+
+      await tx.legalAction.update({
+        where: { id: legalAction.id },
+        data: { stageId: stage.id },
+      });
+      await tx.legalActionStageHistory.create({
+        data: {
+          actionId: legalAction.id,
+          fromStageId: legalAction.stageId,
+          toStageId: stage.id,
+          changedById: actorId,
+        },
+      });
+      await recordAudit(
+        {
+          actorId,
+          action: "INITIAL_ACTION_COMPLETED",
+          entityType: "LegalAction",
+          entityId: legalAction.id,
+          changes: { processId: id },
+        },
+        tx,
+      );
+
+      await resolveRemindersByTarget(
+        "LEGAL_ACTION",
+        legalAction.id,
         actorId,
-        action: "PROCESS_PROTOCOLLED",
-        entityType: "Process",
-        entityId: id,
-        changes: {},
-      },
-      tx,
-    );
+        tx,
+      );
+    },
+    PROTOCOL_TRANSACTION,
+  );
 
-    if (!existing.contractId) return;
-    const legalAction = await tx.legalAction.findUnique({
-      where: { contractId: existing.contractId },
-      select: { id: true, stageId: true },
-    });
-    if (!legalAction) return;
-
-    const stage = await tx.legalActionStage.findFirst({
-      where: { key: "PROTOCOLADA" },
-      select: { id: true },
-    });
-    if (!stage) return;
-
-    await tx.legalAction.update({
-      where: { id: legalAction.id },
-      data: { stageId: stage.id },
-    });
-    await tx.legalActionStageHistory.create({
-      data: {
-        actionId: legalAction.id,
-        fromStageId: legalAction.stageId,
-        toStageId: stage.id,
-        changedById: actorId,
-      },
-    });
-    await recordAudit(
-      {
-        actorId,
-        action: "INITIAL_ACTION_COMPLETED",
-        entityType: "LegalAction",
-        entityId: legalAction.id,
-        changes: { processId: id },
-      },
-      tx,
-    );
-
-    await resolveRemindersByTarget("LEGAL_ACTION", legalAction.id, actorId, tx);
-  });
-
-  const result = await getProcessDetail(id, null);
+  const result = await getProcessDetail(id, tenantId);
   if (!result) throw new NotFoundError("Processo não encontrado");
   return result;
 }

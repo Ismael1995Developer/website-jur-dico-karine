@@ -64,12 +64,18 @@ function toDTO(
  * entidades legitimamente têm mais de um lembrete simultâneo (ex.: audiência
  * com aviso de 15 dias + 2 dias antes). Idempotência de lembretes AUTOMÁTICOS
  * (ex.: o do contrato assinado) é responsabilidade de quem chama, checando
- * `hasActiveReminderForTarget` antes — ver src/lib/contracts/repository.ts. */
+ * `hasActiveReminderForTarget` antes — ver src/lib/contracts/repository.ts.
+ *
+ * `options.tenantId` (opcional): escritório do lembrete, gravado em
+ * EntityReminder.tenantId e no AuditLog — vem do servidor, nunca do payload
+ * HTTP. Sem ele, nulo como sempre foi. */
 export async function createReminder(
   input: CreateReminderInput,
   actorId: number | null,
   db: ReminderDb = prisma,
+  options: { tenantId?: string | null } = {},
 ): Promise<EntityReminderDTO> {
+  const tenantId = options.tenantId ?? null;
   const row = await db.entityReminder.create({
     data: {
       targetType: input.targetType,
@@ -79,6 +85,7 @@ export async function createReminder(
       assignedUserId: input.assignedUserId ?? null,
       dueAt: new Date(input.dueAt),
       createdById: actorId,
+      ...(tenantId && { tenantId }),
     },
     include: reminderInclude,
   });
@@ -89,6 +96,7 @@ export async function createReminder(
       entityType: "EntityReminder",
       entityId: row.id,
       changes: { targetType: input.targetType, targetId: input.targetId },
+      ...(tenantId && { tenantId }),
     },
     db,
   );
