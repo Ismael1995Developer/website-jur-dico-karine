@@ -88,3 +88,33 @@ export function partnerShareOnInstallment(
     succumbencyFeeAmount * (succumbencyPartnerPercent(partners) / 100);
   return contractual + succumbency;
 }
+
+/** Parte de cada parceiro (mesma ordem de `partners`) na participação total
+ * de `partnerShareOnInstallment` — para relatórios por advogado. A
+ * elegibilidade e o teto de 100% vêm das MESMAS funções de percentual
+ * (aplicadas a cada parceiro sozinho e ao conjunto): se a soma passar de
+ * 100% (dado legado), cada parte é reduzida na mesma proporção, e a soma das
+ * partes continua igual à participação total. */
+export function partnerSharesOnInstallment(
+  feeAmount: number,
+  succumbencyFeeAmount: number,
+  partners: PartnerParticipationLike[],
+): number[] {
+  const scaledShares = (
+    base: number,
+    percentOf: (list: PartnerParticipationLike[]) => number,
+  ) => {
+    const own = partners.map((partner) => percentOf([partner]));
+    const sum = own.reduce((total, value) => total + value, 0);
+    const capped = percentOf(partners);
+    return own.map((value) =>
+      sum === 0 ? 0 : base * (capped / 100) * (value / sum),
+    );
+  };
+  const contractual = scaledShares(feeAmount, contractualPartnerPercent);
+  const succumbency = scaledShares(
+    succumbencyFeeAmount,
+    succumbencyPartnerPercent,
+  );
+  return partners.map((_, index) => contractual[index] + succumbency[index]);
+}
