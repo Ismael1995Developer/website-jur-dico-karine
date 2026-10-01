@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -31,6 +31,7 @@ import {
   MARKETING_CHANNEL_LABELS,
   type MarketingChannel,
 } from "@/lib/marketing/channels";
+import { BrDateInput } from "@/components/ui/BrDateInput";
 
 interface FormValues {
   type: "PF" | "PJ";
@@ -174,6 +175,7 @@ export default function ClienteForm({ clienteId }: { clienteId?: number }) {
 
   const {
     register,
+    control,
     handleSubmit,
     watch,
     setValue,
@@ -387,10 +389,20 @@ export default function ClienteForm({ clienteId }: { clienteId?: number }) {
       {tipo === "PF" && (
         <Section title="Dados pessoais" icon={UserSquare2} defaultOpen={false}>
           <Field label="Data de nascimento" error={errors.birthDate?.message}>
-            <input
-              {...register("birthDate")}
-              type="date"
-              className={inputClass}
+            {/* DD/MM/AAAA na tela; o formulário guarda YYYY-MM-DD. */}
+            <Controller
+              control={control}
+              name="birthDate"
+              render={({ field }) => (
+                <BrDateInput
+                  name={field.name}
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  aria-label="Data de nascimento"
+                  className={inputClass}
+                />
+              )}
             />
           </Field>
           <Field label="Sexo" error={errors.gender?.message}>

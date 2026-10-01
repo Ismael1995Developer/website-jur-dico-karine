@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { prisma } from "@/lib/prisma";
 import { LAWYER_CONFIG } from "@/config/lawyer";
-import { formatDateTimeBR } from "@/lib/datas";
+import { formatDateBR, formatDateTimeBR } from "@/lib/datas";
 import { linkLeadConversion } from "@/lib/crm/lead-repository";
 import {
   ALL_TIME_SLOTS,
@@ -240,6 +240,8 @@ export async function POST(request: NextRequest) {
           process.env.EMAIL_FROM_NAME?.trim() || "Karine Paulino Advocacia";
         // Hora de São Paulo — o servidor roda em UTC (antes saía +3h).
         const dataHora = formatDateTimeBR(new Date());
+        // Data desejada: "YYYY-MM-DD" (técnico) → "DD/MM/AAAA" nos e-mails.
+        const dataBR = formatDateBR(date);
 
         // Destinatários internos: advogado escolhido (resolvido no servidor)
         // + cópia fixa (deduplicado).
@@ -254,7 +256,7 @@ export async function POST(request: NextRequest) {
           cpf: escapeHtml(cpf || "Não informado"),
           lawyer: escapeHtml(lawyer.name),
           area: escapeHtml(area || "Não informada"),
-          date: escapeHtml(date),
+          date: escapeHtml(dataBR),
           time: escapeHtml(time),
           local: consultationType === "online" ? "Online" : "Presencial",
           urgency: escapeHtml(URGENCY_LABEL[urgency] || urgency),
@@ -307,12 +309,12 @@ export async function POST(request: NextRequest) {
           from: `"${fromName}" <${fromEmail}>`,
           to: recipients,
           replyTo: `"${name}" <${email}>`,
-          subject: `Novo agendamento: ${name} — ${date} ${time}`,
+          subject: `Novo agendamento: ${name} — ${dataBR} ${time}`,
           html: adminHtml,
           text:
             `Novo agendamento pelo site.\n\n` +
             `Advogado: ${lawyer.name}\nÁrea: ${area || "Não informada"}\n` +
-            `Data/horário: ${date} às ${time}\nTipo: ${safe.local}\nUrgência: ${URGENCY_LABEL[urgency] || urgency}\n\n` +
+            `Data/horário: ${dataBR} às ${time}\nTipo: ${safe.local}\nUrgência: ${URGENCY_LABEL[urgency] || urgency}\n\n` +
             `Cliente: ${name}\nE-mail: ${email}\nTelefone: ${body.client?.phone || phone}\nCPF: ${cpf || "Não informado"}\n\n` +
             `Descrição: ${caseDescription || "—"}\nObservações: ${notes || "—"}\n\n` +
             `Recebido em: ${dataHora}`,
@@ -348,7 +350,7 @@ export async function POST(request: NextRequest) {
             <div class="footer"><p>Este é um e-mail automático. Por favor, não responda diretamente.</p></div>
           </div></body></html>`,
           text:
-            `Olá, ${name}.\n\nRecebemos sua solicitação de agendamento para ${date} às ${time} (${safe.local}). ` +
+            `Olá, ${name}.\n\nRecebemos sua solicitação de agendamento para ${dataBR} às ${time} (${safe.local}). ` +
             `Em breve entraremos em contato para confirmar.\n\nAtenciosamente,\nKarine Paulino Advocacia\nOAB/RS ${LAWYER_CONFIG.oabNumber}`,
         });
 

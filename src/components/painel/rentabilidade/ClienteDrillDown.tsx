@@ -8,14 +8,7 @@ import { formatCnj } from "@/lib/processos/cnj";
 import { marketingChannelLabel } from "@/lib/marketing/channels";
 import type { ClientProfitabilityDetail } from "@/lib/rentabilidade/types";
 import { SEM_DADOS, formatBRLOrNA } from "./format";
-
-function formatDate(iso: string | null): string {
-  return iso
-    ? new Date(iso).toLocaleDateString("pt-BR", {
-        timeZone: "America/Sao_Paulo",
-      })
-    : "—";
-}
+import { formatDateBR, formatInstantDateBR } from "@/lib/datas";
 
 export default function ClienteDrillDown({
   clientId,
@@ -137,7 +130,7 @@ export default function ClienteDrillDown({
                 )}
                 <p>
                   <span className="text-gray-400">Adquirido em:</span>{" "}
-                  {formatDate(detail.origem.acquiredAt)}
+                  {formatInstantDateBR(detail.origem.acquiredAt)}
                 </p>
               </div>
             </section>
@@ -250,7 +243,7 @@ export default function ClienteDrillDown({
                       className="flex items-center justify-between px-3 py-2 text-sm"
                     >
                       <span className="text-gray-600">
-                        {formatDate(h.date)} · {h.description}
+                        {formatDateBR(h.date)} · {h.description}
                       </span>
                       <span
                         className={

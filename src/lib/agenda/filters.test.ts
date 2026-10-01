@@ -5,6 +5,7 @@ import {
   matchesFilters,
   countActiveFilters,
   isLateItem,
+  agendaItemDayKey,
 } from "./filters";
 import type { AgendaItem } from "./repository";
 
@@ -160,5 +161,60 @@ describe("isLateItem", () => {
         now,
       ),
     ).toBe(false);
+  });
+});
+
+describe("isLateItem — prazo e dia inteiro são dia civil em São Paulo", () => {
+  const as22h = new Date("2026-10-01T01:00:00.000Z"); // 30/09/2026 22:00 SP
+  const prazo = (date: string) =>
+    ({ kind: "prazo", status: "no_prazo", date, allDay: true }) as AgendaItem;
+
+  it("prazo de 30/09 não está atrasado às 22:00 de 30/09; o de 29/09 está", () => {
+    expect(isLateItem(prazo("2026-09-30T15:00:00.000Z"), as22h)).toBe(false);
+    expect(isLateItem(prazo("2026-09-29T15:00:00.000Z"), as22h)).toBe(true);
+  });
+
+  it("prazo não atrasa ao meio-dia do próprio dia", () => {
+    const meioDiaEMeia = new Date("2026-09-30T15:30:00.000Z");
+    expect(isLateItem(prazo("2026-09-30T15:00:00.000Z"), meioDiaEMeia)).toBe(
+      false,
+    );
+  });
+
+  it("evento de dia inteiro (inclusive 'YYYY-MM-DD' do Google) segue o dia civil", () => {
+    expect(
+      isLateItem(
+        makeAgendaEvent({ date: "2026-09-30T15:00:00.000Z", allDay: true }),
+        as22h,
+      ),
+    ).toBe(false);
+    expect(
+      isLateItem(makeAgendaEvent({ date: "2026-09-30", allDay: true }), as22h),
+    ).toBe(false);
+  });
+
+  it("agendaItemDayKey: dia civil (date-only) ou dia de SP do instante", () => {
+    // Evento às 22:30 de SP (01/10 01:30Z) cai em 30/09, não em 01/10.
+    expect(
+      agendaItemDayKey(
+        makeAgendaEvent({ date: "2026-10-01T01:30:00.000Z", allDay: false }),
+      ),
+    ).toBe("2026-09-30");
+    // Prazo legado gravado à 00:00Z cai no próprio dia.
+    expect(agendaItemDayKey(prazo("2026-10-01T00:00:00.000Z"))).toBe(
+      "2026-10-01",
+    );
+    expect(
+      agendaItemDayKey(makeAgendaEvent({ date: "2026-09-30", allDay: true })),
+    ).toBe("2026-09-30");
+  });
+
+  it("evento com hora continua sendo instante: 14:00 de SP já passou às 22:00", () => {
+    expect(
+      isLateItem(
+        makeAgendaEvent({ date: "2026-09-30T17:00:00.000Z", allDay: false }),
+        as22h,
+      ),
+    ).toBe(true);
   });
 });

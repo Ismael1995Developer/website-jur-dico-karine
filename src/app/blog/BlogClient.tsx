@@ -7,6 +7,7 @@ import { ArrowRight, CalendarDays, Clock, User } from "lucide-react";
 import BlogSidebar from "@/components/BlogSidebar";
 import { blogCategories, type BlogCategory } from "@/data/blogCategories";
 import type { PublicPost } from "@/lib/blog";
+import { formatInstantDateBR } from "@/lib/datas";
 
 interface BlogClientProps {
   posts: PublicPost[];
@@ -14,8 +15,7 @@ interface BlogClientProps {
 }
 
 function formatDate(iso: string): string {
-  const d = new Date(iso);
-  return isNaN(d.getTime()) ? iso : d.toLocaleDateString("pt-BR");
+  return formatInstantDateBR(iso, iso);
 }
 
 // Mapeia as categorias antigas (texto livre vindo do banco) para os ids dos filtros.

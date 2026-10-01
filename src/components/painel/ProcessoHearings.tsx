@@ -12,13 +12,8 @@ import {
   type HearingDTO,
 } from "@/lib/processos/types";
 import { Select } from "@/components/ui/Select";
-import { formatDateTimeBR } from "@/lib/datas";
-
-/** Instante da audiência sempre em São Paulo (não no fuso do navegador) —
- * par da gravação, que interpreta o `datetime-local` como hora de SP. */
-function formatDateTime(iso: string): string {
-  return formatDateTimeBR(iso);
-}
+import { formatDateTimeBR, saoPauloDateTimeToInstant } from "@/lib/datas";
+import { BrDateInput } from "@/components/ui/BrDateInput";
 
 export default function ProcessoHearings({
   processId,
@@ -30,7 +25,11 @@ export default function ProcessoHearings({
   const [items, setItems] = useState<HearingDTO[]>(initial);
   const [lawyers, setLawyers] = useState<{ id: number; name: string }[]>([]);
   const [adding, setAdding] = useState(false);
+  // Data (YYYY-MM-DD, digitada em DD/MM/AAAA) + hora de São Paulo (HH:mm):
+  // o instante é montado por saoPauloDateTimeToInstant — nunca pelo fuso
+  // do navegador (o antigo datetime-local).
   const [date, setDate] = useState("");
+  const [time, setTime] = useState("");
   const [type, setType] =
     useState<(typeof HEARING_TYPES)[number]>("Conciliação");
   const [location, setLocation] = useState("");
@@ -45,14 +44,21 @@ export default function ProcessoHearings({
   }, []);
 
   const add = async () => {
-    if (!date) return;
+    if (!date || !time) return;
+    let instant: string;
+    try {
+      instant = saoPauloDateTimeToInstant(date, time).toISOString();
+    } catch {
+      alert("Data ou hora inválida. Use DD/MM/AAAA e HH:mm.");
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch(`/api/painel/processos/${processId}/audiencias`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          date,
+          date: instant,
           type,
           location: location.trim() || undefined,
           responsibleId: responsibleId || undefined,
@@ -62,6 +68,7 @@ export default function ProcessoHearings({
         const { hearing } = await res.json();
         setItems((p) => [hearing, ...p]);
         setDate("");
+        setTime("");
         setType("Conciliação");
         setLocation("");
         setResponsibleId("");
@@ -115,16 +122,37 @@ export default function ProcessoHearings({
 
       {adding && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3 p-3 rounded-lg bg-gray-50 border border-gray-100">
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">
-              Data e hora
-            </label>
-            <input
-              type="datetime-local"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className={inputCls}
-            />
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+            <div>
+              <label
+                htmlFor="audiencia-data"
+                className="block text-xs text-gray-500 mb-1"
+              >
+                Data
+              </label>
+              <BrDateInput
+                id="audiencia-data"
+                value={date}
+                onChange={setDate}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="audiencia-hora"
+                className="block text-xs text-gray-500 mb-1"
+              >
+                Hora
+              </label>
+              {/* Valor técnico sempre HH:mm (24 h), hora de São Paulo. */}
+              <input
+                id="audiencia-hora"
+                type="time"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                className={inputCls}
+              />
+            </div>
           </div>
           <div>
             <label className="block text-xs text-gray-500 mb-1">Tipo</label>
@@ -169,7 +197,7 @@ export default function ProcessoHearings({
           <div className="sm:col-span-2">
             <button
               onClick={add}
-              disabled={busy || !date}
+              disabled={busy || !date || !time}
               className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-dark disabled:opacity-50"
             >
               {busy && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -187,7 +215,7 @@ export default function ProcessoHearings({
             <li key={h.id} className="flex items-center gap-3 py-2.5">
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-gray-800">
-                  {formatDateTime(h.date)} · {h.type}
+                  {formatDateTimeBR(h.date)} · {h.type}
                 </p>
                 <p className="text-xs text-gray-400 flex flex-wrap items-center gap-x-3">
                   {h.location && (

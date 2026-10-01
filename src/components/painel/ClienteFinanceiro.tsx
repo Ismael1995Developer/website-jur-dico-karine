@@ -8,10 +8,7 @@ import type { EntryListResult } from "@/lib/financeiro/types";
 import type { EntryDTO } from "@/lib/financeiro/types";
 import type { ClientFinancialSummary } from "@/lib/financeiro/client-case-receipt";
 import ClienteResultadoFinanceiro from "./ClienteResultadoFinanceiro";
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("pt-BR", { dateStyle: "short" });
-}
+import { formatDateBR } from "@/lib/datas";
 
 export default function ClienteFinanceiro({
   clienteId,
@@ -130,7 +127,7 @@ export default function ClienteFinanceiro({
                   </Link>
                   <span className="flex items-center gap-2 shrink-0 text-xs">
                     <span className="text-gray-600">
-                      {formatDate(e.dueDate)} · {formatBRL(e.amount)}
+                      {formatDateBR(e.dueDate)} · {formatBRL(e.amount)}
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-full font-medium ${meta.badge}`}

@@ -13,6 +13,7 @@ import {
   ENTITY_LABELS,
   type EntityKind,
 } from "@/lib/dados/types";
+import { formatDateTimeBR } from "@/lib/datas";
 
 interface HistoryEntry {
   id: number;
@@ -117,7 +118,7 @@ export default function HistoryTable() {
                   {item.userName ?? "—"}
                 </td>
                 <td className="px-4 py-3 text-gray-500">
-                  {new Date(item.createdAt).toLocaleString("pt-BR")}
+                  {formatDateTimeBR(item.createdAt)}
                 </td>
               </tr>
             ))}

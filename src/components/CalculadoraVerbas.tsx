@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
 import Link from "next/link";
 import { useBehaviorTracking } from "@/components/BehaviorIntelligenceProvider";
+import { BrDateInput } from "@/components/ui/BrDateInput";
 
 interface CalculadoraData {
   salario: number;
@@ -240,12 +241,11 @@ export default function CalculadoraVerbas() {
                   >
                     Data de Admissão *
                   </label>
-                  <input
+                  <BrDateInput
                     id="dataAdmissao"
-                    type="date"
                     value={dados.dataAdmissao}
-                    onChange={(e) =>
-                      setDados({ ...dados, dataAdmissao: e.target.value })
+                    onChange={(value) =>
+                      setDados({ ...dados, dataAdmissao: value })
                     }
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
                     aria-label="Selecione a data de admissão"
@@ -259,12 +259,11 @@ export default function CalculadoraVerbas() {
                   >
                     Data de Demissão *
                   </label>
-                  <input
+                  <BrDateInput
                     id="dataDemissao"
-                    type="date"
                     value={dados.dataDemissao}
-                    onChange={(e) =>
-                      setDados({ ...dados, dataDemissao: e.target.value })
+                    onChange={(value) =>
+                      setDados({ ...dados, dataDemissao: value })
                     }
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
                     aria-label="Selecione a data de demissão"

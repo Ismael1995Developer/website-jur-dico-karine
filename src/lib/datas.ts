@@ -147,6 +147,44 @@ export function addMonthsToDateKey(dateKey: string, months: number): string {
   return toDateKey(year, month, Math.min(day, lastDay));
 }
 
+/** Dia ("YYYY-MM-DD") de uma CÉLULA de calendário montada no navegador com
+ * `new Date(ano, mês, dia)` — usa os componentes LOCAIS de propósito, porque
+ * a célula É o dia local clicado. `toISOString().slice(0, 10)` numa célula
+ * dessas devolvia o dia anterior para quem está a leste de UTC. */
+export function calendarCellDateKey(cell: Date): string {
+  return toDateKey(cell.getFullYear(), cell.getMonth() + 1, cell.getDate());
+}
+
+/** Soma dias a um dia civil ("YYYY-MM-DD"). */
+export function addDaysToDateKey(dateKey: string, days: number): string {
+  const start = startOfDateOnlyDay(dateKey);
+  start.setUTCDate(start.getUTCDate() + days);
+  return start.toISOString().slice(0, 10);
+}
+
+/**
+ * Filtro de período de uma coluna DATE-ONLY: dias civis `from`…`to`
+ * (inclusivos) → `{ gte: from 00:00Z, lt: (to + 1 dia) 00:00Z }`.
+ *
+ * Pega o MESMO dia civil em todas as convenções gravadas no banco — 00:00Z
+ * (legado de servidor UTC / `new Date("YYYY-MM-DD")`), 03:00Z (meia-noite
+ * de SP), 12:00Z (seed de demonstração) e 15:00Z (atual). A faixa em
+ * meia-noite de SP (`saoPauloDateRange`) deixava o legado 00:00Z do dia 1º
+ * no mês ANTERIOR. Nunca usar para timestamp (createdAt…): esse é por SP.
+ * Datas inválidas/ausentes ficam de fora do filtro, como antes.
+ */
+export function dateOnlyRange(
+  from?: string,
+  to?: string,
+): { gte?: Date; lt?: Date } {
+  return {
+    ...(from && isValidDateKey(from) ? { gte: startOfDateOnlyDay(from) } : {}),
+    ...(to && isValidDateKey(to)
+      ? { lt: startOfDateOnlyDay(addDaysToDateKey(to, 1)) }
+      : {}),
+  };
+}
+
 /* -------------------------------- datetime -------------------------------- */
 
 interface WallTime {
@@ -188,6 +226,18 @@ function wallTimeInSaoPaulo(instant: Date): WallTime {
 export function saoPauloDateKey(instant: Date = new Date()): string {
   const wall = wallTimeInSaoPaulo(instant);
   return toDateKey(wall.year, wall.month, wall.day);
+}
+
+/** Um vencimento DATE-ONLY (prazo, tarefa, título) já passou? Só quando o
+ * dia civil dele é anterior a HOJE em São Paulo — vence hoje nunca está
+ * vencido, nem às 23:59. Comparar o instante gravado (`dueDate < agora`)
+ * marcava atraso ao meio-dia do próprio vencimento. Sem data → `false`. */
+export function isPastDateOnly(
+  value: DateInput,
+  now: Date = new Date(),
+): boolean {
+  const key = dateOnlyKey(value);
+  return key !== null && key < saoPauloDateKey(now);
 }
 
 /** Deslocamento de São Paulo (ms) num instante — pela tabela de fusos, não um
@@ -272,6 +322,62 @@ export function formatDateBR(value: DateInput, fallback = "—"): string {
   return `${day}/${month}/${year}`;
 }
 
+/** Só a HORA de um instante em São Paulo: "14:30" (24 h). Para listas já
+ * agrupadas por dia (Agenda). */
+export function formatTimeBR(value: DateInput, fallback = "—"): string {
+  const instant = toInstant(value);
+  if (!instant) return fallback;
+  const wall = wallTimeInSaoPaulo(instant);
+  return `${pad2(wall.hour)}:${pad2(wall.minute)}`;
+}
+
+const longDateFormats = {
+  withYear: new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }),
+  withoutYear: new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }),
+};
+
+/** Dia civil POR EXTENSO para texto narrativo (cabeçalhos da Agenda,
+ * confirmações): "quarta-feira, 30 de setembro de 2026". Tabelas, cards e
+ * formulários usam `formatDateBR`. Recebe um date-only; para a data de um
+ * instante, passe `saoPauloDateKey(instante)`. */
+export function formatLongDateBR(
+  value: DateInput,
+  { year = true }: { year?: boolean } = {},
+  fallback = "—",
+): string {
+  const key = dateOnlyKey(value);
+  if (!key) return fallback;
+  // Meio-dia UTC do dia civil, formatado em UTC: nenhum fuso muda o dia.
+  const noon = new Date(`${key}T12:00:00.000Z`);
+  return (year ? longDateFormats.withYear : longDateFormats.withoutYear).format(
+    noon,
+  );
+}
+
+/** Só a DATA de um INSTANTE (createdAt, lastLoginAt…), no dia civil de São
+ * Paulo: "DD/MM/AAAA". Não use `formatDateBR` num instante — ele lê o dia
+ * UTC (regra de date-only) e um cadastro feito às 22:00 de SP apareceria
+ * com o dia seguinte. */
+export function formatInstantDateBR(value: DateInput, fallback = "—"): string {
+  // Um dia civil puro ("YYYY-MM-DD") não é instante: o dia é ele mesmo.
+  if (typeof value === "string" && isValidDateKey(value.trim())) {
+    return formatDateBR(value);
+  }
+  const instant = toInstant(value);
+  return instant ? formatDateBR(saoPauloDateKey(instant)) : fallback;
+}
+
 /** Instante em São Paulo: "DD/MM/AAAA HH:mm" (sem vírgula nem segundos).
  * 2026-10-01T02:59:00Z → "30/09/2026 23:59". */
 export function formatDateTimeBR(value: DateInput, fallback = "—"): string {
@@ -323,4 +429,40 @@ export function parseDateInput(value: string): string | null {
   const month = Number(match[2]);
   const year = Number(match[3]);
   return isRealDay(year, month, day) ? toDateKey(year, month, day) : null;
+}
+
+export type DateTypingState = "empty" | "incomplete" | "invalid" | "valid";
+
+export interface DateTyping {
+  /** O que o campo mostra: sempre DD/MM/AAAA (parcial enquanto digita). */
+  text: string;
+  /** Valor técnico: "YYYY-MM-DD" quando `valid`, senão "". */
+  value: string;
+  state: DateTypingState;
+}
+
+/**
+ * Interpreta o que foi digitado ou COLADO num campo de data brasileiro
+ * (base do `BrDateInput`): só dígitos contam e a máscara DD/MM/AAAA é
+ * aplicada — "30092026", "30/09/2026" e "30.09.2026" viram "30/09/2026".
+ * Colar o formato técnico "2026-09-30" também funciona. Datas que não
+ * existem (31/02, 29/02 fora de bissexto) ficam `invalid`, nunca roladas.
+ */
+export function readDateTyping(raw: string): DateTyping {
+  const iso = DATE_KEY_RE.exec(raw.trim());
+  const digits = iso
+    ? `${iso[3]}${iso[2]}${iso[1]}`
+    : raw.replace(/\D/g, "").slice(0, 8);
+  const text =
+    digits.length <= 2
+      ? digits
+      : digits.length <= 4
+        ? `${digits.slice(0, 2)}/${digits.slice(2)}`
+        : `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+  if (digits.length === 0) return { text: "", value: "", state: "empty" };
+  if (digits.length < 8) return { text, value: "", state: "incomplete" };
+  const value = parseDateInput(text);
+  return value
+    ? { text, value, state: "valid" }
+    : { text, value: "", state: "invalid" };
 }

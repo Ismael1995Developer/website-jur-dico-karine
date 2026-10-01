@@ -2,6 +2,12 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { runInTransaction, type DbClient } from "@/lib/db-transaction";
 import { saoPauloDateRange } from "@/lib/dashboard/date";
+import {
+  dateOnlyRange,
+  isPastDateOnly,
+  saoPauloDateKey,
+  startOfDateOnlyDay,
+} from "@/lib/datas";
 import { recordAudit } from "@/lib/audit";
 import { parseBrazilDate } from "@/lib/acordos/status";
 import { CaseError } from "@/lib/casos/errors";
@@ -95,9 +101,10 @@ function toDTO(action: ActionWithRelations): LegalActionDTO {
     })),
     documents: action.documents,
     workflowInstanceId: action.workflowInstanceId ?? null,
+    // Prazo da ação é DIA CIVIL: atrasada só a partir do dia seguinte em SP
+    // (antes, `dueDate < agora` marcava atraso ao meio-dia do vencimento).
     isLate:
-      !!action.dueDate &&
-      action.dueDate.getTime() < Date.now() &&
+      isPastDateOnly(action.dueDate) &&
       !TERMINAL_STAGE_KEYS.includes(action.stage.key),
     createdAt: action.createdAt.toISOString(),
     updatedAt: action.updatedAt.toISOString(),
@@ -116,10 +123,11 @@ function buildWhere(filters: LegalActionFilters): Prisma.LegalActionWhereInput {
     where.createdAt = saoPauloDateRange(filters.createdFrom, filters.createdTo);
   }
   if (filters.dueFrom || filters.dueTo) {
-    where.dueDate = saoPauloDateRange(filters.dueFrom, filters.dueTo);
+    where.dueDate = dateOnlyRange(filters.dueFrom, filters.dueTo);
   }
   if (filters.overdue) {
-    where.dueDate = { lt: new Date() };
+    // Mesma regra do `isLate`: dia civil do prazo antes de hoje em SP.
+    where.dueDate = { lt: startOfDateOnlyDay(saoPauloDateKey()) };
     where.stage = { key: { notIn: TERMINAL_STAGE_KEYS } };
   }
   if (filters.q) {

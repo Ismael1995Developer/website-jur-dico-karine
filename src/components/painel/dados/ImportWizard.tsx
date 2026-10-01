@@ -24,6 +24,7 @@ import {
   type ImportMode,
   type RowStatus,
 } from "@/lib/dados/types";
+import { formatDateTimeBR } from "@/lib/datas";
 
 interface UploadResult {
   batchId: number;
@@ -537,8 +538,8 @@ function MappingStep({
       {upload.duplicateWarning && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
           Este mesmo arquivo já foi importado em{" "}
-          {new Date(upload.duplicateWarning.importedAt).toLocaleString("pt-BR")}{" "}
-          ({upload.duplicateWarning.createdRows} criados,{" "}
+          {formatDateTimeBR(upload.duplicateWarning.importedAt)} (
+          {upload.duplicateWarning.createdRows} criados,{" "}
           {upload.duplicateWarning.updatedRows} atualizados). Você pode
           continuar — registros já existentes não serão duplicados.
         </div>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BrDateInput } from "@/components/ui/BrDateInput";
 
 /** Exportação simples por filtros gerais — os botões "Exportar Excel" nas listagens usam os filtros já aplicados na tela. */
 export default function ExportPanel({ entidade }: { entidade: string }) {
@@ -60,17 +61,15 @@ export default function ExportPanel({ entidade }: { entidade: string }) {
           placeholder="Buscar…"
           className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
         />
-        <input
-          type="date"
+        <BrDateInput
           value={createdFrom}
-          onChange={(e) => setCreatedFrom(e.target.value)}
+          onChange={(value) => setCreatedFrom(value)}
           aria-label="Cadastro a partir de"
           className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
         />
-        <input
-          type="date"
+        <BrDateInput
           value={createdTo}
-          onChange={(e) => setCreatedTo(e.target.value)}
+          onChange={(value) => setCreatedTo(value)}
           aria-label="Cadastro até"
           className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
         />

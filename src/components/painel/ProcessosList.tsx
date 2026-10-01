@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/Select";
 import { downloadExport } from "@/components/painel/dados/download-export";
+import { BrDateInput } from "@/components/ui/BrDateInput";
 
 export default function ProcessosList() {
   const [data, setData] = useState<ProcessListResult | null>(null);
@@ -158,22 +159,20 @@ export default function ProcessosList() {
           ))}
         </FilterSelect>
 
-        <input
-          type="date"
+        <BrDateInput
           aria-label="Cadastro a partir de"
           value={createdFrom}
-          onChange={(event) => {
-            setCreatedFrom(event.target.value);
+          onChange={(value) => {
+            setCreatedFrom(value);
             setPage(1);
           }}
           className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
         />
-        <input
-          type="date"
+        <BrDateInput
           aria-label="Cadastro até"
           value={createdTo}
-          onChange={(event) => {
-            setCreatedTo(event.target.value);
+          onChange={(value) => {
+            setCreatedTo(value);
             setPage(1);
           }}
           className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"

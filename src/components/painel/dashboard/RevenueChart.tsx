@@ -12,7 +12,7 @@ import {
 } from "recharts";
 import { formatBRL } from "@/lib/financeiro/labels";
 import type { MonthlyFinancePoint } from "@/lib/dashboard/executive-repository";
-import { MONTHS_PT } from "./DashboardPeriodFilter";
+import { formatMonthYearBR } from "@/lib/datas";
 
 const RECEITA_COLOR = "#059669"; // emerald-600 — validado (ver skill dataviz)
 const DESPESA_COLOR = "#dc2626"; // red-600
@@ -54,7 +54,8 @@ export default function RevenueChart({
   data: MonthlyFinancePoint[];
 }) {
   const chartData = data.map((point) => ({
-    label: `${MONTHS_PT[point.month - 1].slice(0, 3)}/${String(point.year).slice(2)}`,
+    // Eixo mensal no padrão brasileiro MM/AAAA (ex.: 09/2026).
+    label: formatMonthYearBR({ year: point.year, month: point.month }),
     Receita: point.receita,
     Despesas: point.despesas,
   }));

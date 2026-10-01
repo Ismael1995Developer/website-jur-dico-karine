@@ -341,5 +341,116 @@ describe.skipIf(!isLocalDb)(
       expect(succumbency.definedAt).toBe("2026-09-30T15:00:00.000Z");
       expect(formatDateBR(succumbency.definedAt)).toBe("30/09/2026");
     });
+
+    it("7. (F1b) filtro mensal por DIA CIVIL: 01/10 gravado à 00:00Z, 03:00Z ou 15:00Z é de OUTUBRO, nunca de setembro", async () => {
+      // Tenant próprio: o resumo do período é do tenant inteiro.
+      const suffix = randomUUID().slice(0, 8);
+      const tenant = await prisma.tenant.create({
+        data: { slug: `f1b-leg-${suffix}`, name: `F1b legado ${suffix}` },
+      });
+      try {
+        const client = await prisma.client.create({
+          data: { name: `Cliente legado ${suffix}`, tenantId: tenant.id },
+        });
+        // Linhas como estão no banco hoje — sem UPDATE, sem migração.
+        const stored = [
+          ["2026-10-01T00:00:00.000Z", 10], // legado: servidor UTC
+          ["2026-10-01T03:00:00.000Z", 20], // legado: meia-noite de SP
+          ["2026-10-01T15:00:00.000Z", 40], // atual: meio-dia de SP
+        ] as const;
+        const ids: number[] = [];
+        for (const [dueDate, amount] of stored) {
+          const row = await prisma.financialEntry.create({
+            data: {
+              tenantId: tenant.id,
+              clientId: client.id,
+              type: "receita",
+              description: `F1b legado ${dueDate}`,
+              amount,
+              dueDate: new Date(dueDate),
+              // Pagamento no mesmo dia, na mesma convenção.
+              paidAt: new Date(dueDate),
+              paidAmount: amount,
+            },
+          });
+          ids.push(row.id);
+        }
+
+        const outubro = await listEntries(
+          { from: "2026-10-01", to: "2026-10-31" },
+          tenant.id,
+        );
+        expect(idsOf(outubro).sort()).toEqual([...ids].sort());
+        expect(outubro.summary.periodo.previsto).toBe(70);
+        expect(outubro.summary.periodo.recebido).toBe(70);
+
+        const setembro = await listEntries(
+          { from: "2026-09-01", to: "2026-09-30" },
+          tenant.id,
+        );
+        expect(idsOf(setembro)).toEqual([]);
+        expect(setembro.summary.periodo.previsto).toBe(0);
+
+        // Filtro de pagos (data de pagamento, também date-only).
+        const pagosOutubro = await listEntries(
+          { status: "pago", from: "2026-10-01", to: "2026-10-01" },
+          tenant.id,
+        );
+        expect(idsOf(pagosOutubro).sort()).toEqual([...ids].sort());
+        const pagosSetembro = await listEntries(
+          { status: "pago", from: "2026-09-30", to: "2026-09-30" },
+          tenant.id,
+        );
+        expect(idsOf(pagosSetembro)).toEqual([]);
+
+        // Exibição: o mesmo dia nas três convenções.
+        expect(outubro.entries.map((e) => formatDateBR(e.dueDate))).toEqual([
+          "01/10/2026",
+          "01/10/2026",
+          "01/10/2026",
+        ]);
+      } finally {
+        await prisma.financialEntry.deleteMany({
+          where: { tenantId: tenant.id },
+        });
+        await prisma.client.deleteMany({ where: { tenantId: tenant.id } });
+        await prisma.tenant.delete({ where: { id: tenant.id } });
+      }
+    });
+
+    it("8. (F1b) 30/09/2026 22:00 em SP: vence 30/09 → pendente; vence 29/09 → vencido (selo e filtro)", async () => {
+      const [vence30, vence29] = await Promise.all(
+        ["2026-09-30", "2026-09-29"].map(async (dueDate) => {
+          const [entry] = await createEntries(
+            createEntrySchema.parse({
+              type: "despesa",
+              description: `F1b 22h vence ${dueDate}`,
+              amount: 5,
+              dueDate,
+            }),
+            tenantId,
+          );
+          return entry;
+        }),
+      );
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(new Date("2026-10-01T01:00:00.000Z")); // 30/09 22:00 SP
+        const pendentes = await listEntries(
+          { status: "pendente", q: "F1b 22h" },
+          tenantId,
+        );
+        const vencidos = await listEntries(
+          { status: "vencido", q: "F1b 22h" },
+          tenantId,
+        );
+        expect(idsOf(pendentes)).toEqual([vence30.id]);
+        expect(statusOf(pendentes, vence30.id)).toBe("pendente");
+        expect(idsOf(vencidos)).toEqual([vence29.id]);
+        expect(statusOf(vencidos, vence29.id)).toBe("vencido");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   },
 );

@@ -7,6 +7,7 @@
  * `new Date(string)`.
  */
 import { parseMoneyInput } from "@/lib/money";
+import { formatDateBR } from "@/lib/datas";
 
 const BR_DATE_RE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
 
@@ -74,15 +75,11 @@ export function parseBrDateToDateKey(value: unknown): string | null {
   return `${y}-${m}-${d}`;
 }
 
-/** Date | "YYYY-MM-DD" | ISO → "dd/mm/aaaa" para exportação. */
+/** DATE-ONLY (vencimento, nascimento, pagamento) → "dd/mm/aaaa" para
+ * exportação, "" quando vazio/inválido. Mesma regra de `formatDateBR`
+ * (src/lib/datas.ts). Instantes (createdAt) usam `formatInstantDateBR`. */
 export function formatBrDate(value: Date | string | null | undefined): string {
-  if (!value) return "";
-  const date = typeof value === "string" ? new Date(value) : value;
-  if (Number.isNaN(date.getTime())) return "";
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const year = date.getUTCFullYear();
-  return `${day}/${month}/${year}`;
+  return formatDateBR(value, "");
 }
 
 /** Valor bruto de uma célula (number | string "R$ 1.234,56" | "1234.56") → number, ou `null` se vazio/inválido. */

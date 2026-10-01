@@ -23,6 +23,7 @@ import { formatBRL } from "@/lib/financeiro/labels";
 import AdversePartyPicker, { type AdversePartyRef } from "./AdversePartyPicker";
 import type { AttendanceAnswers } from "@/lib/atendimentos/types";
 import { Select } from "@/components/ui/Select";
+import { BrDateInput } from "@/components/ui/BrDateInput";
 
 const inputClass =
   "w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary";
@@ -806,10 +807,9 @@ export default function AtendimentoWizard() {
                         disabled={!percentualBaseDisponivel}
                         className={`${inputClass} disabled:opacity-50`}
                       />
-                      <input
-                        type="date"
+                      <BrDateInput
                         value={dueDate}
-                        onChange={(e) => setDueDate(e.target.value)}
+                        onChange={(value) => setDueDate(value)}
                         className={inputClass}
                       />
                       <input
@@ -837,10 +837,9 @@ export default function AtendimentoWizard() {
                       placeholder="Valor total (R$)"
                       className={inputClass}
                     />
-                    <input
-                      type="date"
+                    <BrDateInput
                       value={dueDate}
-                      onChange={(e) => setDueDate(e.target.value)}
+                      onChange={(value) => setDueDate(value)}
                       className={inputClass}
                     />
                     <input

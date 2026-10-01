@@ -31,7 +31,6 @@ import { formatCnj } from "@/lib/processos/cnj";
 import { listOptions } from "@/lib/config/options-repository";
 import { formatBRL } from "@/lib/financeiro/labels";
 import {
-  formatBrDate,
   parseDigitsCell,
   parseIntCell,
   parseMoneyCell,
@@ -53,6 +52,7 @@ import type {
   MappedRow,
 } from "../types";
 import { zodErrors } from "../zod-helpers";
+import { formatInstantDateBR } from "@/lib/datas";
 
 const STATUS_OPTIONS = PROCESS_STATUSES.map((s) => ({
   value: s,
@@ -558,7 +558,7 @@ export const processAdapter: EntityAdapter<
       responsibleLawyerId: record.responsibleLawyerName ?? "",
       description: record.description ?? "",
       notes: record.notes ?? "",
-      createdAt: formatBrDate(record.createdAt),
+      createdAt: formatInstantDateBR(record.createdAt, ""),
     };
   },
 };

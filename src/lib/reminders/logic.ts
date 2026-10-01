@@ -19,6 +19,7 @@ export function isReminderOverdue(
  * do popup consolidado (Épico 17): `lastShownAt` antes de hoje conta como
  * "ainda não mostrado hoje". */
 export function startOfSaoPauloDay(now: Date): Date {
+  // eslint-disable-next-line no-restricted-syntax -- técnico: início do dia em São Paulo para o aviso diário, não é data exibida.
   const key = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",
   }).format(now);

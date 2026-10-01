@@ -9,13 +9,7 @@ import {
   type AgendaCategory,
 } from "@/lib/agenda/labels";
 import type { KanbanCardItem } from "@/lib/agenda/kanban-repository";
-
-function fmtDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-  });
-}
+import { formatDateBR, formatInstantDateBR } from "@/lib/datas";
 
 export function KanbanCard({ item }: { item: KanbanCardItem }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } =
@@ -73,7 +67,11 @@ export function KanbanCard({ item }: { item: KanbanCardItem }) {
       </p>
 
       <div className="flex items-center justify-between text-xs text-gray-400">
-        <span>{fmtDate(item.date)}</span>
+        <span>
+          {item.kind === "prazo"
+            ? formatDateBR(item.date)
+            : formatInstantDateBR(item.date)}
+        </span>
         <span
           className={`h-2 w-2 rounded-full ${PRIORITY_DOT_CLASS[item.priority] ?? "bg-gray-300"}`}
           title={`Prioridade: ${item.priority}`}

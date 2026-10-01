@@ -30,6 +30,7 @@ import type {
   LegalActionListResult,
   LegalActionStageDTO,
 } from "@/lib/acoes/types";
+import { formatDateBR } from "@/lib/datas";
 
 const inputClass =
   "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -52,14 +53,6 @@ const stageClass: Record<string, string> = {
   rose: "border-rose-300 bg-rose-50",
   gray: "border-gray-300 bg-gray-50",
 };
-
-function dateLabel(value: string | null) {
-  return value
-    ? new Intl.DateTimeFormat("pt-BR", {
-        timeZone: "America/Sao_Paulo",
-      }).format(new Date(value))
-    : "Sem prazo";
-}
 
 function ActionCard({ action }: { action: LegalActionDTO }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } =
@@ -109,7 +102,7 @@ function ActionCard({ action }: { action: LegalActionDTO }) {
           ) : (
             <CalendarDays className="h-3.5 w-3.5" />
           )}
-          {dateLabel(action.dueDate)}
+          {formatDateBR(action.dueDate, "Sem prazo")}
         </span>
         <span
           className={`h-2.5 w-2.5 rounded-full ${priorityClass[action.priority]}`}
@@ -509,7 +502,7 @@ export default function AcoesBoard({ clientId }: { clientId?: number }) {
                     <td
                       className={`px-4 py-3 ${action.isLate ? "font-semibold text-red-600" : ""}`}
                     >
-                      {dateLabel(action.dueDate)}
+                      {formatDateBR(action.dueDate, "Sem prazo")}
                     </td>
                     <td className="px-4 py-3">
                       {action.responsibleName || "—"}

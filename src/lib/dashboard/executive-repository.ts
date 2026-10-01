@@ -469,6 +469,7 @@ export async function computeQuarterlyEstimate(
   tenantId: string,
   now = new Date(),
 ): Promise<QuarterlyEstimate> {
+  // eslint-disable-next-line no-restricted-syntax -- técnico: ano/mês corrente em São Paulo para o trimestre, não é data exibida.
   const [year, month] = now
     .toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })
     .split("-")

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Select } from "@/components/ui/Select";
 import { marketingChannelLabel } from "@/lib/marketing/channels";
+import { formatDateTimeBR } from "@/lib/datas";
 
 interface LeadEvent {
   id: number;
@@ -128,13 +129,6 @@ function parseJson<T>(raw: string | null): T | null {
   } catch {
     return null;
   }
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
 }
 
 function formatDuration(sec: number): string {
@@ -389,7 +383,7 @@ export default function CrmLeadDetail({
                       <div>
                         <p className="text-gray-800">{meta.label}</p>
                         <p className="text-gray-400 text-xs">
-                          {formatDate(ev.occurredAt)}
+                          {formatDateTimeBR(ev.occurredAt)}
                           {ev.page ? ` · ${ev.page}` : ""}
                         </p>
                       </div>
@@ -432,7 +426,7 @@ export default function CrmLeadDetail({
                       {n.body}
                     </p>
                     <p className="text-gray-400 text-xs mt-0.5">
-                      {n.author} · {formatDate(n.createdAt)}
+                      {n.author} · {formatDateTimeBR(n.createdAt)}
                     </p>
                   </li>
                 ))}
@@ -520,13 +514,13 @@ export default function CrmLeadDetail({
             </div>
 
             <div className="pt-3 border-t border-gray-100 text-xs text-gray-500 space-y-1">
-              <p>Primeiro acesso: {formatDate(lead.firstSeenAt)}</p>
-              <p>Última visita: {formatDate(lead.lastSeenAt)}</p>
+              <p>Primeiro acesso: {formatDateTimeBR(lead.firstSeenAt)}</p>
+              <p>Última visita: {formatDateTimeBR(lead.lastSeenAt)}</p>
               <p>
                 Consentimento:{" "}
                 {lead.consent
                   ? lead.consentAt
-                    ? formatDate(lead.consentAt)
+                    ? formatDateTimeBR(lead.consentAt)
                     : "sim"
                   : "não"}
               </p>

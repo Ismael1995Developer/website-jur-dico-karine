@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CalendarIcon } from "@heroicons/react/24/outline";
+import { calendarCellDateKey, formatDateBR } from "@/lib/datas";
 
 interface CalendarPickerProps {
   selectedDate: string;
@@ -48,26 +49,14 @@ export default function CalendarPicker({
   };
 
   // Verificar se uma data está selecionada
-  const isDateSelected = (date: Date) => {
-    if (!selectedDate) return false;
-    const selected = new Date(selectedDate);
-    return (
-      date.getDate() === selected.getDate() &&
-      date.getMonth() === selected.getMonth() &&
-      date.getFullYear() === selected.getFullYear()
-    );
-  };
+  // Compara DIAS ("YYYY-MM-DD"): `new Date("YYYY-MM-DD")` é meia-noite UTC
+  // e, lido no fuso de São Paulo, destacava o dia ANTERIOR ao escolhido.
+  const isDateSelected = (date: Date) =>
+    Boolean(selectedDate) && calendarCellDateKey(date) === selectedDate;
 
   // Verificar se uma data está sendo hovered
-  const isDateHovered = (date: Date) => {
-    if (!hoveredDate) return false;
-    const hovered = new Date(hoveredDate);
-    return (
-      date.getDate() === hovered.getDate() &&
-      date.getMonth() === hovered.getMonth() &&
-      date.getFullYear() === hovered.getFullYear()
-    );
-  };
+  const isDateHovered = (date: Date) =>
+    Boolean(hoveredDate) && calendarCellDateKey(date) === hoveredDate;
 
   // Gerar array de dias do mês
   const generateDays = () => {
@@ -110,8 +99,9 @@ export default function CalendarPicker({
   // Selecionar data
   const handleDateClick = (date: Date) => {
     if (isDateAvailable(date)) {
-      const dateString = date.toISOString().split("T")[0];
-      onDateSelect(dateString);
+      // O dia da CÉLULA clicada (local); toISOString() voltava um dia para
+      // quem acessa de fuso a leste de UTC.
+      onDateSelect(calendarCellDateKey(date));
     }
   };
 
@@ -221,9 +211,7 @@ export default function CalendarPicker({
               <button
                 key={index}
                 onClick={() => handleDateClick(date)}
-                onMouseEnter={() =>
-                  setHoveredDate(date.toISOString().split("T")[0])
-                }
+                onMouseEnter={() => setHoveredDate(calendarCellDateKey(date))}
                 onMouseLeave={() => setHoveredDate(null)}
                 disabled={!isAvailable}
                 className={`
@@ -249,9 +237,7 @@ export default function CalendarPicker({
         {selectedDate && (
           <div className="text-center text-xs sm:text-sm text-gray-600 bg-gray-50 rounded-lg py-2 px-2">
             <span className="block sm:inline">Data selecionada: </span>
-            <span className="font-medium">
-              {new Date(selectedDate).toLocaleDateString("pt-BR")}
-            </span>
+            <span className="font-medium">{formatDateBR(selectedDate)}</span>
           </div>
         )}
       </div>

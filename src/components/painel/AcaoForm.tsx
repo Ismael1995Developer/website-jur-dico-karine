@@ -13,6 +13,7 @@ import {
 import type { LegalActionDTO, LegalActionStageDTO } from "@/lib/acoes/types";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/Select";
+import { BrDateInput } from "@/components/ui/BrDateInput";
 
 const inputClass =
   "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -281,10 +282,9 @@ export default function AcaoForm({
           <span className="mb-1 block text-sm font-medium">
             Data de assinatura do contrato
           </span>
-          <input
-            type="date"
+          <BrDateInput
             value={contractSignedAt}
-            onChange={(e) => setContractSignedAt(e.target.value)}
+            onChange={(value) => setContractSignedAt(value)}
             className={inputClass}
           />
         </label>
@@ -368,10 +368,9 @@ export default function AcaoForm({
         </label>
         <label>
           <span className="mb-1 block text-sm font-medium">Prazo</span>
-          <input
-            type="date"
+          <BrDateInput
             value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
+            onChange={(value) => setDueDate(value)}
             className={inputClass}
           />
         </label>

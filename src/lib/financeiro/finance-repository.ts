@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { parseBrazilDate } from "@/lib/acordos/status";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
-import { saoPauloDateRange } from "@/lib/dashboard/date";
+import { dateOnlyRange } from "@/lib/datas";
 import type { FinancialEntry, Prisma, PrismaClient } from "@prisma/client";
 import { computeEntryStatus, overdueDueDateLimit } from "./entry-status";
 import { generateInstallments } from "./installments";
@@ -190,7 +190,9 @@ async function computePeriodSummary(
   from?: string,
   to?: string,
 ): Promise<FinancePeriodSummary> {
-  const range = saoPauloDateRange(from, to);
+  // Vencimento é date-only: faixa por DIA CIVIL (inclui o legado 00:00Z do
+  // dia 1º, que a faixa em meia-noite de SP jogava no mês anterior).
+  const range = dateOnlyRange(from, to);
   const hasRange = Object.keys(range).length > 0;
   const dueDate = hasRange ? range : undefined;
   const overdueLimit = overdueDueDateLimit();
@@ -268,7 +270,8 @@ export async function listEntries(
   if (filters.type) where.type = filters.type;
   if (filters.clientId) where.clientId = filters.clientId;
   if (filters.from || filters.to) {
-    const period = saoPauloDateRange(filters.from, filters.to);
+    // Vencimento e data de pagamento são date-only: faixa por dia civil.
+    const period = dateOnlyRange(filters.from, filters.to);
     if (filters.status === "pago") where.paidAt = period;
     else where.dueDate = period;
   }

@@ -6,11 +6,19 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  addDaysToDateKey,
   addMonthsToDateKey,
+  calendarCellDateKey,
   dateOnlyKey,
+  dateOnlyRange,
+  isPastDateOnly,
+  readDateTyping,
   formatDateBR,
   formatDateTimeBR,
+  formatInstantDateBR,
+  formatLongDateBR,
   formatMonthYearBR,
+  formatTimeBR,
   isValidDateKey,
   parseDateInput,
   parseDateTimeInput,
@@ -285,5 +293,181 @@ describe("addMonthsToDateKey — sem deriva do dia-base", () => {
     expect(isValidDateKey("2027-02-29")).toBe(false);
     expect(isValidDateKey("2026-9-30")).toBe(false);
     expect(isValidDateKey(null)).toBe(false);
+  });
+
+  it("addDaysToDateKey: virada de mês, de ano e bissexto", () => {
+    expect(addDaysToDateKey("2026-09-30", 1)).toBe("2026-10-01");
+    expect(addDaysToDateKey("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDaysToDateKey("2028-02-28", 1)).toBe("2028-02-29");
+    expect(addDaysToDateKey("2026-10-01", -1)).toBe("2026-09-30");
+  });
+});
+
+describe("formatInstantDateBR — data de um instante (uso correto x incorreto)", () => {
+  const cadastro2230 = "2026-10-01T01:30:00.000Z"; // 30/09/2026 22:30 em SP
+
+  it("data do instante no dia civil de São Paulo", () => {
+    expect(formatInstantDateBR(cadastro2230)).toBe("30/09/2026");
+    expect(formatInstantDateBR(new Date("2026-10-01T03:00:00.000Z"))).toBe(
+      "01/10/2026",
+    );
+    expect(formatInstantDateBR(null)).toBe("—");
+  });
+
+  it("dia civil puro ('YYYY-MM-DD') é aceito como a própria data", () => {
+    expect(formatInstantDateBR("2024-01-20")).toBe("20/01/2024");
+  });
+
+  it("calendarCellDateKey: célula local do calendário vira o próprio dia", () => {
+    // `new Date(2026, 8, 30)` é a célula "30/09" em QUALQUER fuso.
+    expect(calendarCellDateKey(new Date(2026, 8, 30))).toBe("2026-09-30");
+    expect(calendarCellDateKey(new Date(2028, 1, 29))).toBe("2028-02-29");
+  });
+
+  it("formatDateBR num instante é USO INCORRETO: pega o dia UTC (01/10)", () => {
+    // Documenta por que timestamp nunca passa por formatDateBR.
+    expect(formatDateBR(cadastro2230)).toBe("01/10/2026");
+    expect(formatInstantDateBR(cadastro2230)).toBe("30/09/2026");
+  });
+
+  it("nenhum formato americano (MM/DD/AAAA) em data, data-hora ou mês/ano", () => {
+    const outputs = [
+      formatDateBR("2026-09-30"),
+      formatInstantDateBR("2026-09-30T17:30:00Z"),
+      formatDateTimeBR("2026-09-30T17:30:00Z"),
+      formatMonthYearBR("2026-09"),
+    ];
+    expect(outputs).toEqual([
+      "30/09/2026",
+      "30/09/2026",
+      "30/09/2026 14:30",
+      "09/2026",
+    ]);
+    for (const text of outputs) expect(text).not.toContain("09/30");
+  });
+});
+
+describe("formatTimeBR / formatLongDateBR", () => {
+  it("hora de São Paulo em 24 h", () => {
+    expect(formatTimeBR("2026-09-30T17:30:00.000Z")).toBe("14:30");
+    expect(formatTimeBR("2026-10-01T02:59:00.000Z")).toBe("23:59");
+    expect(formatTimeBR(null)).toBe("—");
+  });
+
+  it("por extenso (narrativo) preserva o dia civil — inclusive legado 00:00Z", () => {
+    expect(formatLongDateBR("2026-09-30")).toBe(
+      "quarta-feira, 30 de setembro de 2026",
+    );
+    expect(formatLongDateBR(new Date("2026-10-01T00:00:00.000Z"))).toBe(
+      "quinta-feira, 1 de outubro de 2026",
+    );
+    expect(formatLongDateBR("2026-09-30", { year: false })).toBe(
+      "quarta-feira, 30 de setembro",
+    );
+    expect(formatLongDateBR("lixo")).toBe("—");
+  });
+});
+
+describe("dateOnlyRange — filtro de período de coluna date-only", () => {
+  const outubro = dateOnlyRange("2026-10-01", "2026-10-31");
+  const dentro = (iso: string, range: { gte?: Date; lt?: Date }) => {
+    const t = new Date(iso).getTime();
+    return (
+      (!range.gte || t >= range.gte.getTime()) &&
+      (!range.lt || t < range.lt.getTime())
+    );
+  };
+
+  it("limites em meia-noite UTC, fim exclusivo no dia seguinte", () => {
+    expect(outubro.gte?.toISOString()).toBe("2026-10-01T00:00:00.000Z");
+    expect(outubro.lt?.toISOString()).toBe("2026-11-01T00:00:00.000Z");
+  });
+
+  it("01/10 em TODAS as convenções gravadas pertence a outubro, nunca a setembro", () => {
+    const setembro = dateOnlyRange("2026-09-01", "2026-09-30");
+    for (const stored of [
+      "2026-10-01T00:00:00.000Z", // legado servidor UTC
+      "2026-10-01T03:00:00.000Z", // meia-noite de SP
+      "2026-10-01T12:00:00.000Z", // seed de demonstração
+      "2026-10-01T15:00:00.000Z", // atual (meio-dia de SP)
+    ]) {
+      expect(dentro(stored, outubro), stored).toBe(true);
+      expect(dentro(stored, setembro), stored).toBe(false);
+    }
+  });
+
+  it("31/10 em todas as convenções fica em outubro", () => {
+    for (const stored of [
+      "2026-10-31T00:00:00.000Z",
+      "2026-10-31T03:00:00.000Z",
+      "2026-10-31T15:00:00.000Z",
+    ]) {
+      expect(dentro(stored, outubro), stored).toBe(true);
+    }
+  });
+
+  it("limite aberto e datas inválidas ficam de fora do filtro", () => {
+    expect(dateOnlyRange("2026-10-01")).toEqual({
+      gte: new Date("2026-10-01T00:00:00.000Z"),
+    });
+    expect(dateOnlyRange(undefined, "2026-10-31")).toEqual({
+      lt: new Date("2026-11-01T00:00:00.000Z"),
+    });
+    expect(dateOnlyRange("2026-02-31", "lixo")).toEqual({});
+    expect(dateOnlyRange()).toEqual({});
+  });
+});
+
+describe("isPastDateOnly — vencimento de dia civil", () => {
+  const as22h = new Date("2026-10-01T01:00:00.000Z"); // 30/09/2026 22:00 em SP
+
+  it("30/09 22:00 em SP: vencimento 30/09 NÃO está vencido; 29/09 está", () => {
+    expect(isPastDateOnly("2026-09-30T15:00:00.000Z", as22h)).toBe(false);
+    expect(isPastDateOnly(new Date("2026-09-30T00:00:00.000Z"), as22h)).toBe(
+      false,
+    );
+    expect(isPastDateOnly("2026-09-29T15:00:00.000Z", as22h)).toBe(true);
+  });
+
+  it("ao meio-dia do próprio vencimento não está vencido", () => {
+    const meioDia = new Date("2026-09-30T15:00:00.000Z");
+    expect(isPastDateOnly("2026-09-30", meioDia)).toBe(false);
+  });
+
+  it("sem data → false", () => {
+    expect(isPastDateOnly(null, as22h)).toBe(false);
+    expect(isPastDateOnly("lixo", as22h)).toBe(false);
+  });
+});
+
+describe("readDateTyping — digitação/colagem DD/MM/AAAA", () => {
+  it("máscara e estados", () => {
+    expect(readDateTyping("")).toEqual({ text: "", value: "", state: "empty" });
+    expect(readDateTyping("3009")).toEqual({
+      text: "30/09",
+      value: "",
+      state: "incomplete",
+    });
+    expect(readDateTyping("30092026")).toEqual({
+      text: "30/09/2026",
+      value: "2026-09-30",
+      state: "valid",
+    });
+    expect(readDateTyping("31/02/2026")).toEqual({
+      text: "31/02/2026",
+      value: "",
+      state: "invalid",
+    });
+  });
+
+  it("ignora letras e excesso de dígitos; aceita o formato técnico colado", () => {
+    expect(readDateTyping("30a09b2026c").text).toBe("30/09/2026");
+    expect(readDateTyping("300920261234").text).toBe("30/09/2026");
+    expect(readDateTyping("2026-09-30")).toEqual({
+      text: "30/09/2026",
+      value: "2026-09-30",
+      state: "valid",
+    });
+    expect(readDateTyping("2027-02-29").state).toBe("invalid");
   });
 });

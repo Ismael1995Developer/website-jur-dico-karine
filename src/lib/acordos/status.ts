@@ -9,6 +9,7 @@ export const AGREEMENT_STATUSES = [
 export type AgreementStatus = (typeof AGREEMENT_STATUSES)[number];
 
 function dateKey(date: Date): string {
+  // eslint-disable-next-line no-restricted-syntax -- técnico: chave YYYY-MM-DD do dia em São Paulo para o status da parcela, não é data exibida.
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Sao_Paulo",
     year: "numeric",

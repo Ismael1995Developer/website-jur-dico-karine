@@ -12,6 +12,7 @@ import type {
   ProcessPartnerLawyerDTO,
 } from "@/lib/parceiros/types";
 import { PARTICIPATION_LABELS } from "@/lib/parceiros/labels";
+import { BrDateInput } from "@/components/ui/BrDateInput";
 
 const inputClass =
   "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -342,10 +343,9 @@ export default function ProcessoParceiros({
                 <span className="mb-1 block text-sm font-medium">
                   Vencimento
                 </span>
-                <input
-                  type="date"
+                <BrDateInput
                   value={payoutDate}
-                  onChange={(e) => setPayoutDate(e.target.value)}
+                  onChange={(value) => setPayoutDate(value)}
                   className={inputClass}
                 />
               </label>

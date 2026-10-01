@@ -50,30 +50,35 @@ describe("computeDeadlineStatus", () => {
       expect(computeDeadlineStatus(due, null, now)).toBe("urgente");
     });
 
-    it("documenta por que a correção precisa estar na GRAVAÇÃO (parseBrazilDate), não só na leitura", () => {
-      // new Date("2026-09-10") — o formato ANTIGO e buggy que `process-
-      // repository.ts` gravava antes da correção. Esse instante
-      // (2026-09-10T00:00:00Z) cai às 2026-09-09 21:00 em São Paulo: mesmo
-      // com `daysUntil` já corrigido (lendo a data civil certa do instante
-      // que existe), o valor gravado errado ainda representa o dia 9, não o
-      // dia 10 pretendido pelo usuário — daysUntil não tem como "adivinhar"
-      // uma intenção que já foi perdida na gravação. Por isso a correção de
-      // verdade é `process-repository.ts` usar `parseBrazilDate` (meio-dia
-      // -03:00) — nunca mais `new Date(dueDate)` puro.
-      const legacyDue = new Date("2026-09-10"); // dia pretendido: 10
-      const now = sp("2026-09-09", "12:00:00");
-      // Sem a correção na gravação, o sistema já trata como "hoje" (dia 9)
-      // um dia antes do que o usuário digitou.
-      expect(computeDeadlineStatus(legacyDue, null, now)).toBe("urgente");
+    it("prazo legado gravado à 00:00Z (new Date('YYYY-MM-DD')) vale pelo dia pretendido, não pelo anterior", () => {
+      // 2026-09-10T00:00:00Z é 09/09 21:00 em São Paulo: lido pelo fuso de
+      // SP, o prazo do dia 10 vencia no dia 10 — um dia antes. A leitura
+      // agora é pelo DIA CIVIL gravado (src/lib/datas.ts, `dateOnlyKey`).
+      const legacyDue = new Date("2026-09-10T00:00:00.000Z"); // pretendido: 10
+      const noDia10As22h = sp("2026-09-10", "22:00:00");
+      expect(computeDeadlineStatus(legacyDue, null, noDia10As22h)).toBe(
+        "urgente",
+      );
+      const noDia11 = sp("2026-09-11", "08:00:00");
+      expect(computeDeadlineStatus(legacyDue, null, noDia11)).toBe("vencido");
+    });
 
-      // Com a gravação corrigida (parseBrazilDate — meio-dia -03:00), no
-      // mesmo `now`, o prazo do dia 10 ainda está a 1 dia de distância.
-      const fixedDue = sp("2026-09-10");
-      expect(computeDeadlineStatus(fixedDue, null, now)).toBe("urgente");
-      // ...e um dia antes disso, já aparece corretamente como "não vencido
-      // ainda hoje" em vez de prematuramente vencido.
-      const dayBefore = sp("2026-09-08", "12:00:00");
-      expect(computeDeadlineStatus(fixedDue, null, dayBefore)).toBe("urgente");
+    it("30/09/2026 22:00 em SP: prazo 30/09 NÃO vencido; prazo 29/09 vencido", () => {
+      const now = sp("2026-09-30", "22:00:00");
+      expect(computeDeadlineStatus(sp("2026-09-30"), null, now)).toBe(
+        "urgente",
+      );
+      expect(computeDeadlineStatus(sp("2026-09-29"), null, now)).toBe(
+        "vencido",
+      );
+      // O prazo do dia não vence ao meio-dia do próprio dia.
+      expect(
+        computeDeadlineStatus(
+          sp("2026-09-30"),
+          null,
+          sp("2026-09-30", "12:30:00"),
+        ),
+      ).toBe("urgente");
     });
 
     it("prazo gravado com parseBrazilDate (meio-dia -03:00, formato corrigido) fecha exatamente no dia certo", () => {

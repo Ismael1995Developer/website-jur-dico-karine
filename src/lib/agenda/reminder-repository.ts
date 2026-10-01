@@ -149,7 +149,8 @@ async function resolveReminder(
     const start = new Date(`${b.preferredDate}T${b.preferredTime}:00-03:00`);
     return {
       title: `Agendamento: ${b.clientName}`,
-      whenLabel: `${b.preferredDate} às ${b.preferredTime}`,
+      // Dia civil escolhido ("YYYY-MM-DD") exibido como DD/MM/AAAA.
+      whenLabel: `${formatDateBR(b.preferredDate)} às ${b.preferredTime}`,
       startAt: start,
       status: b.status,
       terminalStatuses: TERMINAL_STATUSES.booking,

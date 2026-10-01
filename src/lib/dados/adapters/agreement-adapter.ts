@@ -58,6 +58,7 @@ import type {
   ValidationResult,
 } from "../types";
 import { zodErrors } from "../zod-helpers";
+import { formatInstantDateBR } from "@/lib/datas";
 
 const TYPE_OPTIONS = [
   { value: "receita", label: "A receber" },
@@ -726,7 +727,7 @@ export const agreementAdapter: EntityAdapter<
       notes: record.notes ?? "",
       status: summarizeStatuses(record.installments),
       lastPaymentDate: lastPaymentDate ? formatBrDate(lastPaymentDate) : "",
-      createdAt: formatBrDate(record.createdAt),
+      createdAt: formatInstantDateBR(record.createdAt, ""),
     };
   },
 };

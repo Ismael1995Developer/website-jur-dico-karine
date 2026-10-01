@@ -43,6 +43,12 @@ import RevenueChart from "./dashboard/RevenueChart";
 import CommercialChart from "./dashboard/CommercialChart";
 import QuarterlyEstimateCard from "./dashboard/QuarterlyEstimateCard";
 import PublicacoesAccordion from "./dashboard/PublicacoesAccordion";
+import {
+  formatDateBR,
+  formatDateTimeBR,
+  formatInstantDateBR,
+  saoPauloDateKey,
+} from "@/lib/datas";
 
 type IconType = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -58,30 +64,11 @@ const DEADLINE_META: Record<DeadlineStatus, { label: string; badge: string }> =
     },
   };
 
-function fmtDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("pt-BR", {
-    dateStyle: "short",
-    timeZone: "America/Sao_Paulo",
-  });
-}
-
-function fmtDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: "America/Sao_Paulo",
-  });
-}
-
 function initialPeriod(): DashboardPeriodValue {
-  const now = new Date();
-  const spNow = new Date(
-    now.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }),
-  );
-  const month = spNow.getMonth() + 1;
+  const [year, month] = saoPauloDateKey().split("-").map(Number);
   return {
     kind: "month",
-    year: spNow.getFullYear(),
+    year,
     month,
     quarter: Math.floor((month - 1) / 3) + 1,
   };
@@ -500,7 +487,7 @@ export default function DashboardHome() {
                 </span>
                 <span className="flex shrink-0 items-center gap-2 text-xs">
                   <span className="text-gray-600">
-                    {fmtDate(deadline.dueDate)}
+                    {formatDateBR(deadline.dueDate)}
                   </span>
                   <span
                     className={`rounded-full px-2 py-0.5 font-medium ${DEADLINE_META[deadline.status].badge}`}
@@ -532,7 +519,7 @@ export default function DashboardHome() {
                   </span>
                 </span>
                 <span className="shrink-0 text-xs text-gray-600">
-                  {fmtDateTime(hearing.date)}
+                  {formatDateTimeBR(hearing.date)}
                 </span>
               </Link>
             ))
@@ -557,7 +544,8 @@ export default function DashboardHome() {
                   </span>
                 </span>
                 <span className="shrink-0 text-xs text-gray-600">
-                  {fmtDate(booking.preferredDate)} · {booking.preferredTime}
+                  {formatDateBR(booking.preferredDate)} ·{" "}
+                  {booking.preferredTime}
                 </span>
               </Link>
             ))
@@ -583,7 +571,7 @@ export default function DashboardHome() {
                 </span>
                 <span className="flex shrink-0 items-center gap-2 text-xs">
                   <span className="text-gray-600">
-                    {fmtDate(lead.lastSeenAt)}
+                    {formatInstantDateBR(lead.lastSeenAt)}
                   </span>
                   <span className="rounded-full bg-orange-100 px-2 py-0.5 font-medium text-orange-700">
                     {lead.score}
@@ -599,7 +587,8 @@ export default function DashboardHome() {
       <PublicacoesAccordion />
 
       <p className="text-right text-xs text-gray-400">
-        Atualizado em {fmtDateTime(data.meta.generatedAt)} · America/Sao_Paulo
+        Atualizado em {formatDateTimeBR(data.meta.generatedAt)} ·
+        America/Sao_Paulo
       </p>
     </div>
   );

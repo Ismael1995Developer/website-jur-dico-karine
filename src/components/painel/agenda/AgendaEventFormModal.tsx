@@ -29,6 +29,7 @@ import {
   fetchProcessOptions,
   type BasicUser,
 } from "./pickers";
+import { BrDateInput } from "@/components/ui/BrDateInput";
 
 const inputCls =
   "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30";
@@ -563,10 +564,9 @@ export function AgendaEventFormModal({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={labelCls}>Data</label>
-                <input
-                  type="date"
+                <BrDateInput
                   value={date}
-                  onChange={(e) => setDate(e.target.value)}
+                  onChange={(value) => setDate(value)}
                   required
                   className={inputCls}
                 />

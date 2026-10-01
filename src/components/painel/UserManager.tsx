@@ -32,6 +32,7 @@ import type {
 } from "@/lib/users/types";
 import type { RoleDTO, RoleSummaryDTO } from "@/lib/roles/types";
 import type { DepartmentDTO } from "@/lib/departments/types";
+import { formatDateTimeBR } from "@/lib/datas";
 
 const inputCls =
   "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent";
@@ -726,7 +727,7 @@ function UserDrawer({
             {detail && (
               <p className="text-xs text-gray-400">
                 {detail.lastLoginAt
-                  ? `Último acesso: ${new Date(detail.lastLoginAt).toLocaleString("pt-BR")}`
+                  ? `Último acesso: ${formatDateTimeBR(detail.lastLoginAt)}`
                   : "Nunca acessou"}
                 {detail.mustChangePassword &&
                   " · precisa trocar a senha no próximo login"}

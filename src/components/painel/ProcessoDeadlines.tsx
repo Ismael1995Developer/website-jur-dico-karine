@@ -4,10 +4,8 @@ import { useState } from "react";
 import { CheckCircle2, Circle, Trash2, Plus, Loader2 } from "lucide-react";
 import { DEADLINE_STATUS_META } from "@/lib/processos/labels";
 import type { DeadlineDTO } from "@/lib/processos/types";
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("pt-BR", { dateStyle: "short" });
-}
+import { BrDateInput } from "@/components/ui/BrDateInput";
+import { formatDateBR } from "@/lib/datas";
 
 function sortByDue(list: DeadlineDTO[]): DeadlineDTO[] {
   return [...list].sort(
@@ -104,10 +102,9 @@ export default function ProcessoDeadlines({
             <label className="block text-xs text-gray-500 mb-1">
               Data fatal
             </label>
-            <input
-              type="date"
+            <BrDateInput
               value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
+              onChange={(value) => setDueDate(value)}
               className="px-3 py-2 rounded-lg border border-gray-200 text-sm"
             />
           </div>
@@ -149,7 +146,7 @@ export default function ProcessoDeadlines({
                     {d.title}
                   </p>
                   <p className="text-xs text-gray-400">
-                    Vencimento {formatDate(d.dueDate)}
+                    Vencimento {formatDateBR(d.dueDate)}
                   </p>
                 </div>
                 <span

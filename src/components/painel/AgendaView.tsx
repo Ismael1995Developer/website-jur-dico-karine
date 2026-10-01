@@ -34,12 +34,16 @@ import { KanbanBoard } from "./agenda/KanbanBoard";
 import { AgendaFiltersBar } from "./agenda/AgendaFiltersBar";
 import {
   EMPTY_FILTERS,
+  agendaItemDayKey,
+  isDateOnlyAgendaItem,
   matchesFilters,
   type AgendaFilterState,
 } from "@/lib/agenda/filters";
 import { AGENDA_CATEGORIES } from "@/lib/agenda/labels";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { formatLongDateBR, formatTimeBR, saoPauloDateKey } from "@/lib/datas";
+import { calendarCellDateKey } from "@/lib/datas";
 
 /* --------------------------- Aparência por tipo --------------------------- */
 
@@ -107,7 +111,9 @@ const MONTHS = [
 
 /* ------------------------------- Datas ------------------------------- */
 
-/** Interpreta o ISO como data local (trata "YYYY-MM-DD" sem hora sem drift). */
+/** "YYYY-MM-DD" (dia da grade do calendário) → Date local do navegador.
+ * Só para montar a grade; o dia de cada ITEM vem de `agendaItemDayKey`
+ * (dia civil / dia de São Paulo), nunca do fuso do navegador. */
 function toLocalDate(iso: string): Date {
   if (!iso.includes("T")) {
     const [y, m, d] = iso.split("-").map(Number);
@@ -116,24 +122,9 @@ function toLocalDate(iso: string): Date {
   return new Date(iso);
 }
 
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-function dayKey(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-function isAllDay(iso: string): boolean {
-  return !iso.includes("T");
-}
-
-function timeOf(iso: string): string {
-  if (isAllDay(iso)) return "Dia inteiro";
-  return toLocalDate(iso).toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+/** Hora do item em São Paulo; prazo e dia inteiro não têm hora. */
+function timeOf(item: AgendaItem): string {
+  return isDateOnlyAgendaItem(item) ? "Dia inteiro" : formatTimeBR(item.date);
 }
 
 function timeAgo(iso: string): string {
@@ -145,14 +136,6 @@ function timeAgo(iso: string): string {
   if (hours < 24) return `há ${hours}h`;
   const days = Math.floor(hours / 24);
   return `há ${days}d`;
-}
-
-function longDay(d: Date): string {
-  return d.toLocaleDateString("pt-BR", {
-    weekday: "long",
-    day: "2-digit",
-    month: "long",
-  });
 }
 
 /* ------------------------------- Linha ------------------------------- */
@@ -195,10 +178,7 @@ function AgendaRow({
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-gray-800 truncate">
           {item.title}
-          <span className="text-gray-400 font-normal">
-            {" "}
-            · {timeOf(item.date)}
-          </span>
+          <span className="text-gray-400 font-normal"> · {timeOf(item)}</span>
         </p>
         <p className="text-xs text-gray-400 truncate flex items-center gap-1">
           <span className="truncate">
@@ -261,7 +241,7 @@ function MonthGrid({
   selected: string;
   onSelect: (key: string) => void;
 }) {
-  const todayKey = dayKey(new Date());
+  const todayKey = saoPauloDateKey();
   const first = new Date(cursor.year, cursor.month, 1);
   const gridStart = new Date(first);
   gridStart.setDate(1 - first.getDay());
@@ -286,7 +266,7 @@ function MonthGrid({
       </div>
       <div className="grid grid-cols-7">
         {cells.map((d) => {
-          const key = dayKey(d);
+          const key = calendarCellDateKey(d);
           const inMonth = d.getMonth() === cursor.month;
           const isToday = key === todayKey;
           const isSelected = key === selected;
@@ -367,12 +347,12 @@ export default function AgendaView() {
     if (item.kind === "agenda_event") setEditItem(item);
     else setDetailItem(item);
   }, []);
-  const now = new Date();
-  const [cursor, setCursor] = useState({
-    year: now.getFullYear(),
-    month: now.getMonth(),
+  // "Hoje" é o dia de São Paulo, não o do navegador.
+  const [selected, setSelected] = useState(() => saoPauloDateKey());
+  const [cursor, setCursor] = useState(() => {
+    const [year, month] = saoPauloDateKey().split("-").map(Number);
+    return { year, month: month - 1 };
   });
-  const [selected, setSelected] = useState(dayKey(now));
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -439,7 +419,7 @@ export default function AgendaView() {
   const byDay = useMemo(() => {
     const map = new Map<string, AgendaItem[]>();
     for (const it of filteredItems) {
-      const key = dayKey(toLocalDate(it.date));
+      const key = agendaItemDayKey(it);
       const arr = map.get(key);
       if (arr) arr.push(it);
       else map.set(key, [it]);
@@ -448,7 +428,6 @@ export default function AgendaView() {
   }, [filteredItems]);
 
   const selectedItems = byDay.get(selected) ?? [];
-  const selectedDate = toLocalDate(selected);
 
   const goMonth = (delta: number) => {
     setCursor((c) => {
@@ -457,9 +436,10 @@ export default function AgendaView() {
     });
   };
   const goToday = () => {
-    const t = new Date();
-    setCursor({ year: t.getFullYear(), month: t.getMonth() });
-    setSelected(dayKey(t));
+    const today = saoPauloDateKey();
+    const [year, month] = today.split("-").map(Number);
+    setCursor({ year, month: month - 1 });
+    setSelected(today);
   };
 
   if (items === null && loadError) {
@@ -486,8 +466,8 @@ export default function AgendaView() {
   // Visão "Lista": agrupada por dia, cronológica (comportamento antigo).
   const groups: { key: string; date: Date; items: AgendaItem[] }[] = [];
   for (const it of filteredItems) {
-    const d = toLocalDate(it.date);
-    const key = dayKey(d);
+    const key = agendaItemDayKey(it);
+    const d = toLocalDate(key);
     const last = groups[groups.length - 1];
     if (last && last.key === key) last.items.push(it);
     else groups.push({ key, date: d, items: [it] });
@@ -619,7 +599,7 @@ export default function AgendaView() {
           {/* Dia selecionado */}
           <div className="space-y-2">
             <h2 className="text-sm font-semibold text-gray-800 capitalize">
-              {longDay(selectedDate)}
+              {formatLongDateBR(selected, { year: false })}
             </h2>
             {selectedItems.length === 0 ? (
               <div className="border border-dashed border-gray-200 rounded-xl p-8 text-center text-sm text-gray-400 flex flex-col items-center gap-2">
@@ -660,7 +640,7 @@ export default function AgendaView() {
           {groups.map((group) => (
             <div key={group.key}>
               <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2 capitalize">
-                {longDay(group.date)}
+                {formatLongDateBR(group.key, { year: false })}
               </p>
               <div className="bg-white border border-gray-200 rounded-xl divide-y divide-gray-100">
                 {group.items.map((item) => (

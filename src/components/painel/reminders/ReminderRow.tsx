@@ -5,8 +5,9 @@ import Link from "next/link";
 import { Check, ExternalLink, Clock } from "lucide-react";
 import type { EntityReminderDTO } from "@/lib/reminders/types";
 import { reminderTargetHref } from "@/lib/reminders/logic";
-import { formatBrDate } from "@/lib/dados/br-format";
+import { formatInstantDateBR } from "@/lib/datas";
 import { parseBrazilDate } from "@/lib/acordos/status";
+import { BrDateInput } from "@/components/ui/BrDateInput";
 
 const SNOOZE_PRESETS = [
   { label: "Amanhã", days: 1 },
@@ -52,7 +53,7 @@ export function ReminderRow({
             className={`mt-1 text-xs font-medium ${reminder.isOverdue ? "text-danger" : "text-gray-500"}`}
           >
             {reminder.isOverdue ? "Vencido em " : "Previsto para "}
-            {formatBrDate(effectiveDue)}
+            {formatInstantDateBR(effectiveDue)}
             {reminder.assignedUserName ? ` · ${reminder.assignedUserName}` : ""}
           </p>
         </div>
@@ -108,11 +109,10 @@ export function ReminderRow({
         </label>
         {customOpen && (
           <span className="inline-flex items-center gap-1">
-            <input
-              type="date"
+            <BrDateInput
               autoFocus
               value={customDate}
-              onChange={(event) => setCustomDate(event.target.value)}
+              onChange={(value) => setCustomDate(value)}
               className="rounded-lg border border-gray-200 px-1.5 py-1 text-xs focus:border-primary focus:outline-none"
             />
             <button

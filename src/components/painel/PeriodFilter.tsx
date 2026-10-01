@@ -7,15 +7,16 @@
  * selects de Mês e Ano. Data inicial/final só aparecem em "Personalizado",
  * e aí em DD/MM/AAAA (o `<input type="date">` do navegador mostra o formato
  * do idioma do SO, então em máquina configurada em inglês aparecia
- * MM/DD/AAAA — por isso campo com máscara, não input nativo).
+ * MM/DD/AAAA — por isso o campo central `BrDateInput`, não input nativo).
  *
  * Mensal/Trimestral/Anual são os mesmos `kind` que a Rentabilidade e o
  * Dashboard executivo já usavam (`resolveDashboardPeriod`); nada foi
  * inventado aqui.
  */
 
-import { useEffect, useState } from "react";
+import { BrDateInput } from "@/components/ui/BrDateInput";
 import { Select } from "@/components/ui/Select";
+import { formatDateBR } from "@/lib/datas";
 import { cn } from "@/lib/utils";
 
 export const MONTHS_PT = [
@@ -92,86 +93,12 @@ export function periodRange(state: PeriodFilterState): {
 export function periodLabel(state: PeriodFilterState): string {
   if (state.kind === "custom") {
     if (!state.from && !state.to) return "Todo o período";
-    return `${isoToBr(state.from) || "…"} a ${isoToBr(state.to) || "…"}`;
+    return `${formatDateBR(state.from, "…")} a ${formatDateBR(state.to, "…")}`;
   }
   if (state.kind === "year") return String(state.year);
   if (state.kind === "quarter")
     return `${state.quarter}º trimestre de ${state.year}`;
   return `${MONTHS_PT[state.month - 1]} de ${state.year}`;
-}
-
-/** YYYY-MM-DD -> DD/MM/AAAA (string vazia quando não há data). */
-export function isoToBr(iso: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
-  const [year, month, day] = iso.split("-");
-  return `${day}/${month}/${year}`;
-}
-
-/** DD/MM/AAAA -> YYYY-MM-DD. Devolve "" enquanto a data estiver incompleta
- * ou for inválida (31/02, por exemplo) — assim o filtro nunca dispara com
- * uma data pela metade enquanto o usuário digita. */
-export function brToIso(br: string): string {
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br.trim());
-  if (!match) return "";
-  const [, day, month, year] = match;
-  const dayNumber = Number(day);
-  const monthNumber = Number(month);
-  const yearNumber = Number(year);
-  if (monthNumber < 1 || monthNumber > 12) return "";
-  if (dayNumber < 1 || dayNumber > lastDayOfMonth(yearNumber, monthNumber))
-    return "";
-  return `${year}-${month}-${day}`;
-}
-
-/** Aplica DD/MM/AAAA sobre o que o usuário digitou (só dígitos contam). */
-function maskBrDate(raw: string): string {
-  const digits = raw.replace(/\D/g, "").slice(0, 8);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
-}
-
-/**
- * Campo de data em DD/MM/AAAA. O texto digitado vive aqui dentro (estado
- * local) e só sobe como ISO quando a data está completa e é válida — senão
- * um campo controlado pelo ISO apagaria o que o usuário acabou de digitar
- * no primeiro dígito.
- */
-function BrDateInput({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  /** YYYY-MM-DD ou "". */
-  value: string;
-  onChange: (iso: string) => void;
-}) {
-  const [text, setText] = useState(() => isoToBr(value));
-
-  // Reflete mudanças vindas de fora (ex.: limpar filtros) sem atrapalhar a
-  // digitação: só sobrescreve quando o ISO de fora difere do que está escrito.
-  useEffect(() => {
-    if (brToIso(text) !== value) setText(isoToBr(value));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
-
-  return (
-    <input
-      type="text"
-      inputMode="numeric"
-      aria-label={label}
-      placeholder="DD/MM/AAAA"
-      value={text}
-      onChange={(event) => {
-        const masked = maskBrDate(event.target.value);
-        setText(masked);
-        const iso = brToIso(masked);
-        if (iso || masked === "") onChange(iso);
-      }}
-      className="w-36 rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
-    />
-  );
 }
 
 const KIND_OPTIONS: { value: PeriodKind; label: string }[] = [
@@ -274,15 +201,17 @@ export default function PeriodFilter({
       {value.kind === "custom" && (
         <>
           <BrDateInput
-            label="Data inicial"
+            aria-label="Data inicial"
             value={value.from}
             onChange={(iso) => onChange({ ...value, from: iso })}
+            className="w-36 rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
           />
           <span className="text-sm text-gray-400">→</span>
           <BrDateInput
-            label="Data final"
+            aria-label="Data final"
             value={value.to}
             onChange={(iso) => onChange({ ...value, to: iso })}
+            className="w-36 rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
           />
         </>
       )}

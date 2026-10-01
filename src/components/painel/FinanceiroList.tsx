@@ -34,10 +34,7 @@ import PeriodFilter, {
   periodRange,
   type PeriodFilterState,
 } from "@/components/painel/PeriodFilter";
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("pt-BR", { dateStyle: "short" });
-}
+import { formatDateBR, parseDateInput, saoPauloDateKey } from "@/lib/datas";
 
 export default function FinanceiroList() {
   const [data, setData] = useState<EntryListResult | null>(null);
@@ -150,14 +147,19 @@ export default function FinanceiroList() {
   const togglePaid = async (e: EntryDTO) => {
     let payload: Record<string, unknown> = { paid: e.status !== "pago" };
     if (e.status !== "pago") {
-      const today = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Sao_Paulo",
-      }).format(new Date());
-      const paidAt = window.prompt(
-        "Data efetiva do pagamento (AAAA-MM-DD):",
-        today,
+      const informed = window.prompt(
+        "Data efetiva do pagamento (DD/MM/AAAA):",
+        formatDateBR(saoPauloDateKey()),
       );
-      if (!paidAt) return;
+      if (!informed) return;
+      // O usuário informa DD/MM/AAAA; a API recebe o valor técnico YYYY-MM-DD.
+      const paidAt = parseDateInput(informed);
+      if (!paidAt) {
+        alert(
+          "Data inválida. Informe uma data que exista, no formato DD/MM/AAAA (ex.: 30/09/2026).",
+        );
+        return;
+      }
       const paidAmount = window.prompt(
         "Valor efetivamente pago (R$):",
         String(e.amount).replace(".", ","),
@@ -527,7 +529,7 @@ function EntryRow({
       <td className="px-4 py-3 text-gray-500">
         {e.category ? (CATEGORY_LABELS[e.category] ?? e.category) : "—"}
       </td>
-      <td className="px-4 py-3 text-gray-500">{formatDate(e.dueDate)}</td>
+      <td className="px-4 py-3 text-gray-500">{formatDateBR(e.dueDate)}</td>
       <td
         className={`px-4 py-3 text-right font-medium ${isReceita ? "text-emerald-700" : "text-red-600"}`}
       >
@@ -628,7 +630,7 @@ function GroupRow({
           : "—"}
       </td>
       <td className="px-4 py-3 text-gray-500">
-        {summary?.nextDueDate ? formatDate(summary.nextDueDate) : "—"}
+        {summary?.nextDueDate ? formatDateBR(summary.nextDueDate) : "—"}
       </td>
       <td
         className={`px-4 py-3 text-right font-medium ${isReceita ? "text-emerald-700" : "text-red-600"}`}

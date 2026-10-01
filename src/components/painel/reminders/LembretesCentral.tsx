@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import type { EntityReminderDTO } from "@/lib/reminders/types";
 import { reminderTargetHref } from "@/lib/reminders/logic";
-import { formatBrDate } from "@/lib/dados/br-format";
+import { formatDateTimeBR } from "@/lib/datas";
 import { cn } from "@/lib/utils";
 import { ReminderRow } from "./ReminderRow";
 
@@ -20,7 +20,7 @@ function ResolvedRow({ reminder }: { reminder: EntityReminderDTO }) {
           {reminder.title}
         </p>
         <p className="mt-1 text-xs text-gray-400">
-          Concluído em {formatBrDate(reminder.resolvedAt)}
+          Concluído em {formatDateTimeBR(reminder.resolvedAt)}
           {reminder.resolvedByName ? ` por ${reminder.resolvedByName}` : ""}
         </p>
       </div>
