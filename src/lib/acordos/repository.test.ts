@@ -432,7 +432,12 @@ describe("deleteAgreement — BUG-006 (nunca apaga acordo com parcela recebida, 
       id: 1,
       installments: entries.map((e) => ({
         financialEntryId: e.financialEntryId,
-        financialEntry: { id: e.financialEntryId, paidAt: e.paidAt },
+        financialEntry: {
+          id: e.financialEntryId,
+          paidAt: e.paidAt,
+          canceledPaidAt: null,
+        },
+        _count: { partnerPayouts: 0 },
       })),
     };
   }
@@ -451,7 +456,7 @@ describe("deleteAgreement — BUG-006 (nunca apaga acordo com parcela recebida, 
       where: { agreementId: 1 },
     });
     expect(financialEntry.deleteMany).toHaveBeenCalledWith({
-      where: { id: { in: [10, 11] }, paidAt: null },
+      where: { id: { in: [10, 11] }, paidAt: null, canceledPaidAt: null },
     });
     expect(agreement.delete).toHaveBeenCalledWith({ where: { id: 1 } });
   });

@@ -30,9 +30,21 @@ import {
   previewInputFrom,
   validateCreate,
 } from "./form";
-import { previewRecurrenceCreation } from "./preview";
+import {
+  PREVIEW_MINIMUM,
+  previewRecurrenceCreation as previewWith,
+  type RecurrencePreviewInput,
+} from "./preview";
 import { createFinancialRecurrence } from "./repository";
 import type { RecurrenceFrequency } from "./schedule";
+
+// Casos escritos com o horizonte M+2 — fixado aqui e nas chamadas ao
+// repositório (`horizonMonths`); o padrão M+12 é coberto em schedule.test.ts.
+const LEGACY_HORIZON = 2;
+const previewRecurrenceCreation = (
+  input: RecurrencePreviewInput,
+  today: string,
+) => previewWith(input, today, PREVIEW_MINIMUM, LEGACY_HORIZON);
 
 describe.skipIf(!isLocalDb)(
   "F3 — prévia = criação real (PostgreSQL)",
@@ -153,7 +165,7 @@ describe.skipIf(!isLocalDb)(
           db,
           { tenantId, actorId: userId, data: validated.data },
           // meio-dia de São Paulo do "hoje" do caso
-          { now: new Date(`${todayKey}T15:00:00.000Z`) },
+          { horizonMonths: 2, now: new Date(`${todayKey}T15:00:00.000Z`) },
         );
         const rows = await db.financialEntry.findMany({
           where: { recurrenceId: rule.id },
@@ -200,7 +212,7 @@ describe.skipIf(!isLocalDb)(
       const rule = await createFinancialRecurrence(
         db,
         { tenantId, actorId: userId, data: validated.data },
-        { now: new Date(`${todayKey}T15:00:00.000Z`) },
+        { horizonMonths: 2, now: new Date(`${todayKey}T15:00:00.000Z`) },
       );
       const rows = await db.financialEntry.findMany({
         where: { recurrenceId: rule.id },
@@ -400,7 +412,7 @@ describe.skipIf(!isLocalDb)(
               dueDay: 5,
             },
           },
-          { now: new Date("2026-10-01T15:00:00.000Z") },
+          { horizonMonths: 2, now: new Date("2026-10-01T15:00:00.000Z") },
         ),
       ).rejects.toMatchObject({
         status: 400,

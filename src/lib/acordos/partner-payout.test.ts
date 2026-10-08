@@ -1,0 +1,189 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Prisma } from "@prisma/client";
+
+/** Item 1 — repasse é a BAIXA da parte do parceiro na parcela: só sobre o
+ * recebido, nunca acima do devido, nunca duas vezes. */
+
+const tx = vi.hoisted(() => ({
+  $queryRaw: vi.fn(),
+  agreementInstallment: { findUniqueOrThrow: vi.fn(), count: vi.fn() },
+  financialEntry: { create: vi.fn() },
+}));
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    $transaction: vi.fn(async (cb: (client: unknown) => unknown) => cb(tx)),
+  },
+}));
+const recordAudit = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/audit", () => ({ recordAudit }));
+
+const { createInstallmentPartnerPayout, PartnerPayoutError } = await import(
+  "./partner-payout"
+);
+
+const d = (value: number) => new Prisma.Decimal(value);
+const NOW = new Date("2026-10-08T15:00:00.000Z");
+
+function installment(overrides: {
+  paidAt?: Date | null;
+  paidAmount?: number | null;
+  canceledAt?: Date | null;
+  payouts?: { partnerLawyerId: number; amount: number }[];
+  participationType?: string;
+  includeSuccumbency?: boolean;
+}) {
+  return {
+    id: 50,
+    installmentNumber: 2,
+    feeAmount: d(1000),
+    succumbencyFeeAmount: d(500),
+    financialEntry: {
+      amount: d(1000),
+      paidAt:
+        overrides.paidAt === undefined
+          ? new Date("2026-10-01T15:00:00.000Z")
+          : overrides.paidAt,
+      paidAmount: overrides.paidAmount == null ? null : d(overrides.paidAmount),
+      canceledAt: overrides.canceledAt ?? null,
+    },
+    partnerPayouts: (overrides.payouts ?? []).map((payout) => ({
+      partnerLawyerId: payout.partnerLawyerId,
+      amount: d(payout.amount),
+      paidAmount: d(payout.amount),
+    })),
+    agreement: {
+      agreementNumber: "ACD-2609-KEDAHU",
+      clientId: 7,
+      processId: 12,
+      process: {
+        partnerLawyers: [
+          {
+            id: 4,
+            participationType:
+              overrides.participationType ?? "percentual_contratual",
+            percentage: d(40),
+            includeSuccumbency: overrides.includeSuccumbency ?? true,
+            lawyer: { name: "Juliano" },
+          },
+        ],
+      },
+    },
+  };
+}
+
+const run = (input: Record<string, unknown> = {}) =>
+  createInstallmentPartnerPayout({
+    agreementId: 1,
+    installmentId: 50,
+    tenantId: "t1",
+    actorId: 9,
+    now: NOW,
+    input: { partnerId: 4, paidAt: "2026-10-05", ...input } as never,
+  });
+
+describe("createInstallmentPartnerPayout (item 1)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tx.$queryRaw.mockResolvedValue([{ id: 50 }]);
+    tx.agreementInstallment.count.mockResolvedValue(6);
+    tx.financialEntry.create.mockResolvedValue({ id: 900 });
+  });
+
+  it("sem valor: repassa todo o devido (40% de honorários + sucumbência) e liga à parcela", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({}),
+    );
+    await expect(run()).resolves.toEqual({
+      entryId: 900,
+      amount: 600,
+      remainingDue: 0,
+    });
+    expect(tx.financialEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: "despesa",
+        amount: 600,
+        paidAmount: 600,
+        partnerLawyerId: 4,
+        partnerPayoutInstallmentId: 50,
+        description: "Repasse — Juliano — Acordo ACD-2609-KEDAHU — parcela 2/6",
+      }),
+      select: { id: true },
+    });
+    expect(recordAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "PARTNER_PAYOUT", tenantId: "t1" }),
+      tx,
+    );
+  });
+
+  it("sem sucumbência: só 40% dos honorários", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({ includeSuccumbency: false }),
+    );
+    await expect(run()).resolves.toMatchObject({ amount: 400 });
+  });
+
+  it("repasse já feito: 409 — não desconta duas vezes", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({ payouts: [{ partnerLawyerId: 4, amount: 600 }] }),
+    );
+    await expect(run()).rejects.toMatchObject({ status: 409 });
+    expect(tx.financialEntry.create).not.toHaveBeenCalled();
+  });
+
+  it("valor acima do saldo devido é recusado", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({ payouts: [{ partnerLawyerId: 4, amount: 200 }] }),
+    );
+    await expect(run({ amount: 500 })).rejects.toBeInstanceOf(
+      PartnerPayoutError,
+    );
+    await expect(run({ amount: 400 })).resolves.toMatchObject({
+      amount: 400,
+      remainingDue: 0,
+    });
+  });
+
+  it("parcela paga pela metade: devido proporcional (300)", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({ paidAmount: 500 }),
+    );
+    await expect(run()).resolves.toMatchObject({ amount: 300 });
+  });
+
+  it("parcela não recebida ou cancelada: 409", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({ paidAt: null }),
+    );
+    await expect(run()).rejects.toMatchObject({ status: 409 });
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({ canceledAt: NOW }),
+    );
+    await expect(run()).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("parceiro fora do processo: 404; participação fixa: 409", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({}),
+    );
+    await expect(run({ partnerId: 99 })).rejects.toMatchObject({
+      status: 404,
+    });
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({ participationType: "fixo" }),
+    );
+    await expect(run()).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("parcela de outro tenant/acordo (trava não acha a linha): 404", async () => {
+    tx.$queryRaw.mockResolvedValue([]);
+    await expect(run()).rejects.toMatchObject({ status: 404 });
+    expect(tx.agreementInstallment.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it("data de pagamento antes de 2015 pede confirmação (409 DATE_RANGE)", async () => {
+    await expect(run({ paidAt: "2012-10-05" })).rejects.toMatchObject({
+      status: 409,
+      payload: { code: "CONFIRMATION_REQUIRED" },
+    });
+  });
+});

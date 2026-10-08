@@ -49,6 +49,9 @@ import {
 
 const NOW = new Date("2026-09-15T15:00:00.000Z"); // 15/09/2026 12:00 em SP
 const at = (iso: string) => new Date(iso);
+// Casos escritos com o horizonte M+2; o padrão M+12 é coberto em
+// schedule.test.ts.
+const LEGACY_HORIZON = 2;
 
 const OPENAI = {
   description: "OpenAI",
@@ -117,7 +120,7 @@ describe.skipIf(!isLocalDb)(
           actorId,
           data: createRecurrenceSchema.parse({ ...OPENAI, ...overrides }),
         },
-        { now },
+        { now, horizonMonths: LEGACY_HORIZON },
       );
     }
 
@@ -129,19 +132,36 @@ describe.skipIf(!isLocalDb)(
       updateFinancialRecurrence(
         db,
         { tenantId, id, actorId: userA, data },
-        { now },
+        { now, horizonMonths: LEGACY_HORIZON },
       );
     const pause = (id: number, now = NOW, tenantId = tenantA) =>
-      pauseFinancialRecurrence(db, { tenantId, id, actorId: userA }, { now });
+      pauseFinancialRecurrence(
+        db,
+        { tenantId, id, actorId: userA },
+        { now, horizonMonths: LEGACY_HORIZON },
+      );
     const resume = (id: number, now = NOW, tenantId = tenantA) =>
-      resumeFinancialRecurrence(db, { tenantId, id, actorId: userA }, { now });
+      resumeFinancialRecurrence(
+        db,
+        { tenantId, id, actorId: userA },
+        { now, horizonMonths: LEGACY_HORIZON },
+      );
     const end = (id: number, now = NOW, tenantId = tenantA) =>
-      endFinancialRecurrence(db, { tenantId, id, actorId: userA }, { now });
+      endFinancialRecurrence(
+        db,
+        { tenantId, id, actorId: userA },
+        { now, horizonMonths: LEGACY_HORIZON },
+      );
     const sync = (
       tenantId: string,
       now = NOW,
       client: Prisma.TransactionClient | PrismaClient = db,
-    ) => syncFinancialRecurrences(client, { tenantId }, { now });
+    ) =>
+      syncFinancialRecurrences(
+        client,
+        { tenantId },
+        { now, horizonMonths: LEGACY_HORIZON },
+      );
 
     /** Ocorrências da regra em ordem de vencimento. */
     const rowsOf = (recurrenceId: number) =>
@@ -350,7 +370,7 @@ describe.skipIf(!isLocalDb)(
             actorId: userA,
             data: { ...OPENAI, type: "receita" } as never,
           },
-          { now: NOW },
+          { now: NOW, horizonMonths: LEGACY_HORIZON },
         ),
       ).rejects.toMatchObject({ status: 400 });
     });
@@ -401,7 +421,7 @@ describe.skipIf(!isLocalDb)(
             actorId: userA,
             data: createRecurrenceSchema.parse({ ...OPENAI, description }),
           },
-          { now: NOW },
+          { now: NOW, horizonMonths: LEGACY_HORIZON },
         ),
       ).rejects.toThrow("falha simulada na geração");
       expect(
@@ -422,7 +442,7 @@ describe.skipIf(!isLocalDb)(
                 actorId: userA,
                 data: createRecurrenceSchema.parse({ ...OPENAI, description }),
               },
-              { now: NOW },
+              { now: NOW, horizonMonths: LEGACY_HORIZON },
             );
             expect(
               await tx.financialEntry.count({

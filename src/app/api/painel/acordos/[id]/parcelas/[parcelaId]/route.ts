@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTenantPermission } from "@/lib/tenant/context";
 import { isOwnerInScope } from "@/lib/permissions/scope-filters";
-import { handleApiError, parsePositiveId } from "@/lib/api";
+import {
+  handleApiError,
+  invalidInputResponse,
+  parsePositiveId,
+} from "@/lib/api";
 import {
   getAgreement,
   updateAgreementInstallment,
@@ -37,13 +41,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       );
     }
 
-    const parsed = updateAgreementInstallmentSchema.safeParse(await req.json());
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Dados inválidos", issues: parsed.error.issues },
-        { status: 400 },
-      );
-    }
+    const parsed = updateAgreementInstallmentSchema.safeParse(
+      await req.json().catch(() => undefined),
+    );
+    if (!parsed.success) return invalidInputResponse(parsed.error);
     const installment = await updateAgreementInstallment(
       agreementId,
       installmentId,

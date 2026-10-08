@@ -177,6 +177,25 @@ describe("updateRecurrenceSchema", () => {
       amount: 120.5,
     });
   });
+
+  it("item 8: applyTo escolhe até onde a mudança de valor propaga", () => {
+    expect(
+      updateRecurrenceSchema.parse({
+        amount: 150,
+        applyTo: "current_and_future",
+      }),
+    ).toEqual({ amount: 150, applyTo: "current_and_future" });
+    expect(
+      updateRecurrenceSchema.safeParse({ amount: 150, applyTo: "past" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("item 8: só applyTo, sem nenhuma mudança, é recusado", () => {
+    expect(
+      updateRecurrenceSchema.safeParse({ applyTo: "future" }).success,
+    ).toBe(false);
+  });
 });
 
 describe("validateIntervalFor", () => {

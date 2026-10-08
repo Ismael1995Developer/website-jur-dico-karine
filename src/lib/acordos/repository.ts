@@ -8,7 +8,25 @@ import {
 } from "@/lib/dashboard/date";
 import { recordAudit } from "@/lib/audit";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
-import { officeRevenueAmount } from "@/lib/financeiro/office-revenue";
+import {
+  officeRevenueAmount,
+  paidFraction,
+} from "@/lib/financeiro/office-revenue";
+import {
+  isPartialPayment,
+  remainingAmount,
+} from "@/lib/financeiro/entry-status";
+import {
+  assertConfirmed,
+  type ConfirmationWarning,
+} from "@/lib/financeiro/confirmations";
+import { dateRangeWarnings } from "@/lib/financeiro/date-guards";
+import { duplicatePlanWarnings } from "@/lib/financeiro/duplicate-repository";
+import {
+  cancelAuditSnapshot,
+  reopenPatch,
+  softCancelPatch,
+} from "@/lib/financeiro/soft-cancel";
 import {
   partnerShareOnInstallment,
   type PartnerParticipationLike,
@@ -25,6 +43,7 @@ import {
   parseBrazilDate,
 } from "./status";
 import type { AgreementAggregateStatus, AgreementStatus } from "./status";
+import { FEE_ABOVE_INSTALLMENT_MESSAGE } from "./validation";
 import type {
   AgreementCreateInput,
   AgreementFilters,
@@ -66,6 +85,15 @@ const partnerLawyersSelect = {
 
 const installmentInclude = {
   financialEntry: true,
+  partnerPayouts: {
+    select: {
+      partnerLawyerId: true,
+      amount: true,
+      paidAt: true,
+      paidAmount: true,
+      canceledAt: true,
+    },
+  },
   agreement: {
     include: {
       client: { select: { name: true, company: true } },
@@ -118,6 +146,7 @@ function toInstallmentDTO(
     succumbencyFeeAmount,
     toParticipations(row.agreement.process?.partnerLawyers ?? []),
   );
+  const partnerPaidOut = activePayoutTotal(row.partnerPayouts);
   return {
     id: row.id,
     agreementId: row.agreementId,
@@ -138,10 +167,23 @@ function toInstallmentDTO(
       0,
       feeAmount + succumbencyFeeAmount - partnerShare,
     ),
+    feeOverrideReason: row.feeOverrideReason,
+    partnerPaidOut,
+    partnerShareDue: roundMoney(
+      Math.max(
+        0,
+        (entry.paidAt ? partnerShare * paidFraction(entry) : 0) -
+          partnerPaidOut,
+      ),
+    ),
     dueDate: entry.dueDate.toISOString(),
     paidAt: entry.paidAt?.toISOString() ?? null,
     paidAmount: decimalToNumberOrNull(entry.paidAmount),
+    remainingAmount: remainingAmount(entry),
+    isPartial: isPartialPayment(entry.amount, entry.paidAt, entry.paidAmount),
     canceledAt: entry.canceledAt?.toISOString() ?? null,
+    canceledPaidAt: entry.canceledPaidAt?.toISOString() ?? null,
+    canceledPaidAmount: decimalToNumberOrNull(entry.canceledPaidAmount),
     status: computeAgreementStatus(
       entry.dueDate,
       entry.paidAt,
@@ -150,6 +192,30 @@ function toInstallmentDTO(
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+const roundMoney = (value: number) => Math.round(value * 100) / 100;
+
+/** Repasses (baixas) não cancelados que quitam a parte do parceiro. */
+function activePayoutTotal(
+  payouts: {
+    amount: Prisma.Decimal;
+    paidAt: Date | null;
+    paidAmount: Prisma.Decimal | null;
+    canceledAt: Date | null;
+  }[],
+): number {
+  return roundMoney(
+    payouts
+      .filter((payout) => !payout.canceledAt && payout.paidAt)
+      .reduce(
+        (sum, payout) =>
+          sum +
+          (decimalToNumberOrNull(payout.paidAmount) ??
+            decimalToNumber(payout.amount)),
+        0,
+      ),
+  );
 }
 
 const agreementSummaryInclude = {
@@ -549,12 +615,81 @@ async function createAgreementWithUniqueNumber(
   );
 }
 
+/** Honorário contratual acima do valor final só com justificativa — checado
+ * também aqui (não só no schema): importação e chamadas internas passam por
+ * este repositório. */
+function assertFeeWithinInstallment(
+  feeAmount: number,
+  finalAmount: number,
+  overrideReason: string | null | undefined,
+): void {
+  if (feeAmount > finalAmount + 0.005 && !overrideReason?.trim()) {
+    throw new AgreementError(FEE_ABOVE_INSTALLMENT_MESSAGE);
+  }
+}
+
+/** Avisos da criação: vencimento fora da faixa e parcelamento duplicado do
+ * mesmo cliente (mesmo valor, meses sobrepostos). */
+async function assertCreateWarningsConfirmed(
+  input: AgreementCreateInput,
+  tenantId: string | null,
+  now?: Date,
+): Promise<void> {
+  const processNumber = input.processId
+    ? ((
+        await prisma.process.findFirst({
+          where: { id: input.processId },
+          select: { processNumber: true },
+        })
+      )?.processNumber ?? null)
+    : null;
+  const dueKeys = input.installments.map((item) => item.dueDate.slice(0, 10));
+  // Faixa: basta checar o menor e o maior vencimento.
+  const sortedKeys = [...dueKeys].sort();
+  const extremes = [...new Set([sortedKeys[0], sortedKeys.at(-1)!])];
+  const warnings: ConfirmationWarning[] = extremes.flatMap((dueDate) =>
+    dateRangeWarnings({ dueDate, processNumber }, now),
+  );
+  warnings.push(
+    ...(await duplicatePlanWarnings(prisma, {
+      tenantId,
+      clientId: input.clientId,
+      type: "receita",
+      candidate: input.installments.map((item, index) => ({
+        amount: item.baseAmount + item.adjustmentAmount - item.discountAmount,
+        dueDate: dueKeys[index],
+      })),
+    })),
+  );
+  assertConfirmed(warnings, input.confirm);
+}
+
+export interface CreateAgreementOptions {
+  now?: Date;
+  /** Importação em massa: sem como confirmar linha a linha, os avisos
+   * (duplicidade, datas fora da faixa) não bloqueiam. */
+  skipWarnings?: boolean;
+}
+
 export async function createAgreement(
   input: AgreementCreateInput,
   tenantId: string | null,
   actorId: number,
+  options: CreateAgreementOptions = {},
 ): Promise<AgreementDTO> {
   await assertRelations(input.clientId, tenantId, input.processId);
+  for (const item of input.installments) {
+    assertFeeWithinInstallment(
+      item.feeAmount ?? 0,
+      item.baseAmount + item.adjustmentAmount - item.discountAmount,
+      item.feeOverrideReason,
+    );
+  }
+
+  if (!options.skipWarnings) {
+    await assertCreateWarningsConfirmed(input, tenantId, options.now);
+  }
+
   const groupId = randomUUID();
 
   // Todo acordo novo nasce como receita — regra de negócio aplicada aqui,
@@ -624,6 +759,10 @@ export async function createAgreement(
             customNote: item.customNote ?? null,
             feeAmount,
             succumbencyFeeAmount,
+            feeOverrideReason:
+              feeAmount > finalAmount + 0.005
+                ? (item.feeOverrideReason ?? null)
+                : null,
           },
         });
         await syncClientCaseReceipt(tx, {
@@ -829,8 +968,19 @@ export async function updateAgreementInstallment(
   const nextSuccumbencyFeeAmount =
     input.succumbencyFeeAmount ?? decimalToNumber(row.succumbencyFeeAmount);
 
+  if (input.dueDate !== undefined || input.paid === true) {
+    assertConfirmed(
+      dateRangeWarnings({
+        dueDate: input.dueDate,
+        paidAt: input.paid === true ? input.paidAt : undefined,
+        processNumber: row.agreement.process?.processNumber ?? null,
+      }),
+      input.confirm,
+    );
+  }
+
   const installmentData: Prisma.AgreementInstallmentUpdateInput = {};
-  const entryData: Prisma.FinancialEntryUpdateInput = {};
+  const entryData: Prisma.FinancialEntryUncheckedUpdateInput = {};
 
   if (changesValueOrDate) {
     if (finalAmount <= 0) {
@@ -854,39 +1004,42 @@ export async function updateAgreementInstallment(
   if (
     input.feeAmount !== undefined ||
     input.succumbencyFeeAmount !== undefined ||
+    input.feeOverrideReason !== undefined ||
     changesValueOrDate
   ) {
-    if (nextFeeAmount > finalAmount + 0.005) {
-      throw new AgreementError(
-        "Honorários não podem ultrapassar o valor final da parcela",
-      );
-    }
+    const overrideReason =
+      input.feeOverrideReason ?? row.feeOverrideReason ?? null;
+    assertFeeWithinInstallment(nextFeeAmount, finalAmount, overrideReason);
     installmentData.feeAmount = nextFeeAmount;
     installmentData.succumbencyFeeAmount = nextSuccumbencyFeeAmount;
+    installmentData.feeOverrideReason =
+      nextFeeAmount > finalAmount + 0.005 ? overrideReason : null;
   }
   if (input.customNote !== undefined) {
     installmentData.customNote = input.customNote;
   }
   if (input.dueDate !== undefined)
     entryData.dueDate = parseBrazilDate(input.dueDate);
+  // Cancelamento lógico: preserva a baixa original (ver soft-cancel.ts).
+  if (input.canceled === true)
+    Object.assign(
+      entryData,
+      softCancelPatch(row.financialEntry, input.cancelReason ?? null, actorId),
+    );
+  if (input.canceled === false)
+    Object.assign(entryData, reopenPatch(row.financialEntry));
   if (input.paid === true) {
     entryData.paidAt = parseBrazilDate(input.paidAt!);
+    // Valor pago menor que o valor da parcela => parcial (derivado).
     entryData.paidAmount = input.paidAmount ?? finalAmount;
     entryData.canceledAt = null;
+    entryData.canceledById = null;
+    entryData.canceledPaidAt = null;
+    entryData.canceledPaidAmount = null;
   }
   if (input.paid === false) {
     entryData.paidAt = null;
     entryData.paidAmount = null;
-  }
-  if (input.canceled === true) {
-    entryData.canceledAt = new Date();
-    entryData.cancelReason = input.cancelReason ?? null;
-    entryData.paidAt = null;
-    entryData.paidAmount = null;
-  }
-  if (input.canceled === false) {
-    entryData.canceledAt = null;
-    entryData.cancelReason = null;
   }
 
   const before = {
@@ -895,8 +1048,7 @@ export async function updateAgreementInstallment(
     discountAmount: decimalToNumber(row.discountAmount),
     amount: decimalToNumber(row.financialEntry.amount),
     dueDate: row.financialEntry.dueDate.toISOString(),
-    paidAt: row.financialEntry.paidAt?.toISOString() ?? null,
-    canceledAt: row.financialEntry.canceledAt?.toISOString() ?? null,
+    ...cancelAuditSnapshot(row.financialEntry),
   };
 
   const updated = await prisma.$transaction(async (tx) => {
@@ -940,7 +1092,14 @@ export async function updateAgreementInstallment(
     await recordAudit(
       {
         actorId,
-        action: input.paid ? "PAY" : input.canceled ? "CANCEL" : "UPDATE",
+        action: input.paid
+          ? "PAY"
+          : input.canceled === true
+            ? "CANCEL"
+            : input.canceled === false
+              ? "REOPEN"
+              : "UPDATE",
+        tenantId: row.agreement.tenantId,
         entityType: "AgreementInstallment",
         entityId: installmentId,
         changes: {
@@ -979,7 +1138,12 @@ export async function deleteAgreement(
     where: tenantId ? { id, tenantId } : { id },
     include: {
       installments: {
-        include: { financialEntry: { select: { id: true, paidAt: true } } },
+        include: {
+          financialEntry: {
+            select: { id: true, paidAt: true, canceledPaidAt: true },
+          },
+          _count: { select: { partnerPayouts: true } },
+        },
       },
     },
   });
@@ -988,8 +1152,12 @@ export async function deleteAgreement(
   // Nunca apaga histórico financeiro que já se concretizou — exclusão total
   // só é permitida quando NENHUMA parcela foi recebida (cadastro por engano).
   // Havendo recebimento, o caminho correto é cancelar (preserva o que foi pago).
+  // Baixa preservada num cancelamento e repasse ao parceiro também contam.
   const hasPaidInstallment = agreement.installments.some(
-    (item) => item.financialEntry.paidAt,
+    (item) =>
+      item.financialEntry.paidAt ||
+      item.financialEntry.canceledPaidAt ||
+      item._count.partnerPayouts > 0,
   );
   if (hasPaidInstallment) {
     throw new AgreementError(
@@ -1020,7 +1188,7 @@ export async function deleteAgreement(
     // `agreementInstallment` já apagados acima) — nunca deixa o acordo
     // "meio excluído" nem apaga um lançamento que já foi recebido.
     const { count: deletedCount } = await tx.financialEntry.deleteMany({
-      where: { id: { in: entryIds }, paidAt: null },
+      where: { id: { in: entryIds }, paidAt: null, canceledPaidAt: null },
     });
     if (deletedCount < entryIds.length) {
       throw new AgreementError(
@@ -1057,7 +1225,7 @@ export async function cancelAgreement(
       const canceledAt = new Date();
       await tx.financialEntry.updateMany({
         where: { id: { in: toCancel.map((item) => item.financialEntryId) } },
-        data: { canceledAt, cancelReason: reason },
+        data: { canceledAt, cancelReason: reason, canceledById: actorId },
       });
       // Espelha o cancelamento no recebimento do cliente (se houver) — nunca
       // deixa um repasse "vivo" para uma parcela cancelada.

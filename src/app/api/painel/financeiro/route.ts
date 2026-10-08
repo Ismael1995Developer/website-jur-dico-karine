@@ -1,18 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTenantPermission } from "@/lib/tenant/context";
-import { handleApiError } from "@/lib/api";
+import { handleApiError, invalidInputResponse } from "@/lib/api";
 import {
   listEntries,
   createEntries,
 } from "@/lib/financeiro/finance-repository";
-import { createEntrySchema } from "@/lib/financeiro/validation";
-import type { EntryListFilters, EntryType } from "@/lib/financeiro/types";
-import { isDateKey } from "@/lib/dashboard/date";
+import {
+  createEntrySchema,
+  listEntriesQuerySchema,
+} from "@/lib/financeiro/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET /api/painel/financeiro — lista paginada + filtros + resumo de caixa. */
+/**
+ * GET /api/painel/financeiro — lista paginada + filtros + resumo de caixa.
+ *
+ * Ordenação estável (`sort` + `order`, sempre com desempate por id).
+ * Paginação por `page`/`pageSize` ou por `cursor` (devolvido em
+ * `nextCursor`). `includeCanceled=false` exclui cancelados. Parâmetro
+ * desconhecido ou inválido: 400.
+ */
 export async function GET(req: NextRequest) {
   try {
     // BUG-003: RBAC granular (não mais só "é da equipe interna") — quem não
@@ -20,52 +28,32 @@ export async function GET(req: NextRequest) {
     // Fase 1.2: tenant sempre resolvido no servidor (nunca do request).
     const { tenant } = await requireTenantPermission("finance", "VIEW");
 
-    const { searchParams } = new URL(req.url);
-    const q = searchParams.get("q")?.trim() || undefined;
-    const typeParam = searchParams.get("type");
-    const type: EntryType | undefined =
-      typeParam === "receita" || typeParam === "despesa"
-        ? typeParam
-        : undefined;
-    const statusParam = searchParams.get("status");
-    const status: EntryListFilters["status"] =
-      statusParam === "pago" ||
-      statusParam === "vencido" ||
-      statusParam === "pendente" ||
-      statusParam === "cancelado" ||
-      statusParam === "aberto"
-        ? statusParam
-        : undefined;
-    const clientId = Number(searchParams.get("clientId")) || undefined;
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
-    const fromParam = searchParams.get("from") ?? undefined;
-    const toParam = searchParams.get("to") ?? undefined;
-    const from = isDateKey(fromParam) ? fromParam : undefined;
-    const to = isDateKey(toParam) ? toParam : undefined;
+    const raw = Object.fromEntries(new URL(req.url).searchParams.entries());
+    const parsed = listEntriesQuerySchema.safeParse(raw);
+    if (!parsed.success) {
+      return invalidInputResponse(parsed.error, "Filtros inválidos.");
+    }
 
-    const result = await listEntries(
-      { q, type, status, clientId, from, to, page },
-      tenant.tenantId,
-    );
+    const result = await listEntries(parsed.data, tenant.tenantId);
     return NextResponse.json(result);
   } catch (error) {
     return handleApiError(error);
   }
 }
 
-/** POST /api/painel/financeiro — cria um lançamento avulso ou um título parcelado. */
+/**
+ * POST /api/painel/financeiro — cria um lançamento avulso ou um título
+ * parcelado. Avulso pode nascer pago/parcial (`status`, `paidAt`,
+ * `paidAmount`). Avisos (data fora da faixa, parceiro, duplicidade) voltam
+ * como 409 `CONFIRMATION_REQUIRED` — reenviar com `confirm: [códigos]`.
+ */
 export async function POST(req: NextRequest) {
   try {
     const { user, tenant } = await requireTenantPermission("finance", "CREATE");
-    const body = await req.json();
+    const body = await req.json().catch(() => undefined);
 
     const parsed = createEntrySchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Dados inválidos.", issues: parsed.error.issues },
-        { status: 400 },
-      );
-    }
+    if (!parsed.success) return invalidInputResponse(parsed.error);
 
     const entries = await createEntries(parsed.data, tenant.tenantId, user.id);
     return NextResponse.json({ entries }, { status: 201 });

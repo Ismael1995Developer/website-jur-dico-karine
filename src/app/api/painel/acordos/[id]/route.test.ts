@@ -81,6 +81,20 @@ describe("PATCH /api/painel/acordos/[id] — escopo", () => {
     expect(res.status).toBe(403);
     expect(repoMock.updateAgreement).not.toHaveBeenCalled();
   });
+
+  it("item 10: campo desconhecido é 400 — nunca 200 sem alterar nada", async () => {
+    tenantMock.requireTenantPermission.mockResolvedValue(ctx(1, "ALL"));
+    repoMock.getAgreement.mockResolvedValue({ responsibleId: 1 });
+    const res = await PATCH(
+      makePatchRequest({ includeSuccumbency: true }),
+      params,
+    );
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toMatchObject({
+      error: "Campo não reconhecido: includeSuccumbency.",
+    });
+    expect(repoMock.updateAgreement).not.toHaveBeenCalled();
+  });
 });
 
 describe("DELETE /api/painel/acordos/[id] — escopo", () => {

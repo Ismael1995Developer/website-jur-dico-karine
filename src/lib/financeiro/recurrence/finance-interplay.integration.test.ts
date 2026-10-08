@@ -83,7 +83,7 @@ describe.skipIf(!isLocalDb)(
             startDate: "2026-09-20",
           }),
         },
-        { now: NOW },
+        { horizonMonths: 2, now: NOW },
       );
       const rows = await prisma.financialEntry.findMany({
         where: { recurrenceId: rule.id },
@@ -163,11 +163,15 @@ describe.skipIf(!isLocalDb)(
         cancelReason: "OpenAI de novembro dispensado",
       });
 
-      await syncFinancialRecurrences(prisma, { tenantId }, { now: NOW });
       await syncFinancialRecurrences(
         prisma,
         { tenantId },
-        { now: at("2026-11-02T15:00:00Z") },
+        { horizonMonths: 2, now: NOW },
+      );
+      await syncFinancialRecurrences(
+        prisma,
+        { tenantId },
+        { horizonMonths: 2, now: at("2026-11-02T15:00:00Z") },
       );
       const after = await reload(rule.id);
       expect(
@@ -195,7 +199,7 @@ describe.skipIf(!isLocalDb)(
       await pauseFinancialRecurrence(
         prisma,
         { tenantId, id: rule.id, actorId: userId },
-        { now: NOW },
+        { horizonMonths: 2, now: NOW },
       );
       const paused = await reload(rule.id);
       expect(byPeriod(paused, "2026-10").cancelSource).toBe("RECURRENCE_PAUSE");
@@ -216,7 +220,7 @@ describe.skipIf(!isLocalDb)(
       await resumeFinancialRecurrence(
         prisma,
         { tenantId, id: rule.id, actorId: userId },
-        { now: at("2026-09-16T15:00:00Z") },
+        { horizonMonths: 2, now: at("2026-09-16T15:00:00Z") },
       );
       const resumed = await reload(rule.id);
       expect(byPeriod(resumed, "2026-10").canceledAt).toBeNull(); // automático: reaberto
@@ -230,7 +234,7 @@ describe.skipIf(!isLocalDb)(
       await pauseFinancialRecurrence(
         prisma,
         { tenantId, id: rule.id, actorId: userId },
-        { now: NOW },
+        { horizonMonths: 2, now: NOW },
       );
       const october = byPeriod(await reload(rule.id), "2026-10");
       await patchEntry(october.id, tenantId, {

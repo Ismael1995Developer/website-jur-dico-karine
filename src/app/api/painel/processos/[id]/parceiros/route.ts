@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTenantPermission } from "@/lib/tenant/context";
-import { handleApiError, parsePositiveId } from "@/lib/api";
+import {
+  handleApiError,
+  invalidInputResponse,
+  parsePositiveId,
+} from "@/lib/api";
 import {
   createPartnerLawyer,
   financialSummary,
@@ -34,13 +38,10 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { user, tenant } = await requireTenantPermission("processes", "EDIT");
     const processId = parsePositiveId((await params).id, "Processo");
-    const parsed = createPartnerLawyerSchema.safeParse(await req.json());
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Dados inválidos", issues: parsed.error.issues },
-        { status: 400 },
-      );
-    }
+    const parsed = createPartnerLawyerSchema.safeParse(
+      await req.json().catch(() => undefined),
+    );
+    if (!parsed.success) return invalidInputResponse(parsed.error);
     const partner = await createPartnerLawyer(
       processId,
       tenant.tenantId,

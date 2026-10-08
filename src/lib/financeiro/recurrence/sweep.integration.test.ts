@@ -106,7 +106,7 @@ describe.skipIf(!isLocalDb)(
             startDate,
           }),
         },
-        { now: CREATED_AT },
+        { horizonMonths: 2, now: CREATED_AT },
       );
     }
 
@@ -150,7 +150,7 @@ describe.skipIf(!isLocalDb)(
       await pauseFinancialRecurrence(
         db,
         { tenantId: tenantPaused, id: paused.id, actorId: userId },
-        { now: CREATED_AT },
+        { horizonMonths: 2, now: CREATED_AT },
       );
       await rule(tenantPoisoned, "Falha", "2026-09-20");
       // Escritório suspenso: a regra ATIVA existe (criada quando estava ativo).
@@ -187,7 +187,10 @@ describe.skipIf(!isLocalDb)(
       control.poisoned.add(tenantPoisoned);
       control.calls.length = 0;
       const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-      const first = await sweepFinancialRecurrences(db, { now: CRON_AT });
+      const first = await sweepFinancialRecurrences(db, {
+        horizonMonths: 2,
+        now: CRON_AT,
+      });
       const logged = errors.mock.calls.map((args) => args.join(" "));
       errors.mockRestore();
 
@@ -238,11 +241,17 @@ describe.skipIf(!isLocalDb)(
 
       // 6. chamada repetida → zero duplicação
       control.poisoned.clear();
-      const again = await sweepFinancialRecurrences(db, { now: CRON_AT });
+      const again = await sweepFinancialRecurrences(db, {
+        horizonMonths: 2,
+        now: CRON_AT,
+      });
       expect(again.failed).toBe(0);
       // o escritório que falhou agora recupera o que faltava
       expect(again.created).toBe(1);
-      const third = await sweepFinancialRecurrences(db, { now: CRON_AT });
+      const third = await sweepFinancialRecurrences(db, {
+        horizonMonths: 2,
+        now: CRON_AT,
+      });
       expect(third).toMatchObject({ failed: 0, created: 0, recurrences: 4 });
       expect(await periodsOf(tenantA)).toEqual([
         ...beforeA,
@@ -263,7 +272,10 @@ describe.skipIf(!isLocalDb)(
       control.own.clear();
       control.own.add(tenantEmpty);
       try {
-        const result = await sweepFinancialRecurrences(db, { now: CRON_AT });
+        const result = await sweepFinancialRecurrences(db, {
+          horizonMonths: 2,
+          now: CRON_AT,
+        });
         expect(result).toMatchObject({ failed: 0, created: 0, recurrences: 0 });
         expect(control.calls).toEqual([]);
       } finally {

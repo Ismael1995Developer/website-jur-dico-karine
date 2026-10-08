@@ -21,6 +21,8 @@ import type { AgreementStatus } from "@/lib/acordos/status";
 import type { ParticipationType } from "@/lib/parceiros/types";
 import { PARTICIPATION_LABELS } from "@/lib/parceiros/labels";
 import { formatBRL } from "@/lib/financeiro/labels";
+import { fetchWithConfirmation } from "@/lib/financeiro/confirm-client";
+import { parseMoneyInput } from "@/lib/money";
 import { Select } from "@/components/ui/Select";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
 import { Button } from "@/components/ui/button";
@@ -73,6 +75,16 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
   const [modalNote, setModalNote] = useState("");
   const [modalFee, setModalFee] = useState(0);
   const [modalSuccumbencyFee, setModalSuccumbencyFee] = useState(0);
+  const [modalFeeReason, setModalFeeReason] = useState("");
+  const [payout, setPayout] = useState<{
+    installment: AgreementInstallmentDTO;
+  } | null>(null);
+  const [payoutPartnerId, setPayoutPartnerId] = useState("");
+  const [payoutAmount, setPayoutAmount] = useState("");
+  const [payoutDate, setPayoutDate] = useState("");
+  const percentagePartners = (agreement?.partners ?? []).filter(
+    (partner) => partner.participationType !== "fixo",
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -146,13 +158,18 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
   ) {
     setModal({ kind, installment });
     setModalAmount(
-      String(installment.paidAmount ?? installment.amount).replace(".", ","),
+      String(
+        installment.isPartial
+          ? installment.amount
+          : (installment.paidAmount ?? installment.amount),
+      ).replace(".", ","),
     );
     setModalBase(installment.baseAmount);
     setModalAdjustment(installment.adjustmentAmount);
     setModalDiscount(installment.discountAmount);
     setModalNote(installment.customNote ?? "");
     setModalFee(installment.feeAmount);
+    setModalFeeReason(installment.feeOverrideReason ?? "");
     setModalSuccumbencyFee(installment.succumbencyFeeAmount);
     setModalDate(
       // Valor técnico YYYY-MM-DD: hoje em SP (baixa) ou o dia do vencimento.
@@ -187,17 +204,15 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(
+      const { res, data, declined } = await fetchWithConfirmation(
         `/api/painel/acordos/${agreementId}/parcelas/${id}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
+        { method: "PATCH", body: payload },
       );
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.error || "Não foi possível atualizar a parcela");
+      if (declined) return;
+      if (!res.ok)
+        throw new Error(
+          (data.error as string) || "Não foi possível atualizar a parcela",
+        );
       setModal(null);
       await load();
     } catch (cause) {
@@ -210,6 +225,8 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
   async function submitModal(event: React.FormEvent) {
     event.preventDefault();
     if (!modal) return;
+    const feeAboveInstallment =
+      modalFee > modalBase + modalAdjustment - modalDiscount + 0.005;
     await updateInstallment(
       modal.kind === "pay"
         ? { paid: true, paidAt: modalDate, paidAmount: modalAmount }
@@ -221,10 +238,54 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
             dueDate: modalDate,
             feeAmount: modalFee,
             succumbencyFeeAmount: modalSuccumbencyFee,
+            ...(feeAboveInstallment
+              ? { feeOverrideReason: modalFeeReason.trim() }
+              : {}),
           },
       modal.installment.id,
       modal.installment,
     );
+  }
+
+  function openPayout(installment: AgreementInstallmentDTO) {
+    const first = percentagePartners[0];
+    setPayout({ installment });
+    setPayoutPartnerId(first ? String(first.id) : "");
+    setPayoutAmount("");
+    setPayoutDate(saoPauloDateKey());
+  }
+
+  async function submitPayout(event: React.FormEvent) {
+    event.preventDefault();
+    if (!payout || !payoutPartnerId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const { res, data, declined } = await fetchWithConfirmation(
+        `/api/painel/acordos/${agreementId}/parcelas/${payout.installment.id}/repasses`,
+        {
+          method: "POST",
+          body: {
+            partnerId: Number(payoutPartnerId),
+            paidAt: payoutDate,
+            ...(payoutAmount.trim()
+              ? { amount: parseMoneyInput(payoutAmount) }
+              : {}),
+          },
+        },
+      );
+      if (declined) return;
+      if (!res.ok)
+        throw new Error(
+          (data.error as string) || "Não foi possível registrar o repasse",
+        );
+      setPayout(null);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Erro no repasse");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function remove() {
@@ -483,8 +544,19 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
               Advogados parceiros
             </h2>
             <p className="text-xs text-gray-400">
-              Participação herdada do processo — para alterar percentuais, edite
-              os parceiros no processo.
+              Participação herdada do processo — para alterar percentuais ou a
+              sucumbência,{" "}
+              {agreement.processId ? (
+                <Link
+                  href={`/painel/processos/${agreement.processId}`}
+                  className="text-brand-primary hover:underline"
+                >
+                  edite os parceiros no processo
+                </Link>
+              ) : (
+                "edite os parceiros no processo"
+              )}
+              .
             </p>
           </div>
           <ul className="mt-3 divide-y divide-gray-100">
@@ -508,6 +580,10 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
                     ] ?? partner.participationType}
                     {partner.percentage != null &&
                       ` · ${partner.percentage.toLocaleString("pt-BR")}%`}
+                    {partner.participationType !== "fixo" &&
+                      (partner.includeSuccumbency
+                        ? " · com sucumbência"
+                        : " · sem sucumbência")}
                   </p>
                 </div>
                 {partner.participationType === "fixo" ? (
@@ -651,11 +727,35 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
                     {item.paidAmount != null ? formatBRL(item.paidAmount) : "—"}
                   </td>
                   <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2 py-1 text-xs font-medium ${statusMeta[item.status].className}`}
-                    >
-                      {statusMeta[item.status].label}
-                    </span>
+                    {item.isPartial ? (
+                      <span className="rounded-full bg-sky-100 px-2 py-1 text-xs font-medium text-sky-800">
+                        Parcial
+                      </span>
+                    ) : (
+                      <span
+                        className={`rounded-full px-2 py-1 text-xs font-medium ${statusMeta[item.status].className}`}
+                      >
+                        {statusMeta[item.status].label}
+                      </span>
+                    )}
+                    {item.isPartial && (
+                      <span className="mt-1 block text-[11px] text-gray-500">
+                        falta {formatBRL(item.remainingAmount)}
+                      </span>
+                    )}
+                    {item.canceledPaidAmount != null && (
+                      <span className="mt-1 block text-[11px] text-gray-500">
+                        tinha {formatBRL(item.canceledPaidAmount)} pago em{" "}
+                        {formatDateBR(item.canceledPaidAt)}
+                      </span>
+                    )}
+                    {(item.partnerPaidOut > 0 || item.partnerShareDue > 0) && (
+                      <span className="mt-1 block text-[11px] text-amber-800">
+                        repasse: {formatBRL(item.partnerPaidOut)} pago
+                        {item.partnerShareDue > 0 &&
+                          ` · ${formatBRL(item.partnerShareDue)} a repassar`}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <Link
@@ -666,7 +766,25 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
                     </Link>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      {item.isPartial && (
+                        <button
+                          onClick={() => openModal("pay", item)}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Completar
+                        </button>
+                      )}
+                      {item.partnerShareDue > 0 &&
+                        percentagePartners.length > 0 && (
+                          <button
+                            onClick={() => openPayout(item)}
+                            title="Registrar o repasse da parte do parceiro sobre esta parcela"
+                            className="text-xs font-medium text-amber-800 hover:underline"
+                          >
+                            Repasse
+                          </button>
+                        )}
                       {item.status === "pago" ? (
                         <button
                           onClick={() =>
@@ -772,7 +890,11 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
               {modal.kind === "pay" ? (
                 <label>
                   <span className="mb-1 block text-sm font-medium">
-                    Valor efetivamente pago
+                    Valor efetivamente pago (total)
+                  </span>
+                  <span className="mb-1 block text-xs text-gray-500">
+                    Menor que {formatBRL(modal.installment.amount)} deixa a
+                    parcela como parcial, com o saldo em aberto.
                   </span>
                   <input
                     required
@@ -840,6 +962,23 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
                       )}
                     </strong>
                   </p>
+                  {modalFee >
+                    modalBase + modalAdjustment - modalDiscount + 0.005 && (
+                    <label>
+                      <span className="mb-1 block text-sm font-medium text-danger">
+                        Honorário maior que a parcela — justifique
+                      </span>
+                      <textarea
+                        required
+                        minLength={10}
+                        maxLength={500}
+                        value={modalFeeReason}
+                        onChange={(e) => setModalFeeReason(e.target.value)}
+                        placeholder="Ex.: honorário de êxito integral cobrado nesta parcela, conforme contrato"
+                        className={inputClass}
+                      />
+                    </label>
+                  )}
                   <label>
                     <span className="mb-1 block text-sm font-medium">
                       Observação
@@ -874,6 +1013,98 @@ export default function AcordoDetail({ agreementId }: { agreementId: number }) {
                 className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />} Salvar
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {payout && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <form
+            onSubmit={submitPayout}
+            className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl"
+          >
+            <div className="mb-4 flex items-start justify-between">
+              <div>
+                <h2 className="font-semibold text-gray-900">
+                  Registrar repasse ao parceiro
+                </h2>
+                <p className="text-sm text-gray-500">
+                  Parcela {payout.installment.installmentNumber}/
+                  {payout.installment.installmentTotal} · a repassar{" "}
+                  {formatBRL(payout.installment.partnerShareDue)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPayout(null)}
+                aria-label="Fechar"
+              >
+                <X className="h-5 w-5 text-gray-400" />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <label>
+                <span className="mb-1 block text-sm font-medium">Parceiro</span>
+                <Select
+                  value={payoutPartnerId}
+                  onChange={(e) => setPayoutPartnerId(e.target.value)}
+                  placeholder=""
+                >
+                  {percentagePartners.map((partner) => (
+                    <option key={partner.id} value={partner.id}>
+                      {partner.lawyerName}
+                      {partner.percentage != null
+                        ? ` (${partner.percentage}%)`
+                        : ""}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label>
+                <span className="mb-1 block text-sm font-medium">
+                  Data do repasse
+                </span>
+                <BrDateInput
+                  required
+                  value={payoutDate}
+                  onChange={(value) => setPayoutDate(value)}
+                  className={inputClass}
+                />
+              </label>
+              <label>
+                <span className="mb-1 block text-sm font-medium">
+                  Valor{" "}
+                  <span className="font-normal text-gray-400">
+                    (vazio = todo o saldo devido a este parceiro)
+                  </span>
+                </span>
+                <input
+                  inputMode="decimal"
+                  value={payoutAmount}
+                  onChange={(e) => setPayoutAmount(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+              <p className="text-xs text-gray-500">
+                O repasse é a baixa da parte do parceiro, que já é descontada da
+                receita do escritório — não entra de novo como despesa.
+              </p>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPayout(null)}
+                className="rounded-lg border border-gray-200 px-4 py-2 text-sm"
+              >
+                Cancelar
+              </button>
+              <button
+                disabled={busy || !payoutPartnerId || !payoutDate}
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {busy && <Loader2 className="h-4 w-4 animate-spin" />} Registrar
+                repasse
               </button>
             </div>
           </form>

@@ -284,7 +284,14 @@ export interface FinanceOverview {
   };
   /** REALIZADO (caixa), eixo `paidAt`. `result` = resultado do período
    * (caixa) — não é lucro. */
-  realized: FinanceOverviewTotals & { basis: "paidAt" };
+  realized: FinanceOverviewTotals & {
+    basis: "paidAt";
+    /** Honorários do escritório recebidos, antes dos parceiros. */
+    grossRevenue: number;
+    /** Parte dos parceiros sobre o recebido (proporcional, se parcial).
+     * `revenue` = `grossRevenue - partnerShare` (líquido do escritório). */
+    partnerShare: number;
+  };
   /** Mesmo cálculo do período anterior equivalente, ou `null` (ver
    * `previousPeriod`). */
   previousPeriod:

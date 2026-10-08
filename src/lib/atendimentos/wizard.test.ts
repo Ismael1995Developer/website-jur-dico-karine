@@ -95,6 +95,7 @@ describe("runAttendanceWizard — BUG-013", () => {
       TENANT,
       9,
       expect.anything(),
+      { skipWarnings: true },
     );
     // Atendimento recebeu os dois também.
     expect(createAttendance).toHaveBeenCalledWith(

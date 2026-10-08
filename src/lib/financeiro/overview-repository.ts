@@ -33,18 +33,23 @@ import {
   startOfDateOnlyDay,
 } from "@/lib/datas";
 import type { DbClient } from "@/lib/db-transaction";
-import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
-import { overdueDueDateLimit } from "./entry-status";
+import { decimalToNumberOrNull } from "@/lib/money";
+import { overdueDueDateLimit, remainingAmount } from "./entry-status";
 import { FinanceError } from "./finance-repository";
 import {
   expensePaidAmount,
   nonPartnerPayoutExpenseWhere,
   officeNetRevenueAmount,
+  officeNetRevenueOpenAmount,
   officeNetRevenuePaidAmount,
+  officeRevenuePaidAmount,
   officeRevenueRelation,
   officeRevenueWithLawyersRelation,
+  paidFraction,
+  partnerSharePaidAmount,
   partnerSharesByLawyer,
 } from "./office-revenue";
+import { openBalanceWhere, payablePortfolioWhere } from "./payment-where";
 import {
   ENTRY_ORIGINS,
   PARTNER_OUTSTANDING_UNAVAILABLE,
@@ -173,16 +178,25 @@ export async function getFinanceOverview(
         partnerLawyer: { select: { lawyerId: true } },
       },
     }),
-    // Carteira aberta (hoje).
+    // Carteira aberta (hoje) — pagamento parcial entra pelo saldo restante.
     db.financialEntry.findMany({
-      where: { ...base, type: "receita", paidAt: null },
-      select: { amount: true, dueDate: true, ...officeRevenueRelation },
-    }),
-    db.financialEntry.findMany({
-      where: { ...base, type: "despesa", paidAt: null },
+      where: { ...base, type: "receita", ...openBalanceWhere() },
       select: {
         amount: true,
         dueDate: true,
+        paidAt: true,
+        paidAmount: true,
+        ...officeRevenueRelation,
+      },
+    }),
+    db.financialEntry.findMany({
+      where: { ...base, type: "despesa", ...payablePortfolioWhere(now) },
+      select: {
+        amount: true,
+        dueDate: true,
+        paidAt: true,
+        paidAmount: true,
+        canceledAt: true,
         partnerLawyer: { select: { lawyerId: true } },
       },
     }),
@@ -213,6 +227,9 @@ export async function getFinanceOverview(
 
   /* ------------------------------- realizado ------------------------------- */
   const realizedRevenue = { period: 0, previous: 0, accumulated: 0 };
+  // Composição do realizado no período: bruto do escritório e parceiros.
+  let realizedGross = 0;
+  let realizedPartners = 0;
   const realizedExpenses = { period: 0, previous: 0, accumulated: 0 };
   const flowRevenue = new CentsByKey<string>();
   const flowExpenses = new CentsByKey<string>();
@@ -230,7 +247,9 @@ export async function getFinanceOverview(
     if (!within(day, period)) continue;
     realizedRevenue.period += cents;
     realizedRevenueInPeriod.add(monthOf(day), cents);
-    for (const share of partnerSharesByLawyer(row)) {
+    realizedGross += toCents(officeRevenuePaidAmount(row));
+    realizedPartners += toCents(partnerSharePaidAmount(row));
+    for (const share of partnerSharesByLawyer(row, paidFraction(row))) {
       shareByLawyer.add(share.lawyerId, toCents(share.amount));
     }
   }
@@ -278,7 +297,7 @@ export async function getFinanceOverview(
   let receivable = 0;
   let overdueReceivable = 0;
   for (const row of openRevenue) {
-    const cents = toCents(officeNetRevenueAmount(row));
+    const cents = toCents(officeNetRevenueOpenAmount(row));
     receivable += cents;
     if (row.dueDate.getTime() < overdueLimit) overdueReceivable += cents;
   }
@@ -286,7 +305,7 @@ export async function getFinanceOverview(
   let overduePayable = 0;
   const openPayoutsByLawyer = new CentsByKey<number>();
   for (const row of openExpenses) {
-    const cents = toCents(decimalToNumber(row.amount));
+    const cents = toCents(remainingAmount(row));
     payable += cents;
     if (row.dueDate.getTime() < overdueLimit) overduePayable += cents;
     if (row.partnerLawyer)
@@ -360,6 +379,8 @@ export async function getFinanceOverview(
     realized: {
       basis: "paidAt",
       ...totals(realizedRevenue.period, realizedExpenses.period),
+      grossRevenue: fromCents(realizedGross),
+      partnerShare: fromCents(realizedPartners),
     },
     previousPeriod: previous
       ? {

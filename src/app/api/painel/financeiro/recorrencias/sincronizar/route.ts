@@ -9,9 +9,10 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/painel/financeiro/recorrencias/sincronizar — gera as ocorrências
- * faltantes das regras ATIVAS do tenant até o fim de M+2. Idempotente (pode
+ * faltantes das regras ATIVAS do tenant até o fim de M+12. Idempotente (pode
  * ser chamada várias vezes). Cria lançamentos → exige finance:CREATE; quem só
- * tem finance:VIEW recebe 403.
+ * tem finance:VIEW recebe 403. A tela do Financeiro chama esta rota uma vez
+ * por dia ao abrir (enquanto não houver cron agendado).
  */
 export async function POST() {
   try {

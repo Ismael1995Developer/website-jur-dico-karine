@@ -22,6 +22,8 @@ import {
 } from "@/lib/financeiro/labels";
 import type { EntryDetailResult } from "@/lib/financeiro/types";
 import { formatDateBR, parseDateInput, saoPauloDateKey } from "@/lib/datas";
+import { parseMoneyInput } from "@/lib/money";
+import { fetchWithConfirmation } from "@/lib/financeiro/confirm-client";
 import { OCCURRENCE_CANCEL_NOTE } from "@/lib/financeiro/recurrence/presentation";
 
 export default function FinanceiroDetail({ entryId }: { entryId: number }) {
@@ -50,7 +52,9 @@ export default function FinanceiroDetail({ entryId }: { entryId: number }) {
   }, [load]);
 
   const setPaid = async (id: number, paid: boolean) => {
-    const target = data?.title.find((item) => item.id === id);
+    const target =
+      data?.title.find((item) => item.id === id) ??
+      (data?.entry.id === id ? data.entry : undefined);
     let payload: Record<string, unknown> = { paid };
     if (paid) {
       const informed = window.prompt(
@@ -66,22 +70,42 @@ export default function FinanceiroDetail({ entryId }: { entryId: number }) {
         );
         return;
       }
-      const paidAmount = window.prompt(
-        "Valor efetivamente pago (R$):",
-        String(target?.amount ?? "").replace(".", ","),
+      // Parcial: informa-se o que entrou agora; a API recebe o total pago.
+      const partial = target?.status === "parcial";
+      const alreadyPaid = partial ? (target?.paidAmount ?? 0) : 0;
+      const informedAmount = window.prompt(
+        partial
+          ? `Já pago ${formatBRL(alreadyPaid)}; saldo ${formatBRL(target?.remainingAmount ?? 0)}.\nValor recebido agora (R$):`
+          : "Valor efetivamente pago (R$) — menor que o valor deixa o lançamento parcial:",
+        String(
+          (partial ? target?.remainingAmount : target?.amount) ?? "",
+        ).replace(".", ","),
       );
-      if (!paidAmount) return;
-      payload = { paid: true, paidAt, paidAmount };
+      if (!informedAmount) return;
+      const nowPaid = parseMoneyInput(informedAmount);
+      if (!Number.isFinite(nowPaid) || nowPaid <= 0) {
+        alert("Valor inválido.");
+        return;
+      }
+      payload = {
+        paid: true,
+        paidAt,
+        paidAmount: Math.round((alreadyPaid + nowPaid) * 100) / 100,
+      };
     }
     setBusy(true);
     try {
-      const res = await fetch(`/api/painel/financeiro/${id}`, {
+      const {
+        res,
+        data: body,
+        declined,
+      } = await fetchWithConfirmation(`/api/painel/financeiro/${id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: payload,
       });
+      if (declined) return;
       if (res.ok) load();
-      else alert("Não foi possível atualizar.");
+      else alert((body.error as string) || "Não foi possível atualizar.");
     } finally {
       setBusy(false);
     }
@@ -205,6 +229,19 @@ Motivo do cancelamento:`
             {isTitle &&
               ` · parcela ${entry.installmentNumber}/${entry.installmentTotal}`}
           </p>
+          {entry.status === "parcial" && (
+            <p className="text-sm text-sky-800 mt-1">
+              Pago {formatBRL(entry.paidAmount ?? 0)} · falta{" "}
+              {formatBRL(entry.remainingAmount)}
+            </p>
+          )}
+          {entry.canceledPaidAmount != null && (
+            <p className="text-sm text-gray-600 mt-1">
+              Cancelado com pagamento registrado:{" "}
+              {formatBRL(entry.canceledPaidAmount)} em{" "}
+              {formatDateBR(entry.canceledPaidAt)} (preservado para histórico)
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -218,7 +255,11 @@ Motivo do cancelamento:`
             ) : (
               <CircleDashed className="w-4 h-4" />
             )}
-            {entry.status === "pago" ? "Reabrir" : "Dar baixa"}
+            {entry.status === "pago"
+              ? "Reabrir"
+              : entry.status === "parcial"
+                ? "Completar pagamento"
+                : "Dar baixa"}
           </button>
           <Link
             href={`/painel/financeiro/${entryId}/editar`}

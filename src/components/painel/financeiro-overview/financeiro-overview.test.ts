@@ -55,6 +55,8 @@ function fixture(overrides: Partial<FinanceOverview> = {}): FinanceOverview {
     period: { from: "2026-10-01", to: "2026-10-31", today: "2026-10-20" },
     realized: {
       basis: "paidAt",
+      grossRevenue: 4500.1,
+      partnerShare: 900,
       revenue: 3600.1,
       expenses: 710,
       result: 2890.1,
@@ -153,7 +155,14 @@ const render = (overview: FinanceOverview, periodKind = "month" as const) =>
   );
 
 const ZERO = fixture({
-  realized: { basis: "paidAt", revenue: 0, expenses: 0, result: 0 },
+  realized: {
+    basis: "paidAt",
+    grossRevenue: 0,
+    partnerShare: 0,
+    revenue: 0,
+    expenses: 0,
+    result: 0,
+  },
   previousPeriod: null,
   forecast: { basis: "dueDate", revenue: 0, expenses: 0 },
   forecastVsRealized: {
@@ -202,12 +211,20 @@ describe("cards principais", () => {
     expect(visible).not.toMatch(/Lucro|Saldo em caixa|Saldo bancário/);
   });
 
+  it("receita realizada mostra bruto, parte dos parceiros e líquido", () => {
+    expect(visible).toContain(`Bruto recebido ${brl(4500.1)}`);
+    expect(visible).toContain(`Parte dos parceiros − ${brl(900)}`);
+    expect(visible).toContain("Líquido do escritório recebido no período");
+  });
+
   it("2/3/4. resultado positivo, negativo e zero em palavras (não só cor)", () => {
     expect(visible).toContain("Receitas maiores que as despesas");
     const negative = render(
       fixture({
         realized: {
           basis: "paidAt",
+          grossRevenue: 0,
+          partnerShare: 0,
           revenue: 100,
           expenses: 600,
           result: -500,
@@ -221,7 +238,14 @@ describe("cards principais", () => {
       text(
         render(
           fixture({
-            realized: { basis: "paidAt", revenue: 50, expenses: 50, result: 0 },
+            realized: {
+              basis: "paidAt",
+              grossRevenue: 0,
+              partnerShare: 0,
+              revenue: 50,
+              expenses: 50,
+              result: 0,
+            },
           }),
         ),
       ),
@@ -257,7 +281,14 @@ describe("cards principais", () => {
     const empty = text(
       render(
         fixture({
-          realized: { basis: "paidAt", revenue: 0, expenses: 0, result: 0 },
+          realized: {
+            basis: "paidAt",
+            grossRevenue: 0,
+            partnerShare: 0,
+            revenue: 0,
+            expenses: 0,
+            result: 0,
+          },
           previousPeriod: {
             from: "2026-09-01",
             to: "2026-09-30",
@@ -273,7 +304,14 @@ describe("cards principais", () => {
     const dropped = text(
       render(
         fixture({
-          realized: { basis: "paidAt", revenue: 0, expenses: 0, result: 0 },
+          realized: {
+            basis: "paidAt",
+            grossRevenue: 0,
+            partnerShare: 0,
+            revenue: 0,
+            expenses: 0,
+            result: 0,
+          },
           previousPeriod: {
             from: "2026-09-01",
             to: "2026-09-30",

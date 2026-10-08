@@ -10,6 +10,7 @@ import {
   updateEntrySchema,
 } from "@/lib/financeiro/validation";
 import { formatBRL } from "@/lib/financeiro/labels";
+import { fetchWithConfirmation } from "@/lib/financeiro/confirm-client";
 import { parseMoneyInput } from "@/lib/money";
 import type { EntryType } from "@/lib/financeiro/types";
 import { useFinanceOptions } from "@/hooks/useFinanceOptions";
@@ -222,31 +223,37 @@ export default function FinanceiroForm({
 
     const parsed = schema.safeParse(payload);
     if (!parsed.success) {
+      const unmapped: string[] = [];
       for (const issue of parsed.error.issues) {
         const key = issue.path[0];
         if (typeof key === "string" && key in EMPTY) {
           setError(key as keyof FormValues, { message: issue.message });
+        } else {
+          unmapped.push(issue.message);
         }
       }
+      if (unmapped.length > 0) setSubmitError(unmapped.join(" "));
       return;
     }
 
     setSubmitting(true);
     try {
-      const res = await fetch(
+      const { res, data, declined } = await fetchWithConfirmation(
         isEdit ? `/api/painel/financeiro/${entryId}` : "/api/painel/financeiro",
         {
           method: isEdit ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(parsed.data),
+          body: parsed.data as Record<string, unknown>,
         },
       );
-      const data = await res.json();
+      if (declined) return;
       if (!res.ok) {
-        setSubmitError(data.error || "Não foi possível salvar o lançamento.");
+        setSubmitError(
+          (data.error as string) || "Não foi possível salvar o lançamento.",
+        );
         return;
       }
-      const id = isEdit ? entryId : data.entries?.[0]?.id;
+      const entries = data.entries as { id: number }[] | undefined;
+      const id = isEdit ? entryId : entries?.[0]?.id;
       router.push(id ? `/painel/financeiro/${id}` : "/painel/financeiro");
       router.refresh();
     } catch {

@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { parseMoneyInput } from "@/lib/money";
 import { AGREEMENT_AGGREGATE_STATUSES } from "./status";
+import { confirmField } from "@/lib/financeiro/confirmations";
+import { futurePaymentError } from "@/lib/financeiro/date-guards";
+import { PAYMENT_METHODS } from "@/lib/financeiro/types";
 
 const emptyToUndefined = (value: unknown) =>
   typeof value === "string" && value.trim() === "" ? undefined : value;
@@ -85,6 +88,24 @@ export const agreementFiltersSchema = z.object({
  * `feeAmount`/`succumbencyFeeAmount` são opcionais: quando omitidos, o
  * backend assume feeAmount = valor final da parcela (100% honorário — o
  * mesmo comportamento de sempre) e succumbencyFeeAmount = 0. */
+/** Justificativa para honorário acima do valor final da parcela — exceção
+ * consciente, gravada na parcela e no AuditLog. */
+const feeOverrideReason = z.preprocess(
+  emptyToUndefined,
+  z
+    .string()
+    .trim()
+    .min(
+      10,
+      "Justifique em pelo menos 10 caracteres por que o honorário passa do valor da parcela",
+    )
+    .max(500)
+    .optional(),
+);
+
+export const FEE_ABOVE_INSTALLMENT_MESSAGE =
+  "Honorários não podem ultrapassar o valor final da parcela — corrija o valor ou informe a justificativa (feeOverrideReason).";
+
 const installmentInput = z
   .object({
     dueDate: date,
@@ -94,7 +115,9 @@ const installmentInput = z
     customNote: optionalText(300),
     feeAmount: nonNegativeMoney.optional(),
     succumbencyFeeAmount: nonNegativeMoney.optional(),
+    feeOverrideReason,
   })
+  .strict()
   .superRefine((value, ctx) => {
     const final =
       value.baseAmount + value.adjustmentAmount - value.discountAmount;
@@ -109,33 +132,50 @@ const installmentInput = z
     // pelo juiz) — não sai do valor acordado, então não entra nesta conta.
     // Só o honorário contratual é uma fatia do valor final da parcela.
     const fee = value.feeAmount ?? final;
-    if (fee > final + 0.005) {
+    if (fee > final + 0.005 && !value.feeOverrideReason) {
       ctx.addIssue({
         code: "custom",
         path: ["feeAmount"],
-        message: "Honorários não podem ultrapassar o valor final da parcela",
+        message: FEE_ABOVE_INSTALLMENT_MESSAGE,
       });
     }
   });
 
 // `agreementNumber` e `type` não vêm do cliente: número é gerado no backend
-// (generateAgreementNumber) e todo acordo novo nasce como receita.
-export const createAgreementSchema = z.object({
-  clientId: requiredId("Selecione o cliente"),
-  processId: optionalId,
-  responsibleId: optionalId,
-  notes: optionalText(2000),
-  installments: z
-    .array(installmentInput)
-    .min(1, "Informe ao menos uma parcela")
-    .max(120, "Máximo de 120 parcelas"),
-});
+// (generateAgreementNumber) e todo acordo novo nasce como receita. Por
+// compatibilidade, os dois são aceitos e descartados; qualquer outro campo
+// desconhecido é recusado.
+export const createAgreementSchema = z
+  .object({
+    clientId: requiredId("Selecione o cliente"),
+    processId: optionalId,
+    responsibleId: optionalId,
+    notes: optionalText(2000),
+    installments: z
+      .array(installmentInput)
+      .min(1, "Informe ao menos uma parcela")
+      .max(120, "Máximo de 120 parcelas"),
+    confirm: confirmField,
+    type: z.unknown().optional(),
+    agreementNumber: z.unknown().optional(),
+  })
+  .strict()
+  .transform((value) => {
+    const data = { ...value };
+    delete data.type;
+    delete data.agreementNumber;
+    return data as Omit<typeof value, "type" | "agreementNumber">;
+  });
 
-export const updateAgreementSchema = z.object({
-  processId: optionalId.nullable().optional(),
-  responsibleId: optionalId.nullable().optional(),
-  notes: optionalText(2000).nullable().optional(),
-});
+/** Percentual/sucumbência do parceiro NÃO são do acordo — são do vínculo
+ * do processo: PATCH /api/painel/processos/[id]/parceiros/[partnerId]. */
+export const updateAgreementSchema = z
+  .object({
+    processId: optionalId.nullable().optional(),
+    responsibleId: optionalId.nullable().optional(),
+    notes: optionalText(2000).nullable().optional(),
+  })
+  .strict();
 
 export const updateAgreementInstallmentSchema = z
   .object({
@@ -146,6 +186,7 @@ export const updateAgreementInstallmentSchema = z
     dueDate: date.optional(),
     feeAmount: nonNegativeMoney.optional(),
     succumbencyFeeAmount: nonNegativeMoney.optional(),
+    feeOverrideReason,
     paid: z.boolean().optional(),
     paidAt: z.preprocess(emptyToUndefined, date.optional()),
     paidAmount: money.optional(),
@@ -154,7 +195,9 @@ export const updateAgreementInstallmentSchema = z
     // Exigido pelo backend quando a parcela já foi recebida e a alteração
     // muda valor/vencimento — evita sobrescrever silenciosamente um recebimento.
     confirmPaidEdit: z.boolean().optional(),
+    confirm: confirmField,
   })
+  .strict()
   .superRefine((value, ctx) => {
     if (value.paid === true && !value.paidAt) {
       ctx.addIssue({
@@ -163,6 +206,11 @@ export const updateAgreementInstallmentSchema = z
         message: "Informe a data efetiva do pagamento",
       });
     }
+    if (value.paid === true) {
+      const error = futurePaymentError(value.paidAt);
+      if (error)
+        ctx.addIssue({ code: "custom", path: ["paidAt"], message: error });
+    }
     if (value.paid && value.canceled) {
       ctx.addIssue({
         code: "custom",
@@ -170,6 +218,27 @@ export const updateAgreementInstallmentSchema = z
         message: "Uma parcela paga não pode ser cancelada",
       });
     }
+  });
+
+/** Baixa do repasse ao parceiro na parcela (POST .../parcelas/[id]/repasses).
+ * Sem `amount`, usa todo o saldo devido ao parceiro naquela parcela. */
+export const installmentPartnerPayoutSchema = z
+  .object({
+    partnerId: requiredId("Selecione o parceiro"),
+    amount: money.optional(),
+    paidAt: date,
+    paymentMethod: z.preprocess(
+      emptyToUndefined,
+      z.enum(PAYMENT_METHODS).optional(),
+    ),
+    notes: optionalText(2000),
+    confirm: confirmField,
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const error = futurePaymentError(value.paidAt);
+    if (error)
+      ctx.addIssue({ code: "custom", path: ["paidAt"], message: error });
   });
 
 export const cancelAgreementSchema = z.object({
@@ -184,4 +253,7 @@ export type AgreementCreateInput = z.infer<typeof createAgreementSchema>;
 export type AgreementUpdateInput = z.infer<typeof updateAgreementSchema>;
 export type AgreementInstallmentUpdateInput = z.infer<
   typeof updateAgreementInstallmentSchema
+>;
+export type InstallmentPartnerPayoutInput = z.infer<
+  typeof installmentPartnerPayoutSchema
 >;

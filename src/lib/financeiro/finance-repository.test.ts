@@ -7,16 +7,19 @@ const financialEntry = vi.hoisted(() => ({
   create: vi.fn(),
   deleteMany: vi.fn(),
   count: vi.fn(),
+  // Referência de coluna (pagamento parcial compara paidAmount x amount).
+  fields: { amount: "FinancialEntry.amount" },
 }));
 const client = vi.hoisted(() => ({ findFirst: vi.fn() }));
 const process = vi.hoisted(() => ({ findFirst: vi.fn() }));
+const lawyer = vi.hoisted(() => ({ findMany: vi.fn().mockResolvedValue([]) }));
 const agreementInstallment = vi.hoisted(() => ({ count: vi.fn() }));
 const financialRecurrence = vi.hoisted(() => ({ findFirst: vi.fn() }));
 // $transaction real o bastante para os testes: roda o callback passando um
 // `tx` com os mesmos mocks (equivalente ao comportamento real do Prisma).
 const $transaction = vi.hoisted(() =>
   vi.fn(async (cb: (tx: unknown) => unknown) =>
-    cb({ financialEntry, client, process }),
+    cb({ financialEntry, client, process, lawyer }),
   ),
 );
 
@@ -25,6 +28,7 @@ vi.mock("@/lib/prisma", () => ({
     financialEntry,
     client,
     process,
+    lawyer,
     agreementInstallment,
     financialRecurrence,
     $transaction,
@@ -55,6 +59,7 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
       ]) // receitasPagas
       .mockResolvedValueOnce([{ amount: 200, agreementInstallment: null }]) // receitasAbertas
       .mockResolvedValueOnce([]) // despesasPagas
+      .mockResolvedValueOnce([]) // despesasAbertas (a pagar)
       .mockResolvedValueOnce([
         // periodo (carteira inteira, sem from/to): mesmas duas receitas,
         // agora com paidAt/dueDate — é a fonte do bloco "previsto do período".
@@ -74,7 +79,6 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
         },
       ]) // periodo — receitas
       .mockResolvedValueOnce([]); // periodo — despesas
-    financialEntry.aggregate.mockResolvedValueOnce({ _sum: { amount: 0 } }); // aPagar
 
     await expect(computeSummary(TENANT)).resolves.toEqual({
       aReceber: 200,
@@ -87,6 +91,8 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
         parceiros: 0,
         previsto: 700,
         recebido: 500,
+        brutoRecebido: 500,
+        parceirosRecebido: 0,
         aReceber: 200,
         atrasado: 0,
         despesas: 0,
@@ -118,6 +124,7 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
         },
       ])
       .mockResolvedValueOnce([]) // despesasPagas
+      .mockResolvedValueOnce([]) // despesasAbertas (a pagar)
       .mockResolvedValueOnce([
         // periodo: mesma parcela paga (feeAmount 9k) + a mesma parcela em
         // aberto (feeAmount 9k + sucumbência 1k) — nunca o bruto de R$30k.
@@ -140,7 +147,6 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
         },
       ]) // periodo — receitas
       .mockResolvedValueOnce([]); // periodo — despesas
-    financialEntry.aggregate.mockResolvedValueOnce({ _sum: { amount: 0 } });
 
     await expect(computeSummary(TENANT)).resolves.toEqual({
       aReceber: 10_000,
@@ -153,6 +159,8 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
         parceiros: 0,
         previsto: 19_000,
         recebido: 9_000,
+        brutoRecebido: 9_000,
+        parceirosRecebido: 0,
         aReceber: 10_000,
         atrasado: 0,
         despesas: 0,
@@ -161,6 +169,47 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
         from: null,
         to: null,
       },
+    });
+  });
+
+  it("item 12: card Recebido — bruto, parte dos parceiros e líquido, proporcional no parcial", async () => {
+    // Parcela de R$ 2.000 (honorários 2.000), parceiro 50%; R$ 500 recebidos.
+    const withPartner = {
+      amount: 2000,
+      paidAmount: 500,
+      paidAt: new Date("2026-10-01T12:00:00-03:00"),
+      dueDate: new Date("2026-09-25T12:00:00-03:00"),
+      agreementInstallment: {
+        feeAmount: 2000,
+        succumbencyFeeAmount: 0,
+        agreement: {
+          process: {
+            partnerLawyers: [
+              {
+                participationType: "percentual_contratual",
+                percentage: 50,
+                includeSuccumbency: true,
+              },
+            ],
+          },
+        },
+      },
+    };
+    financialEntry.findMany
+      .mockResolvedValueOnce([withPartner]) // receitasPagas
+      .mockResolvedValueOnce([withPartner]) // receitasAbertas (saldo do parcial)
+      .mockResolvedValueOnce([]) // despesasPagas
+      .mockResolvedValueOnce([]) // despesasAbertas
+      .mockResolvedValueOnce([withPartner]) // periodo — receitas
+      .mockResolvedValueOnce([]); // periodo — despesas
+
+    const summary = await computeSummary(TENANT);
+    expect(summary.recebido).toBe(250);
+    expect(summary.aReceber).toBe(750);
+    expect(summary.periodo).toMatchObject({
+      brutoRecebido: 500,
+      parceirosRecebido: 250,
+      recebido: 250,
     });
   });
 
@@ -183,16 +232,10 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
 
     await computeSummary(TENANT);
 
-    expect(financialEntry.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ tenantId: TENANT }),
-      }),
-    );
-    expect(financialEntry.aggregate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ tenantId: TENANT }),
-      }),
-    );
+    expect(financialEntry.findMany.mock.calls.length).toBeGreaterThan(0);
+    for (const [args] of financialEntry.findMany.mock.calls) {
+      expect(args.where).toMatchObject({ tenantId: TENANT });
+    }
   });
 });
 
@@ -317,6 +360,127 @@ describe("createEntries — cliente opcional para despesa (Épico 01)", () => {
   });
 });
 
+describe("createEntries — avisos que pedem confirmação (itens 1, 3 e 5)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    lawyer.findMany.mockResolvedValue([]);
+  });
+
+  const createdRow = {
+    id: 1,
+    type: "despesa",
+    description: "x",
+    amount: 1000,
+    dueDate: new Date("2026-10-05T15:00:00.000Z"),
+    paidAt: null,
+    paidAmount: null,
+    canceledAt: null,
+    installmentNumber: 1,
+    installmentTotal: 1,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    client: null,
+    process: null,
+  };
+
+  it("item 1: despesa que cita parceiro pede confirmação; confirmada, grava", async () => {
+    lawyer.findMany.mockResolvedValue([{ id: 4, name: "Juliano Ferreira" }]);
+    const input = {
+      type: "despesa",
+      description: "Repasse Juliano — acordo Harrisson",
+      amount: 1000,
+      dueDate: "2026-10-05",
+    } as EntryCreateInput;
+
+    await expect(createEntries(input, TENANT)).rejects.toMatchObject({
+      status: 409,
+      payload: { warnings: [{ code: "PARTNER_NAME" }] },
+    });
+    expect(financialEntry.create).not.toHaveBeenCalled();
+
+    financialEntry.create.mockResolvedValueOnce(createdRow);
+    await createEntries({ ...input, confirm: ["PARTNER_NAME"] }, TENANT);
+    expect(financialEntry.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("item 3: parcelamento igual do mesmo cliente nos mesmos meses pede confirmação", async () => {
+    client.findFirst.mockResolvedValue({ id: 1 });
+    financialEntry.findMany.mockResolvedValueOnce(
+      ["2025-12", "2026-01", "2026-02"].map((month) => ({
+        installmentGroupId: "milena-1",
+        description: "Honorários Milena",
+        amount: 800,
+        dueDate: new Date(`${month}-10T15:00:00.000Z`),
+      })),
+    );
+
+    await expect(
+      createEntries(
+        {
+          type: "receita",
+          clientId: 1,
+          description: "Honorários Milena",
+          amount: 2400,
+          dueDate: "2025-12-10",
+          installmentCount: 3,
+        } as EntryCreateInput,
+        TENANT,
+        9,
+        undefined,
+        { now: new Date("2026-10-08T15:00:00.000Z") },
+      ),
+    ).rejects.toMatchObject({
+      status: 409,
+      payload: { warnings: [{ code: "DUPLICATE_PLAN" }] },
+    });
+    expect(financialEntry.create).not.toHaveBeenCalled();
+  });
+
+  it("item 5: vencimento com ano fora da faixa pede confirmação", async () => {
+    await expect(
+      createEntries(
+        {
+          type: "despesa",
+          description: "Aluguel",
+          amount: 1000,
+          dueDate: "2062-10-05",
+        } as EntryCreateInput,
+        TENANT,
+        9,
+        undefined,
+        { now: new Date("2026-10-08T15:00:00.000Z") },
+      ),
+    ).rejects.toMatchObject({
+      status: 409,
+      payload: { warnings: [{ code: "DATE_RANGE" }] },
+    });
+  });
+
+  it("item 10: criar já parcial grava paidAt e paidAmount", async () => {
+    financialEntry.create.mockResolvedValueOnce(createdRow);
+    await createEntries(
+      {
+        type: "despesa",
+        description: "Aluguel",
+        amount: 1000,
+        dueDate: "2026-10-05",
+        status: "parcial",
+        paidAt: "2026-10-05",
+        paidAmount: 400,
+      } as EntryCreateInput,
+      TENANT,
+    );
+    expect(financialEntry.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          paidAmount: 400,
+          paidAt: expect.any(Date),
+        }),
+      }),
+    );
+  });
+});
+
 describe("deleteEntry — BUG-006 (nunca apaga lançamento pago, mesmo sob corrida)", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -332,7 +496,13 @@ describe("deleteEntry — BUG-006 (nunca apaga lançamento pago, mesmo sob corri
 
     await expect(deleteEntry(1, TENANT, 9)).resolves.toBeUndefined();
     expect(financialEntry.deleteMany).toHaveBeenCalledWith({
-      where: { id: 1, tenantId: TENANT, paidAt: null, recurrenceId: null },
+      where: {
+        id: 1,
+        tenantId: TENANT,
+        paidAt: null,
+        recurrenceId: null,
+        canceledPaidAt: null,
+      },
     });
   });
 

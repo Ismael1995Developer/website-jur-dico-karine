@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Plus, Trash2, HandCoins } from "lucide-react";
+import { Loader2, Plus, Trash2, HandCoins, Pencil } from "lucide-react";
 import { EntityCombobox, type ComboboxOption } from "./agenda/EntityCombobox";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
 import { Select } from "@/components/ui/Select";
 import { formatBRL } from "@/lib/financeiro/labels";
 import type {
+  LawyerDTO,
   ParticipationType,
   PartnerFinancialSummary,
   ProcessPartnerLawyerDTO,
@@ -17,19 +18,37 @@ import { BrDateInput } from "@/components/ui/BrDateInput";
 const inputClass =
   "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
 
+type LawyerDefaults = Pick<
+  LawyerDTO,
+  "defaultPercentage" | "defaultIncludeSuccumbency"
+>;
+
+/** Padrões do cadastro de cada advogado buscado, para pré-preencher o
+ * vínculo ao selecioná-lo. */
+const lawyerDefaults = new Map<number, LawyerDefaults>();
+
 async function fetchLawyerOptions(q: string): Promise<ComboboxOption[]> {
   const res = await fetch(
     `/api/painel/advogados-parceiros?q=${encodeURIComponent(q)}`,
   );
   if (!res.ok) return [];
   const data = await res.json();
-  return (data.lawyers ?? []).map(
-    (l: { id: number; name: string; oab?: string | null }) => ({
+  return (data.lawyers ?? []).map((l: LawyerDTO) => {
+    lawyerDefaults.set(l.id, {
+      defaultPercentage: l.defaultPercentage,
+      defaultIncludeSuccumbency: l.defaultIncludeSuccumbency,
+    });
+    return {
       id: l.id,
       label: l.name,
-      sublabel: l.oab ? `OAB ${l.oab}` : null,
-    }),
-  );
+      sublabel: [
+        l.oab ? `OAB ${l.oab}` : null,
+        l.defaultPercentage != null ? `padrão ${l.defaultPercentage}%` : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  });
 }
 
 export default function ProcessoParceiros({
@@ -46,10 +65,13 @@ export default function ProcessoParceiros({
   const [participationType, setParticipationType] = useState<ParticipationType>(
     "percentual_contratual",
   );
-  const [percentage, setPercentage] = useState("20");
+  const [percentage, setPercentage] = useState("");
   const [fixedAmount, setFixedAmount] = useState(0);
-  const [includeSuccumbency, setIncludeSuccumbency] = useState(false);
+  const [includeSuccumbency, setIncludeSuccumbency] = useState(true);
   const [notes, setNotes] = useState("");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editPercentage, setEditPercentage] = useState("");
+  const [editIncludeSuccumbency, setEditIncludeSuccumbency] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [payoutFor, setPayoutFor] = useState<ProcessPartnerLawyerDTO | null>(
@@ -70,6 +92,55 @@ export default function ProcessoParceiros({
 
   useEffect(load, [processId]);
 
+  function selectLawyer(option: ComboboxOption | null) {
+    setLawyer(option);
+    const defaults = option ? lawyerDefaults.get(option.id) : undefined;
+    if (!defaults) return;
+    setPercentage(
+      defaults.defaultPercentage != null
+        ? String(defaults.defaultPercentage)
+        : "",
+    );
+    setIncludeSuccumbency(defaults.defaultIncludeSuccumbency);
+  }
+
+  function startEdit(partner: ProcessPartnerLawyerDTO) {
+    setEditingId(partner.id);
+    setEditPercentage(
+      partner.percentage != null ? String(partner.percentage) : "",
+    );
+    setEditIncludeSuccumbency(partner.includeSuccumbency);
+  }
+
+  async function saveEdit(partner: ProcessPartnerLawyerDTO) {
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `/api/painel/processos/${processId}/parceiros/${partner.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...(partner.participationType !== "fixo" && editPercentage
+              ? { percentage: Number(editPercentage) }
+              : {}),
+            includeSuccumbency: editIncludeSuccumbency,
+          }),
+        },
+      );
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Não foi possível salvar");
+      }
+      setEditingId(null);
+      load();
+    } catch (cause) {
+      alert(cause instanceof Error ? cause.message : "Erro ao salvar");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function add() {
     if (!lawyer) {
       setError("Selecione o advogado parceiro");
@@ -84,7 +155,11 @@ export default function ProcessoParceiros({
         body: JSON.stringify({
           lawyerId: lawyer.id,
           participationType,
-          percentage: participationType !== "fixo" ? percentage : undefined,
+          // Vazio => o servidor usa o percentual padrão do advogado.
+          percentage:
+            participationType !== "fixo" && percentage
+              ? Number(percentage)
+              : undefined,
           fixedAmount: participationType === "fixo" ? fixedAmount : undefined,
           includeSuccumbency,
           notes: notes || undefined,
@@ -205,7 +280,7 @@ export default function ProcessoParceiros({
             </span>
             <EntityCombobox
               value={lawyer}
-              onChange={setLawyer}
+              onChange={selectLawyer}
               fetchOptions={fetchLawyerOptions}
               placeholder="Buscar por nome ou OAB"
             />
@@ -246,6 +321,7 @@ export default function ProcessoParceiros({
                   max={100}
                   value={percentage}
                   onChange={(e) => setPercentage(e.target.value)}
+                  placeholder="Padrão do advogado"
                   className={inputClass}
                 />
               </label>
@@ -302,12 +378,65 @@ export default function ProcessoParceiros({
                   {partner.participationType === "fixo"
                     ? ` — ${formatBRL(partner.fixedAmount ?? 0)}`
                     : ` — ${partner.percentage}%`}
+                  {partner.includeSuccumbency
+                    ? " · com sucumbência"
+                    : " · sem sucumbência"}
                   {" · previsto "}
                   {formatBRL(partner.estimatedShare)}
                   {partner.paidOut > 0 &&
                     ` · repassado ${formatBRL(partner.paidOut)}`}
                 </p>
+                {editingId === partner.id && (
+                  <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg bg-gray-50 p-2">
+                    {partner.participationType !== "fixo" && (
+                      <label className="flex items-center gap-1 text-xs text-gray-600">
+                        Percentual
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step="0.01"
+                          value={editPercentage}
+                          onChange={(e) => setEditPercentage(e.target.value)}
+                          className="w-20 rounded border border-gray-200 px-2 py-1 text-sm"
+                        />
+                        %
+                      </label>
+                    )}
+                    <label className="flex items-center gap-1 text-xs text-gray-600">
+                      <input
+                        type="checkbox"
+                        checked={editIncludeSuccumbency}
+                        onChange={(e) =>
+                          setEditIncludeSuccumbency(e.target.checked)
+                        }
+                        className="rounded border-gray-300"
+                      />
+                      Incluir sucumbência
+                    </label>
+                    <button
+                      onClick={() => saveEdit(partner)}
+                      disabled={busy}
+                      className="rounded bg-primary px-2 py-1 text-xs font-medium text-white disabled:opacity-50"
+                    >
+                      Salvar
+                    </button>
+                    <button
+                      onClick={() => setEditingId(null)}
+                      className="text-xs text-gray-500 hover:underline"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                )}
               </div>
+              <button
+                onClick={() => startEdit(partner)}
+                title="Editar percentual e sucumbência"
+                className="shrink-0 text-gray-300 hover:text-primary"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
               <button
                 onClick={() => openPayout(partner)}
                 title="Registrar repasse"

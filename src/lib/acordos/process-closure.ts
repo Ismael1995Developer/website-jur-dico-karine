@@ -17,6 +17,7 @@
 
 import type { Prisma } from "@prisma/client";
 import { recordAudit } from "@/lib/audit";
+import { isPartialPayment } from "@/lib/financeiro/entry-status";
 import {
   computeAgreementAggregateStatus,
   computeAgreementStatus,
@@ -53,7 +54,13 @@ export async function closeProcessIfAgreementsSettled(
       installments: {
         select: {
           financialEntry: {
-            select: { dueDate: true, paidAt: true, canceledAt: true },
+            select: {
+              dueDate: true,
+              paidAt: true,
+              canceledAt: true,
+              amount: true,
+              paidAmount: true,
+            },
           },
         },
       },
@@ -61,15 +68,19 @@ export async function closeProcessIfAgreementsSettled(
   });
   if (agreements.length === 0) return false;
 
+  // Parcela paga em parte ainda tem saldo: não conta como quitada.
   const statuses = agreements.map((agreement) =>
     computeAgreementAggregateStatus(
-      agreement.installments.map((installment) =>
-        computeAgreementStatus(
-          installment.financialEntry.dueDate,
-          installment.financialEntry.paidAt,
-          installment.financialEntry.canceledAt,
-          now,
-        ),
+      agreement.installments.map(({ financialEntry: entry }) =>
+        !entry.canceledAt &&
+        isPartialPayment(entry.amount, entry.paidAt, entry.paidAmount)
+          ? "pendente"
+          : computeAgreementStatus(
+              entry.dueDate,
+              entry.paidAt,
+              entry.canceledAt,
+              now,
+            ),
       ),
     ),
   );

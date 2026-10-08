@@ -74,7 +74,19 @@ export function OverviewCards({
         value={formatBRL(realized.revenue)}
         valueClassName="text-emerald-700"
       >
-        <p className="text-gray-500">Recebido no período (data de pagamento)</p>
+        <p className="text-gray-500">
+          Líquido do escritório recebido no período (data de pagamento)
+        </p>
+        <dl className="grid grid-cols-[1fr_auto] gap-x-2 text-gray-600">
+          <dt>Bruto recebido</dt>
+          <dd className="text-right tabular-nums">
+            {formatBRL(realized.grossRevenue)}
+          </dd>
+          <dt>Parte dos parceiros</dt>
+          <dd className="text-right tabular-nums">
+            − {formatBRL(realized.partnerShare)}
+          </dd>
+        </dl>
         {previousPeriod &&
           hasComparison(realized.revenue, previousPeriod.revenue) && (
             <ChangeLine

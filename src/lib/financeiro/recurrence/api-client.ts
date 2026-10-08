@@ -12,6 +12,7 @@
  */
 
 import type { RecurrenceStatus } from "./rules";
+import type { RecurrenceApplyTo } from "./validation";
 import type {
   RecurrenceDTO,
   RecurrenceDetailDTO,
@@ -235,6 +236,7 @@ export async function submitRecurrenceUpdate(
   original: RecurrenceDTO,
   structuralEditable: boolean,
   fetcher: Fetcher = defaultFetcher,
+  applyTo: RecurrenceApplyTo = "future",
 ): Promise<SubmitResult> {
   const validated = validateUpdate(values, original, structuralEditable);
   if (!validated.ok) {
@@ -244,7 +246,11 @@ export async function submitRecurrenceUpdate(
       fieldErrors: validated.errors,
     };
   }
-  const result = await updateRecurrence(original.id, validated.data, fetcher);
+  const result = await updateRecurrence(
+    original.id,
+    applyTo === "future" ? validated.data : { ...validated.data, applyTo },
+    fetcher,
+  );
   return result.ok
     ? { ok: true, id: result.data.recurrence.id }
     : { ok: false, message: result.message, fieldErrors: result.fieldErrors };

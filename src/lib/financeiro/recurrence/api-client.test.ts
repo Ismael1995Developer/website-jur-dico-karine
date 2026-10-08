@@ -113,6 +113,43 @@ describe("submitRecurrenceUpdate", () => {
     expect(init?.method).toBe("PATCH");
     expect(JSON.parse(String(init?.body))).toEqual({ amount: 120 });
   });
+
+  it("item 8: 'aplicar também ao mês atual' envia applyTo; o padrão (só futuros) não envia", async () => {
+    const original = {
+      id: 7,
+      description: "Pró-labore",
+      amount: 3000,
+      category: "pro_labore",
+      paymentMethod: null,
+      notes: null,
+      frequency: "MONTHLY",
+      interval: 1,
+      startDate: "2026-01-05",
+      endDate: null,
+      dueDay: 5,
+      counts: { total: 12, open: 12, paid: 0, canceled: 0 },
+    } as unknown as RecurrenceDTO;
+    const values = { ...formValuesFrom(original), amount: "3.500,00" };
+
+    const current = reply(200, { recurrence: { id: 7 } });
+    await submitRecurrenceUpdate(
+      values,
+      original,
+      false,
+      current,
+      "current_and_future",
+    );
+    expect(JSON.parse(String(current.mock.calls[0][1]?.body))).toEqual({
+      amount: 3500,
+      applyTo: "current_and_future",
+    });
+
+    const futureOnly = reply(200, { recurrence: { id: 7 } });
+    await submitRecurrenceUpdate(values, original, false, futureOnly);
+    expect(JSON.parse(String(futureOnly.mock.calls[0][1]?.body))).toEqual({
+      amount: 3500,
+    });
+  });
 });
 
 describe("ações e leitura", () => {

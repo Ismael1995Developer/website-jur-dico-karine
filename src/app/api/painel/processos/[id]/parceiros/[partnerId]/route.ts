@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTenantPermission } from "@/lib/tenant/context";
-import { handleApiError, parsePositiveId } from "@/lib/api";
+import {
+  handleApiError,
+  invalidInputResponse,
+  parsePositiveId,
+} from "@/lib/api";
 import {
   deletePartnerLawyer,
   updatePartnerLawyer,
@@ -18,13 +22,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const values = await params;
     const processId = parsePositiveId(values.id, "Processo");
     const partnerId = parsePositiveId(values.partnerId, "Advogado parceiro");
-    const parsed = updatePartnerLawyerSchema.safeParse(await req.json());
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Dados inválidos", issues: parsed.error.issues },
-        { status: 400 },
-      );
-    }
+    const parsed = updatePartnerLawyerSchema.safeParse(
+      await req.json().catch(() => undefined),
+    );
+    if (!parsed.success) return invalidInputResponse(parsed.error);
     const partner = await updatePartnerLawyer(
       processId,
       partnerId,

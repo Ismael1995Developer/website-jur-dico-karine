@@ -70,7 +70,8 @@ import {
 } from "./validation";
 
 type Tx = Prisma.TransactionClient;
-type Options = { now?: Date };
+/** `horizonMonths`: horizonte de geração (padrão M+12). */
+type Options = { now?: Date; horizonMonths?: number };
 
 /** Postgres em Docker (Windows) passa do timeout padrão de 5 s com folga. */
 const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 };
@@ -197,12 +198,14 @@ async function materialize(
   tx: Tx,
   rule: FinancialRecurrence,
   now: Date,
+  horizonMonths?: number,
 ): Promise<number> {
   if (rule.status !== "ATIVA") return 0;
   const occurrences = plannedOccurrences(
     scheduleOf(rule),
     keyOf(rule.generateFrom),
     saoPauloDateKey(now),
+    horizonMonths,
   );
   if (occurrences.length === 0) return 0;
   const { count } = await tx.financialEntry.createMany({
@@ -255,11 +258,17 @@ const isPauseCanceled = (row: OccurrenceRow) =>
 /** Futura, não paga e "em aberto para a regra": não cancelada, ou cancelada
  * AUTOMATICAMENTE pela pausa (volta na reativação — então recebe as edições
  * da regra). Cancelamento manual nunca é elegível. */
-function isEligibleFuture(row: OccurrenceRow, currentPeriod: string): boolean {
+function isEligibleFuture(
+  row: OccurrenceRow,
+  currentPeriod: string,
+  includeCurrent = false,
+): boolean {
+  const period = row.recurrencePeriod ?? "";
   return (
     !row.paidAt &&
     (!row.canceledAt || isPauseCanceled(row)) &&
-    isFuturePeriod(row.recurrencePeriod ?? "", currentPeriod)
+    (isFuturePeriod(period, currentPeriod) ||
+      (includeCurrent && period === currentPeriod))
   );
 }
 
@@ -467,7 +476,7 @@ export async function createFinancialRecurrence(
           createdById: input.actorId,
         },
       });
-      const generated = await materialize(tx, rule, now);
+      const generated = await materialize(tx, rule, now, options.horizonMonths);
       await recordAudit(
         {
           actorId: input.actorId,
@@ -517,7 +526,8 @@ export async function syncFinancialRecurrences(
         orderBy: { id: "asc" },
       });
       let created = 0;
-      for (const rule of rules) created += await materialize(tx, rule, now);
+      for (const rule of rules)
+        created += await materialize(tx, rule, now, options.horizonMonths);
       return { recurrences: rules.length, created };
     },
     TX_OPTIONS,
@@ -529,8 +539,9 @@ export async function syncFinancialRecurrences(
  * pagamento, observações) e o dia de vencimento propagam para as ocorrências
  * FUTURAS elegíveis (não pagas, não canceladas pelo usuário) — campo a campo,
  * só onde a ocorrência ainda tem o valor ANTIGO da regra: o que foi
- * personalizado no lançamento é preservado. Pagas, canceladas manualmente,
- * período atual e passados nunca mudam.
+ * personalizado no lançamento é preservado. Pagas, canceladas manualmente e
+ * passados nunca mudam; o período atual só muda com
+ * `applyTo: "current_and_future"`.
  * Frequência/intervalo/início só mudam enquanto a regra não gerou nada.
  */
 export async function updateFinancialRecurrence(
@@ -594,8 +605,9 @@ export async function updateFinancialRecurrence(
       };
 
       const currentPeriod = recurrencePeriodOf(frequency, todayKey);
+      const includeCurrent = patch.applyTo === "current_and_future";
       const eligible = rows.filter((row) =>
-        isEligibleFuture(row, currentPeriod),
+        isEligibleFuture(row, currentPeriod, includeCurrent),
       );
       const eligibleIds = eligible.map((row) => row.id);
       const propagated: Record<string, number> = {};
@@ -696,7 +708,9 @@ export async function updateFinancialRecurrence(
         },
       });
       // Âncora nova pode cair dentro do horizonte: materializa agora.
-      const generated = structural ? await materialize(tx, updated, now) : 0;
+      const generated = structural
+        ? await materialize(tx, updated, now, options.horizonMonths)
+        : 0;
 
       await recordAudit(
         {
@@ -707,6 +721,7 @@ export async function updateFinancialRecurrence(
           entityId: rule.id,
           changes: {
             changes,
+            applyTo: patch.applyTo ?? "future",
             propagated,
             generated,
           } as Prisma.InputJsonObject,
@@ -842,7 +857,12 @@ export async function resumeFinancialRecurrence(
           ),
         },
       });
-      const generated = await materialize(tx, updated, now);
+      const generated = await materialize(
+        tx,
+        updated,
+        now,
+        options.horizonMonths,
+      );
       await recordAudit(
         {
           actorId: input.actorId,
