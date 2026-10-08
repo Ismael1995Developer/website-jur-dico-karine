@@ -3,19 +3,19 @@
  * e 292 em "CORRESPONDENTE/CONSULTA", id 102) porque a chave de agente não
  * enxergava os clientes.
  *
- * Dry-run (padrão): lista as receitas do cliente de origem.
+ * Dry-run (padrão): lista os lançamentos do cliente de origem.
  *   npx tsx prisma/data-fixes/financeiro/revincular-cliente.ts --tenant=<id>
  *     [--origem=102]
  *
  * Aplicar — move só os lançamentos listados, cada um para um cliente do
- * mesmo tenant ou para "cliente a vincular" (sem cliente):
- *   ... --apply --map=290:<clienteId>,291:<clienteId>,292:pendente
+ * mesmo tenant:
+ *   ... --apply --map=290:<clienteId>,291:<clienteId>,292:<clienteId>
  *     [--processos=290:<processoId>]
  *
  * O processo do lançamento é limpo (era do cliente antigo), salvo quando
  * `--processos` indica um processo DO cliente novo. Parcela de acordo nunca
  * é movida por aqui (o cliente dela é o do acordo). O cliente de origem não
- * é apagado: depois de vazio, exclua/arquive pela API se for o caso.
+ * é apagado nem arquivado.
  */
 
 import {
@@ -31,33 +31,24 @@ import {
 const SCRIPT = "revincular-cliente";
 const DEFAULT_SOURCE = 102;
 
-type Target = number | "pendente";
-
-function parsePairs(
-  args: ScriptArgs,
-  name: string,
-  allowPending: boolean,
-): Map<number, Target> {
-  const pairs = new Map<number, Target>();
+function parsePairs(args: ScriptArgs, name: string): Map<number, number> {
+  const pairs = new Map<number, number>();
   for (const raw of (args.get(name) ?? "").split(",")) {
     if (!raw.trim()) continue;
-    const [entry, target] = raw.split(":").map((value) => value.trim());
-    const entryId = Number(entry);
-    const targetValue =
-      allowPending && target === "pendente" ? "pendente" : Number(target);
+    const [left, right] = raw.split(":").map((value) => Number(value.trim()));
     if (
-      !Number.isInteger(entryId) ||
-      entryId <= 0 ||
-      (targetValue !== "pendente" &&
-        (!Number.isInteger(targetValue) || targetValue <= 0))
+      !Number.isInteger(left) ||
+      left <= 0 ||
+      !Number.isInteger(right) ||
+      right <= 0
     )
       throw new Error(`--${name}: par inválido "${raw}" (use id:destino).`);
-    pairs.set(entryId, targetValue);
+    pairs.set(left, right);
   }
   return pairs;
 }
 
-runScript("Revincular receitas do cliente genérico", async (args) => {
+runScript("Revincular lançamentos do cliente genérico", async (args) => {
   const sourceId = Number(args.get("origem") ?? DEFAULT_SOURCE);
   const source = await prisma.client.findFirst({
     where: { id: sourceId, ...tenantWhere(args) },
@@ -95,14 +86,14 @@ runScript("Revincular receitas do cliente genérico", async (args) => {
   );
 
   if (!args.apply) return;
-  const map = parsePairs(args, "map", true);
+  const map = parsePairs(args, "map");
   if (map.size === 0)
     throw new Error(
-      "--apply exige --map=lancamento:cliente (ou :pendente) — revise o dry-run antes.",
+      "--apply exige --map=lancamento:cliente — revise o dry-run antes.",
     );
-  const processMap = parsePairs(args, "processos", false);
+  const processMap = parsePairs(args, "processos");
 
-  for (const [entryId, target] of map) {
+  for (const [entryId, clientId] of map) {
     const entry = entries.find((item) => item.id === entryId);
     if (!entry)
       throw new Error(
@@ -112,29 +103,18 @@ runScript("Revincular receitas do cliente genérico", async (args) => {
       throw new Error(
         `Lançamento ${entryId} é parcela de acordo — mude o cliente pelo acordo.`,
       );
-    if (target === "pendente" && entry.type !== "receita")
+    const client = await prisma.client.findFirst({
+      where: { id: clientId, tenantId: source.tenantId },
+      select: { id: true },
+    });
+    if (!client)
       throw new Error(
-        `Lançamento ${entryId} é ${entry.type}: "a vincular" vale só para receita.`,
+        `Cliente ${clientId} não encontrado no tenant do lançamento ${entryId}.`,
       );
-    const clientId = target === "pendente" ? null : target;
-    if (clientId !== null) {
-      const client = await prisma.client.findFirst({
-        where: { id: clientId, tenantId: source.tenantId },
-        select: { id: true },
-      });
-      if (!client)
-        throw new Error(
-          `Cliente ${clientId} não encontrado no tenant do lançamento ${entryId}.`,
-        );
-    }
-    const processId = processMap.get(entryId);
-    if (processId !== undefined) {
-      if (clientId === null)
-        throw new Error(
-          `Lançamento ${entryId}: processo exige cliente (não use com "pendente").`,
-        );
+    const processId = processMap.get(entryId) ?? null;
+    if (processId !== null) {
       const process = await prisma.process.findFirst({
-        where: { id: processId as number, clientId, tenantId: source.tenantId },
+        where: { id: processId, clientId, tenantId: source.tenantId },
         select: { id: true },
       });
       if (!process)
@@ -142,12 +122,11 @@ runScript("Revincular receitas do cliente genérico", async (args) => {
           `Processo ${processId} não pertence ao cliente ${clientId}.`,
         );
     }
-    const nextProcessId = (processId as number | undefined) ?? null;
 
     await prisma.$transaction(async (tx) => {
       const { count } = await tx.financialEntry.updateMany({
         where: { id: entryId, clientId: source.id, tenantId: source.tenantId },
-        data: { clientId, processId: nextProcessId },
+        data: { clientId, processId },
       });
       if (count !== 1)
         throw new Error(
@@ -159,11 +138,11 @@ runScript("Revincular receitas do cliente genérico", async (args) => {
         entityId: entryId,
         script: SCRIPT,
         before: { clientId: source.id, processId: entry.processId },
-        after: { clientId, processId: nextProcessId },
+        after: { clientId, processId },
       });
     });
     console.log(
-      `OK: #${entryId} → ${clientId === null ? "cliente a vincular" : `cliente ${clientId}`}${nextProcessId ? ` (processo ${nextProcessId})` : ""}.`,
+      `OK: #${entryId} → cliente ${clientId}${processId ? ` (processo ${processId})` : ""}.`,
     );
   }
 });

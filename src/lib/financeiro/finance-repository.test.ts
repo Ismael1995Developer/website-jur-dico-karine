@@ -5,7 +5,6 @@ const financialEntry = vi.hoisted(() => ({
   findMany: vi.fn(),
   findFirst: vi.fn(),
   create: vi.fn(),
-  update: vi.fn(),
   deleteMany: vi.fn(),
   count: vi.fn(),
   // Referência de coluna (pagamento parcial compara paidAmount x amount).
@@ -45,14 +44,8 @@ import {
   deleteEntry,
   deleteTitle,
   getEntry,
-  listEntries,
-  updateEntry,
 } from "./finance-repository";
-import {
-  createEntrySchema,
-  listEntriesQuerySchema,
-  type EntryCreateInput,
-} from "./validation";
+import type { EntryCreateInput } from "./validation";
 
 const TENANT = "karine";
 
@@ -667,147 +660,5 @@ describe("getEntry — origem de despesa recorrente (F3, só leitura)", () => {
     const result = await getEntry(101, TENANT);
     expect(result?.recurrence).toBeNull();
     expect(financialRecurrence.findFirst).not.toHaveBeenCalled();
-  });
-});
-
-describe("receita com cliente a vincular (item 14)", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  const pendingRow = {
-    id: 290,
-    type: "receita",
-    description: "Honorários — consulta",
-    amount: 800,
-    dueDate: new Date("2026-10-05T12:00:00-03:00"),
-    paidAt: null,
-    paidAmount: null,
-    canceledAt: null,
-    canceledPaidAt: null,
-    canceledPaidAmount: null,
-    cancelReason: null,
-    category: "honorarios_contratuais",
-    paymentMethod: null,
-    notes: null,
-    clientId: null,
-    processId: null,
-    installmentGroupId: null,
-    installmentNumber: 1,
-    installmentTotal: 1,
-    partnerLawyerId: null,
-    createdById: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    client: null,
-    process: null,
-  };
-
-  it("schema: receita sem cliente só com clientPending explícito", () => {
-    const base = {
-      type: "receita",
-      description: "Honorários — consulta",
-      amount: 800,
-      dueDate: "2026-10-05",
-    };
-    expect(createEntrySchema.safeParse(base).success).toBe(false);
-    expect(
-      createEntrySchema.safeParse({ ...base, clientPending: true }).success,
-    ).toBe(true);
-    expect(
-      createEntrySchema.safeParse({ ...base, clientPending: true, clientId: 3 })
-        .success,
-    ).toBe(false);
-    expect(
-      createEntrySchema.safeParse({
-        ...base,
-        type: "despesa",
-        clientPending: true,
-      }).success,
-    ).toBe(false);
-  });
-
-  it("cria sem cliente, sem gravar clientPending, e o DTO sai marcado", async () => {
-    financialEntry.create.mockResolvedValueOnce(pendingRow);
-    const parsed = createEntrySchema.parse({
-      type: "receita",
-      description: "Honorários — consulta",
-      amount: 800,
-      dueDate: "2026-10-05",
-      clientPending: true,
-    });
-    const [entry] = await createEntries(parsed, TENANT, 1, undefined, {
-      skipWarnings: true,
-    });
-    const data = financialEntry.create.mock.calls[0][0].data;
-    expect(data.clientId).toBeNull();
-    expect(data).not.toHaveProperty("clientPending");
-    expect(entry.clientPending).toBe(true);
-  });
-
-  it("filtro clientPending=true lista só receitas sem cliente", async () => {
-    financialEntry.count.mockResolvedValue(0);
-    financialEntry.findMany.mockResolvedValue([]);
-    financialEntry.aggregate.mockResolvedValue({ _sum: {} });
-    await listEntries(
-      listEntriesQuerySchema.parse({ clientPending: "true" }),
-      TENANT,
-    );
-    expect(financialEntry.count.mock.calls[0][0].where.AND).toContainEqual({
-      type: "receita",
-      clientId: null,
-    });
-  });
-
-  it("receita a vincular pode ser baixada sem cliente (antes: 'Vincule um cliente')", async () => {
-    financialEntry.findFirst.mockResolvedValueOnce({
-      ...pendingRow,
-      agreementInstallment: null,
-    });
-    financialEntry.update.mockResolvedValueOnce({
-      ...pendingRow,
-      paidAt: new Date("2026-10-06T12:00:00-03:00"),
-      paidAmount: 800,
-    });
-    const entry = await updateEntry(
-      290,
-      TENANT,
-      { paid: true, paidAt: "2026-10-06" },
-      1,
-    );
-    expect(entry.status).toBe("pago");
-    expect(entry.clientPending).toBe(true);
-  });
-
-  it("vincular depois: PATCH clientId confere o cliente no tenant e grava", async () => {
-    financialEntry.findFirst.mockResolvedValueOnce({
-      ...pendingRow,
-      agreementInstallment: null,
-    });
-    client.findFirst.mockResolvedValueOnce({ id: 55 });
-    financialEntry.update.mockResolvedValueOnce({
-      ...pendingRow,
-      clientId: 55,
-      client: { name: "Eudis" },
-    });
-    const entry = await updateEntry(290, TENANT, { clientId: 55 }, 1);
-    expect(client.findFirst).toHaveBeenCalledWith({
-      where: { id: 55, tenantId: TENANT },
-      select: { id: true },
-    });
-    expect(financialEntry.update.mock.calls[0][0].data).toMatchObject({
-      clientId: 55,
-    });
-    expect(entry.clientPending).toBe(false);
-  });
-
-  it("vincular a cliente de outro tenant: 404, nada gravado", async () => {
-    financialEntry.findFirst.mockResolvedValueOnce({
-      ...pendingRow,
-      agreementInstallment: null,
-    });
-    client.findFirst.mockResolvedValueOnce(null);
-    await expect(
-      updateEntry(290, TENANT, { clientId: 999 }, 1),
-    ).rejects.toMatchObject({ status: 404 });
-    expect(financialEntry.update).not.toHaveBeenCalled();
   });
 });

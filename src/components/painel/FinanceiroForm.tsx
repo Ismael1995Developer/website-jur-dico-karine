@@ -86,8 +86,6 @@ export default function FinanceiroForm({
   const [processes, setProcesses] = useState<ProcessOption[]>([]);
   const [processId, setProcessId] = useState("");
   const [parcelar, setParcelar] = useState(false);
-  // Receita sem cliente identificado ainda: "cliente a vincular".
-  const [clientPending, setClientPending] = useState(false);
 
   const type = watch("type");
   const amount = watch("amount");
@@ -123,7 +121,6 @@ export default function FinanceiroForm({
             setClientId(entry.clientId);
             setClientName(entry.clientName);
           }
-          setClientPending(Boolean(entry.clientPending));
           setProcessId(entry.processId ? String(entry.processId) : "");
         }
       } finally {
@@ -199,10 +196,9 @@ export default function FinanceiroForm({
     clearErrors();
     setSubmitError(null);
     setClientError(null);
-    // Receita precisa de cliente, salvo marcada "cliente a vincular";
-    // despesa administrativa não (Épico 01).
-    if (values.type === "receita" && !clientId && !clientPending) {
-      setClientError('Selecione o cliente ou marque "cliente a vincular".');
+    // Receita sempre precisa de cliente; despesa administrativa não (Épico 01).
+    if (values.type === "receita" && !clientId) {
+      setClientError("Selecione o cliente vinculado ao lançamento.");
       return;
     }
 
@@ -221,10 +217,6 @@ export default function FinanceiroForm({
       : {
           ...values,
           clientId: clientId ?? undefined,
-          clientPending:
-            values.type === "receita" && !clientId && clientPending
-              ? true
-              : undefined,
           processId: processId || undefined,
           installmentCount: parcelar ? values.installmentCount : undefined,
         };
@@ -382,26 +374,6 @@ export default function FinanceiroForm({
                 </ul>
               )}
             </div>
-          )}
-          {type === "receita" && !clientId && !isEdit && (
-            <label className="mt-2 flex items-center gap-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                checked={clientPending}
-                onChange={(e) => {
-                  setClientPending(e.target.checked);
-                  setClientError(null);
-                }}
-              />
-              Cliente ainda não identificado — lançar como &quot;cliente a
-              vincular&quot;
-            </label>
-          )}
-          {type === "receita" && !clientId && isEdit && clientPending && (
-            <p className="mt-1 text-xs text-amber-700">
-              Receita com cliente a vincular — busque e selecione o cliente para
-              vincular.
-            </p>
           )}
           {clientError && (
             <p className="mt-1 text-xs text-red-600">{clientError}</p>

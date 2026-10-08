@@ -47,7 +47,6 @@ export default function FinanceiroList() {
   const [type, setType] = useState("");
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
-  const [clientPending, setClientPending] = useState(false);
   // Período único da tela: comanda os indicadores, a tabela e a
   // Rentabilidade embutida. Antes eram dois seletores independentes (datas
   // aqui + período próprio da Rentabilidade logo abaixo), que podiam mostrar
@@ -82,7 +81,6 @@ export default function FinanceiroList() {
       initialStatus === "aberto"
     )
       setStatus(initialStatus);
-    if (params.get("clientPending") === "true") setClientPending(true);
     // Link externo com ?from/&to (ex.: vindo de um card) vira período
     // personalizado — o seletor mensal não tem como representar um intervalo
     // arbitrário.
@@ -105,7 +103,6 @@ export default function FinanceiroList() {
       if (type) params.set("type", type);
       if (status) params.set("status", status);
       if (q.trim()) params.set("q", q.trim());
-      if (clientPending) params.set("clientPending", "true");
       if (from) params.set("from", from);
       if (to) params.set("to", to);
       params.set("page", String(page));
@@ -116,7 +113,7 @@ export default function FinanceiroList() {
     } finally {
       setLoading(false);
     }
-  }, [type, status, q, clientPending, from, to, page]);
+  }, [type, status, q, from, to, page]);
 
   // Trocar de período recomeça na primeira página (senão a tela pode abrir
   // numa página que não existe mais no novo recorte).
@@ -429,18 +426,6 @@ export default function FinanceiroList() {
           <option value="cancelado">Cancelados</option>
         </FilterSelect>
 
-        <label className="flex items-center gap-2 text-sm text-gray-700">
-          <input
-            type="checkbox"
-            checked={clientPending}
-            onChange={(e) => {
-              setClientPending(e.target.checked);
-              setPage(1);
-            }}
-          />
-          Só cliente a vincular
-        </label>
-
         <div className="relative flex-1 min-w-[200px]">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -594,10 +579,7 @@ function renderRows({
 function ClienteVinculoCell({
   e,
 }: {
-  e: Pick<
-    EntryDTO,
-    "clientId" | "clientName" | "clientPending" | "id" | "type"
-  >;
+  e: Pick<EntryDTO, "clientId" | "clientName" | "id" | "type">;
 }) {
   if (e.clientId && e.clientName) {
     return (
@@ -606,16 +588,6 @@ function ClienteVinculoCell({
         className="font-medium text-primary-dark hover:underline"
       >
         {e.clientName}
-      </Link>
-    );
-  }
-  if (e.clientPending) {
-    return (
-      <Link
-        href={`/painel/financeiro/${e.id}/editar`}
-        className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-100"
-      >
-        Cliente a vincular
       </Link>
     );
   }

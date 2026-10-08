@@ -67,11 +67,6 @@ function refuseFuturePayment(paidAt: string | undefined, ctx: IssueCtx) {
   if (error) ctx.addIssue({ code: "custom", path: ["paidAt"], message: error });
 }
 
-export const CLIENT_REQUIRED_MESSAGE =
-  'Selecione o cliente — ou envie `clientPending: true` para lançar a receita como "cliente a vincular".';
-export const CLIENT_PENDING_MISUSE_MESSAGE =
-  '"Cliente a vincular" vale só para receita sem cliente informado.';
-
 export const createEntrySchema = z
   .object({
     type: z.enum(ENTRY_TYPES),
@@ -86,9 +81,6 @@ export const createEntrySchema = z
     /** Obrigatório só para receita — despesa administrativa (pró-labore,
      * aluguel, softwares…) não tem cliente vinculado (Épico 01). */
     clientId: optId,
-    /** Receita sem cliente só com marcação explícita: fica "cliente a
-     * vincular" (receita com `clientId` nulo) até um PATCH com `clientId`. */
-    clientPending: z.boolean().optional(),
     /** Só faz sentido junto de um cliente — validado no repositório. */
     processId: optId,
     notes: optStr(2000),
@@ -112,18 +104,11 @@ export const createEntrySchema = z
   })
   .strict()
   .superRefine((value, ctx) => {
-    if (value.type === "receita" && !value.clientId && !value.clientPending) {
+    if (value.type === "receita" && !value.clientId) {
       ctx.addIssue({
         code: "custom",
         path: ["clientId"],
-        message: CLIENT_REQUIRED_MESSAGE,
-      });
-    }
-    if (value.clientPending && (value.clientId || value.type !== "receita")) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["clientPending"],
-        message: CLIENT_PENDING_MISUSE_MESSAGE,
+        message: "Selecione o cliente",
       });
     }
     const wantsPayment =
@@ -266,10 +251,6 @@ export const listEntriesQuerySchema = z
     type: z.preprocess(emptyToUndef, z.enum(ENTRY_TYPES).optional()),
     status: z.preprocess(emptyToUndef, z.enum(ENTRY_LIST_STATUSES).optional()),
     clientId: optId,
-    /** `true`: só receitas com "cliente a vincular" (sem cliente). */
-    clientPending: booleanParam.transform((v) =>
-      v === undefined ? undefined : v === "true",
-    ),
     from: optDateKey,
     to: optDateKey,
     page: z.preprocess(emptyToUndef, z.coerce.number().int().min(1).optional()),

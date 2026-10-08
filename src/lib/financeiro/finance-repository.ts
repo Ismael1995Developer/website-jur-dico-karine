@@ -121,7 +121,6 @@ function toEntryDTO(e: EntryWithRels, now = new Date()): EntryDTO {
       canceledAt,
     }),
     clientName: client?.name ?? null,
-    clientPending: rest.type === "receita" && rest.clientId === null,
     processNumber: process?.processNumber ?? null,
   };
 }
@@ -345,10 +344,6 @@ export async function listEntries(
     and.push({ canceledAt: null });
   if (filters.type) and.push({ type: filters.type });
   if (filters.clientId) and.push({ clientId: filters.clientId });
-  if (filters.clientPending === true)
-    and.push({ type: "receita", clientId: null });
-  if (filters.clientPending === false)
-    and.push({ NOT: { type: "receita", clientId: null } });
   if (filters.from || filters.to) {
     // Vencimento e data de pagamento são date-only: faixa por dia civil.
     const period = dateOnlyRange(filters.from, filters.to);
@@ -730,9 +725,11 @@ export async function updateEntry(
     },
   });
   if (!existing) throw new FinanceError("Lançamento não encontrado", 404);
-  // `clientId` só entra (nunca sai — o schema não aceita null): receita
-  // "cliente a vincular" continua editável/baixável sem cliente até o vínculo.
   const targetClientId = input.clientId ?? existing.clientId;
+  // Receita sempre precisa de cliente vinculado (regra preservada). Despesa
+  // administrativa pode não ter cliente algum (Épico 01).
+  if (existing.type === "receita" && !targetClientId)
+    throw new FinanceError("Vincule um cliente ao lançamento");
   if (targetClientId) {
     const client = await prisma.client.findFirst({
       where: { id: targetClientId, tenantId },

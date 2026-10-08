@@ -1,12 +1,11 @@
 /**
- * Chave de agente desfazendo o PRÓPRIO cadastro de cliente feito por engano.
+ * Chave de agente arquivando o PRÓPRIO cadastro de cliente feito por engano.
  *
- * Só vale quando a regra normal (permissão + escopo) nega. Libera excluir ou
- * arquivar quando: quem chama é um usuário de IA autenticado por chave de
- * API, foi ele quem criou o cliente e o cliente não tem nenhum vínculo
- * (processo, lançamento, acordo, ação, documento, atendimento, caso). Não
- * amplia nada além disso — editar dados, ver ou mexer em cliente criado por
- * outra pessoa continuam pela regra normal.
+ * Só vale quando a regra normal (permissão + escopo) nega, e só para
+ * arquivar (`isActive: false`) — o agente nunca exclui cliente. Libera
+ * quando: quem chama é um usuário de IA autenticado por chave de API, foi
+ * ele quem criou o cliente e o cliente não tem nenhum vínculo (processo,
+ * lançamento, acordo, ação, documento, atendimento, caso).
  */
 
 import type { CurrentUser } from "@/lib/auth";

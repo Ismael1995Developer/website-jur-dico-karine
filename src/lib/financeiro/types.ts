@@ -84,8 +84,6 @@ export interface EntryDTO
   /** Quanto falta (valor inteiro em aberto, diferença no parcial, 0 pago). */
   remainingAmount: number;
   clientName?: string | null;
-  /** Receita lançada sem cliente, aguardando vínculo (PATCH `clientId`). */
-  clientPending: boolean;
   processNumber?: string | null;
 }
 
@@ -104,7 +102,6 @@ export interface EntryListFilters {
   type?: EntryType;
   status?: EntryStatus | "aberto";
   clientId?: number;
-  clientPending?: boolean;
   from?: string;
   to?: string;
   page?: number;

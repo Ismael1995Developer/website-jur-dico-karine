@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 /**
- * Item 14 — a chave de agente pode excluir/arquivar o cliente que ELA criou
- * por engano, desde que sem nenhum vínculo, mesmo sem clients:DELETE/EDIT
- * ou fora do escopo. Todo o resto segue a regra normal.
+ * Item 14 — a chave de agente pode ARQUIVAR o cliente que ELA criou por
+ * engano, desde que sem nenhum vínculo, mesmo sem clients:EDIT ou fora do
+ * escopo. Excluir, nunca. Todo o resto segue a regra normal.
  */
 
 function authError(message: string, status: number): Error {
@@ -51,68 +51,51 @@ function makePatch(body: unknown) {
 const del = () =>
   DELETE(new NextRequest("http://localhost/x", { method: "DELETE" }), params);
 
-describe("DELETE /api/painel/clientes/[id] — agente desfazendo o próprio cadastro", () => {
+describe("DELETE /api/painel/clientes/[id] — agente não exclui cliente", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     repoMock.deleteClient.mockResolvedValue(undefined);
   });
 
-  it("agente sem clients:DELETE exclui cliente que ele criou, sem vínculos", async () => {
+  it("agente sem clients:DELETE: 403 mesmo sendo o criador e sem vínculos", async () => {
     denyPermission();
     tenantMock.requireTenant.mockResolvedValue({ user: AGENT, tenant: TENANT });
     repoMock.getClient.mockResolvedValue({ id: 102, createdById: 50 });
     repoMock.countClientDependents.mockResolvedValue(0);
     const res = await del();
-    expect(res.status).toBe(200);
-    expect(repoMock.countClientDependents).toHaveBeenCalledWith(102, "t1");
-    expect(repoMock.deleteClient).toHaveBeenCalledWith(102, "t1", 50);
-  });
-
-  it("cliente com vínculo (ex.: lançamentos 290-292): 403, nada excluído", async () => {
-    denyPermission();
-    tenantMock.requireTenant.mockResolvedValue({ user: AGENT, tenant: TENANT });
-    repoMock.getClient.mockResolvedValue({ id: 102, createdById: 50 });
-    repoMock.countClientDependents.mockResolvedValue(3);
-    const res = await del();
     expect(res.status).toBe(403);
+    expect(tenantMock.requireTenant).not.toHaveBeenCalled();
     expect(repoMock.deleteClient).not.toHaveBeenCalled();
   });
 
-  it("cliente criado por outra pessoa: 403", async () => {
-    denyPermission();
-    tenantMock.requireTenant.mockResolvedValue({ user: AGENT, tenant: TENANT });
-    repoMock.getClient.mockResolvedValue({ id: 102, createdById: 7 });
-    const res = await del();
-    expect(res.status).toBe(403);
-    expect(repoMock.countClientDependents).not.toHaveBeenCalled();
-    expect(repoMock.deleteClient).not.toHaveBeenCalled();
-  });
-
-  it("usuário humano sem permissão não ganha a exceção", async () => {
-    denyPermission();
-    tenantMock.requireTenant.mockResolvedValue({ user: HUMAN, tenant: TENANT });
-    repoMock.getClient.mockResolvedValue({ id: 102, createdById: 7 });
-    const res = await del();
-    expect(res.status).toBe(403);
-    expect(repoMock.deleteClient).not.toHaveBeenCalled();
-  });
-
-  it("agente COM permissão mas fora do escopo: exceção do criador vale", async () => {
+  it("agente com permissão mas fora do escopo: 403, sem exceção de criador", async () => {
     tenantMock.requireTenantPermission.mockResolvedValue({
       user: AGENT,
       tenant: TENANT,
       scope: "ASSIGNED",
       scopeCtx: { userId: 50, departmentPeerIds: [] },
     });
-    tenantMock.requireTenant.mockResolvedValue({ user: AGENT, tenant: TENANT });
     repoMock.getClient.mockResolvedValue({
       id: 102,
       createdById: 50,
       responsibleLawyerId: null,
     });
-    repoMock.countClientDependents.mockResolvedValue(0);
+    const res = await del();
+    expect(res.status).toBe(403);
+    expect(repoMock.deleteClient).not.toHaveBeenCalled();
+  });
+
+  it("com clients:DELETE e escopo: exclui como sempre", async () => {
+    tenantMock.requireTenantPermission.mockResolvedValue({
+      user: HUMAN,
+      tenant: TENANT,
+      scope: "ALL",
+      scopeCtx: { userId: 7, departmentPeerIds: [] },
+    });
+    repoMock.getClient.mockResolvedValue({ id: 102, responsibleLawyerId: 1 });
     const res = await del();
     expect(res.status).toBe(200);
+    expect(repoMock.deleteClient).toHaveBeenCalledWith(102, "t1", 7);
   });
 
   it("não autenticado continua 401", async () => {
@@ -121,15 +104,6 @@ describe("DELETE /api/painel/clientes/[id] — agente desfazendo o próprio cada
     );
     const res = await del();
     expect(res.status).toBe(401);
-    expect(tenantMock.requireTenant).not.toHaveBeenCalled();
-  });
-
-  it("cliente de outro tenant: 404", async () => {
-    denyPermission();
-    tenantMock.requireTenant.mockResolvedValue({ user: AGENT, tenant: TENANT });
-    repoMock.getClient.mockResolvedValue(null);
-    const res = await del();
-    expect(res.status).toBe(404);
   });
 });
 
@@ -163,6 +137,42 @@ describe("PATCH /api/painel/clientes/[id] — arquivar pelo agente criador", () 
     expect(res.status).toBe(403);
     expect(tenantMock.requireTenant).not.toHaveBeenCalled();
     expect(repoMock.updateClient).not.toHaveBeenCalled();
+  });
+
+  it("cliente com vínculo (ex.: lançamentos 290-292): 403, nada arquivado", async () => {
+    denyPermission();
+    tenantMock.requireTenant.mockResolvedValue({ user: AGENT, tenant: TENANT });
+    repoMock.getClient.mockResolvedValue({ id: 102, createdById: 50 });
+    repoMock.countClientDependents.mockResolvedValue(3);
+    const res = await PATCH(makePatch({ isActive: false }), params);
+    expect(res.status).toBe(403);
+    expect(repoMock.updateClient).not.toHaveBeenCalled();
+  });
+
+  it("cliente criado por outra pessoa: 403", async () => {
+    denyPermission();
+    tenantMock.requireTenant.mockResolvedValue({ user: AGENT, tenant: TENANT });
+    repoMock.getClient.mockResolvedValue({ id: 102, createdById: 7 });
+    const res = await PATCH(makePatch({ isActive: false }), params);
+    expect(res.status).toBe(403);
+    expect(repoMock.countClientDependents).not.toHaveBeenCalled();
+  });
+
+  it("usuário humano sem permissão não ganha a exceção", async () => {
+    denyPermission();
+    tenantMock.requireTenant.mockResolvedValue({ user: HUMAN, tenant: TENANT });
+    repoMock.getClient.mockResolvedValue({ id: 102, createdById: 7 });
+    const res = await PATCH(makePatch({ isActive: false }), params);
+    expect(res.status).toBe(403);
+    expect(repoMock.updateClient).not.toHaveBeenCalled();
+  });
+
+  it("cliente de outro tenant: 404", async () => {
+    denyPermission();
+    tenantMock.requireTenant.mockResolvedValue({ user: AGENT, tenant: TENANT });
+    repoMock.getClient.mockResolvedValue(null);
+    const res = await PATCH(makePatch({ isActive: false }), params);
+    expect(res.status).toBe(404);
   });
 
   it("reativar (isActive:true) não entra na exceção", async () => {

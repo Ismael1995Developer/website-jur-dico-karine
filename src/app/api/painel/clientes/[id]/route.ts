@@ -61,9 +61,9 @@ const forbidden = () =>
   );
 
 /**
- * Permissão + escopo de sempre. `allowAgentUndo`: se a regra normal negar
- * (403), a chave de agente ainda pode excluir/arquivar o cliente que ela
- * mesma criou sem vínculos (ver `canAgentUndoOwnClient`).
+ * Permissão + escopo de sempre. `allowAgentUndo` (só no arquivamento): se a
+ * regra normal negar (403), a chave de agente ainda pode arquivar o cliente
+ * que ela mesma criou sem vínculos (ver `canAgentUndoOwnClient`).
  */
 async function authorizeClientWrite(
   action: "EDIT" | "DELETE",
@@ -137,14 +137,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
 }
 
-/** DELETE /api/painel/clientes/[id] — exclusão definitiva (requer clients:DELETE,
- * salvo a chave de agente desfazendo o próprio cadastro sem vínculos). */
+/** DELETE /api/painel/clientes/[id] — exclusão definitiva (requer clients:DELETE;
+ * sem exceção para a chave de agente). */
 export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const clientId = parsePositiveId(id, "Cliente");
 
-    const access = await authorizeClientWrite("DELETE", clientId, true);
+    const access = await authorizeClientWrite("DELETE", clientId, false);
     if (access instanceof NextResponse) return access;
 
     await deleteClient(clientId, access.tenantId, access.userId);
