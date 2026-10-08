@@ -106,6 +106,57 @@ describe("campos desconhecidos em acordos (item 10)", () => {
   });
 });
 
+describe("parceiros no POST/PATCH de acordo (item 13)", () => {
+  it("criação: aceita parceiro sem percentual (padrão do cadastro) e com percentual/sucumbência", () => {
+    const parsed = createAgreementSchema.safeParse({
+      clientId: 1,
+      processId: 9,
+      installments: [installment],
+      partners: [
+        { lawyerId: "4" },
+        { lawyerId: 5, percentage: "50", includeSuccumbency: false },
+      ],
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.partners).toEqual([
+      { lawyerId: 4 },
+      { lawyerId: 5, percentage: 50, includeSuccumbency: false },
+    ]);
+  });
+
+  it("criação: parceiro sem processo é recusado (a regra mora no processo)", () => {
+    const parsed = createAgreementSchema.safeParse({
+      clientId: 1,
+      installments: [installment],
+      partners: [{ lawyerId: 4 }],
+    });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0].path).toEqual(["partners"]);
+  });
+
+  it("mesmo advogado duas vezes e percentual acima de 100 são recusados", () => {
+    expect(
+      updateAgreementSchema.safeParse({
+        partners: [{ lawyerId: 4 }, { lawyerId: 4 }],
+      }).success,
+    ).toBe(false);
+    expect(
+      updateAgreementSchema.safeParse({
+        partners: [{ lawyerId: 4, percentage: 140 }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("edição: campo desconhecido dentro do parceiro é apontado pelo caminho", () => {
+    const parsed = updateAgreementSchema.safeParse({
+      partners: [{ lawyerId: 4, participationType: "fixo" }],
+    });
+    expect(unknownFields(parsed.error!)).toEqual([
+      "partners.0.participationType",
+    ]);
+  });
+});
+
 describe("repasse ao parceiro na parcela (item 1)", () => {
   it("aceita parceiro, data e valor opcional (sem valor = saldo inteiro)", () => {
     const parsed = installmentPartnerPayoutSchema.safeParse({

@@ -31,6 +31,7 @@ import {
   partnerShareOnInstallment,
   type PartnerParticipationLike,
 } from "@/lib/parceiros/agreement-share";
+import { applyAgreementPartners } from "@/lib/parceiros/agreement-partners";
 import { closeProcessIfAgreementsSettled } from "./process-closure";
 import {
   CLIENT_CASE_RECEIPT_SOURCE,
@@ -778,6 +779,16 @@ export async function createAgreement(
         });
       }
 
+      if (input.partners?.length && input.processId) {
+        await applyAgreementPartners(tx, {
+          processId: input.processId,
+          tenantId,
+          agreementId: agreement.id,
+          partners: input.partners,
+          actorId,
+        });
+      }
+
       await recordAudit(
         {
           actorId,
@@ -789,6 +800,7 @@ export async function createAgreement(
             processId: input.processId ?? null,
             agreementNumber: agreement.agreementNumber,
             installmentCount: total,
+            partners: input.partners ?? [],
           },
         },
         tx,
@@ -897,8 +909,26 @@ export async function updateAgreement(
   if (!existing) throw new AgreementError("Acordo não encontrado", 404);
   await assertRelations(existing.clientId, tenantId, input.processId);
 
+  const { partners, ...agreementData } = input;
+  const processId =
+    input.processId !== undefined ? input.processId : existing.processId;
+  if (partners?.length && !processId) {
+    throw new AgreementError(
+      "Parceiro é regra do processo — vincule o acordo a um processo para informar parceiros.",
+    );
+  }
+
   await prisma.$transaction(async (tx) => {
-    await tx.agreement.update({ where: { id }, data: input });
+    await tx.agreement.update({ where: { id }, data: agreementData });
+    if (partners?.length && processId) {
+      await applyAgreementPartners(tx, {
+        processId,
+        tenantId,
+        agreementId: id,
+        partners,
+        actorId,
+      });
+    }
     if (input.processId !== undefined) {
       await tx.financialEntry.updateMany({
         where: { agreementInstallment: { agreementId: id } },

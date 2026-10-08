@@ -141,6 +141,32 @@ const installmentInput = z
     }
   });
 
+const partnerPercentage = z.preprocess(
+  (value) => (typeof value === "string" ? parseMoneyInput(value) : value),
+  z.number().min(0, "Mínimo 0%").max(100, "Máximo 100%"),
+);
+
+/** Parceiro no acordo: gravado no vínculo do PROCESSO do acordo. Sem
+ * `percentage`/`includeSuccumbency`, valem os do vínculo existente ou, se o
+ * advogado ainda não está no processo, o padrão do cadastro (40/50, com
+ * sucumbência). */
+const agreementPartners = z
+  .array(
+    z
+      .object({
+        lawyerId: requiredId("Selecione o advogado parceiro"),
+        percentage: partnerPercentage.optional(),
+        includeSuccumbency: z.boolean().optional(),
+      })
+      .strict(),
+  )
+  .max(10, "Máximo de 10 parceiros")
+  .refine(
+    (list) =>
+      new Set(list.map((partner) => partner.lawyerId)).size === list.length,
+    "O mesmo advogado aparece mais de uma vez",
+  );
+
 // `agreementNumber` e `type` não vêm do cliente: número é gerado no backend
 // (generateAgreementNumber) e todo acordo novo nasce como receita. Por
 // compatibilidade, os dois são aceitos e descartados; qualquer outro campo
@@ -155,11 +181,22 @@ export const createAgreementSchema = z
       .array(installmentInput)
       .min(1, "Informe ao menos uma parcela")
       .max(120, "Máximo de 120 parcelas"),
+    partners: agreementPartners.optional(),
     confirm: confirmField,
     type: z.unknown().optional(),
     agreementNumber: z.unknown().optional(),
   })
   .strict()
+  .superRefine((value, ctx) => {
+    if (value.partners?.length && !value.processId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["partners"],
+        message:
+          "Parceiro é regra do processo — vincule o acordo a um processo para informar parceiros.",
+      });
+    }
+  })
   .transform((value) => {
     const data = { ...value };
     delete data.type;
@@ -167,13 +204,14 @@ export const createAgreementSchema = z
     return data as Omit<typeof value, "type" | "agreementNumber">;
   });
 
-/** Percentual/sucumbência do parceiro NÃO são do acordo — são do vínculo
- * do processo: PATCH /api/painel/processos/[id]/parceiros/[partnerId]. */
+/** `partners` é gravado no vínculo do processo do acordo (o informado aqui
+ * ou o atual) — ver `applyAgreementPartners`. */
 export const updateAgreementSchema = z
   .object({
     processId: optionalId.nullable().optional(),
     responsibleId: optionalId.nullable().optional(),
     notes: optionalText(2000).nullable().optional(),
+    partners: agreementPartners.optional(),
   })
   .strict();
 

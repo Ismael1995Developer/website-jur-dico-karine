@@ -47,6 +47,11 @@ export async function POST(req: NextRequest) {
       await req.json().catch(() => undefined),
     );
     if (!parsed.success) return invalidInputResponse(parsed.error);
+    // Parceiro é gravado no vínculo do processo: mesma permissão da aba
+    // Parceiros do processo.
+    if (parsed.data.partners?.length) {
+      await requireTenantPermission("processes", "EDIT");
+    }
     const agreement = await createAgreement(
       parsed.data,
       tenant.tenantId,

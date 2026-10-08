@@ -345,7 +345,9 @@ Motivo do cancelamento:`
           {!entry.clientId && !isRecurrent && (
             <div className="sm:col-span-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
               <dt className="text-xs font-semibold uppercase tracking-wide text-amber-700">
-                Cliente não vinculado
+                {entry.clientPending
+                  ? "Cliente a vincular"
+                  : "Cliente não vinculado"}
               </dt>
               <dd className="mt-1 text-sm text-amber-800">
                 Vincule este lançamento antes de navegar para uma pasta de
