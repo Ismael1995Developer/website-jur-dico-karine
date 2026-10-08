@@ -7,9 +7,11 @@ import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import {
   nonPartnerPayoutExpenseWhere,
   officeNetRevenueAmount,
+  officeNetRevenueOpenAmount,
   officeNetRevenuePaidAmount,
   officeRevenueRelation,
 } from "@/lib/financeiro/office-revenue";
+import { openBalanceWhere } from "@/lib/financeiro/payment-where";
 import {
   DASHBOARD_TIME_ZONE,
   dashboardPeriods,
@@ -55,9 +57,20 @@ export async function computeDashboardFinance(
     vencidas,
     previstas,
   ] = await Promise.all([
+    // Em aberto inclui baixa parcial — conta só o saldo (ver reduce abaixo).
     prisma.financialEntry.findMany({
-      where: { tenantId, type: "receita", paidAt: null, canceledAt: null },
-      select: { amount: true, ...officeRevenueRelation },
+      where: {
+        tenantId,
+        type: "receita",
+        canceledAt: null,
+        ...openBalanceWhere(),
+      },
+      select: {
+        amount: true,
+        paidAt: true,
+        paidAmount: true,
+        ...officeRevenueRelation,
+      },
     }),
     prisma.financialEntry.findMany({
       where: {
@@ -85,14 +98,19 @@ export async function computeDashboardFinance(
       where: {
         tenantId,
         type: "receita",
-        paidAt: null,
         canceledAt: null,
+        ...openBalanceWhere(),
         // Vencido = dia civil do vencimento antes de hoje em SP — mesma regra
         // do status da linha (financeiro/entry-status), não a meia-noite de
         // SP em si (que marcava como vencido o legado gravado à 00:00Z hoje).
         dueDate: { lt: startOfDateOnlyDay(periods.todayKey) },
       },
-      select: { amount: true, ...officeRevenueRelation },
+      select: {
+        amount: true,
+        paidAt: true,
+        paidAmount: true,
+        ...officeRevenueRelation,
+      },
     }),
     // Previsto do mês: tudo que VENCE no mês corrente, pago ou não — é o
     // indicador que enxerga parcela futura de acordo (os outros só olham
@@ -108,7 +126,7 @@ export async function computeDashboardFinance(
     }),
   ]);
   const aReceber = receitasAbertas.reduce(
-    (total, entry) => total + officeNetRevenueAmount(entry),
+    (total, entry) => total + officeNetRevenueOpenAmount(entry),
     0,
   );
   const recebido = receitasPagas.reduce(
@@ -127,7 +145,7 @@ export async function computeDashboardFinance(
     0,
   );
   const vencido = vencidas.reduce(
-    (total, entry) => total + officeNetRevenueAmount(entry),
+    (total, entry) => total + officeNetRevenueOpenAmount(entry),
     0,
   );
   return {

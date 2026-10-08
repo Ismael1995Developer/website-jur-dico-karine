@@ -4,6 +4,7 @@ import { resolveDashboardPeriod } from "./period";
 const financialEntry = vi.hoisted(() => ({
   findMany: vi.fn(),
   aggregate: vi.fn(),
+  fields: { amount: "FinancialEntry.amount" },
 }));
 const client = vi.hoisted(() => ({ count: vi.fn(), findMany: vi.fn() }));
 const lead = vi.hoisted(() => ({ count: vi.fn() }));
@@ -76,6 +77,50 @@ describe("computeExecutiveFinance", () => {
     expect(result.previstoAReceber).toBe(5_000);
     expect(result.brutoPrevisto).toBe(5_000);
     expect(result.participacaoParceiros).toBe(0);
+  });
+
+  it("a receber / vencido / previsto a receber somam só o saldo da baixa parcial", async () => {
+    const range = resolveDashboardPeriod({ kind: "month" }, NOW);
+    // Parcela de R$1.000 (honorário R$400) com R$250 recebidos: saldo = 75%.
+    const partial = {
+      amount: 1_000,
+      paidAt: new Date("2026-08-01T15:00:00.000Z"),
+      paidAmount: 250,
+      dueDate: range.start,
+      agreementInstallment: { feeAmount: 400, succumbencyFeeAmount: 0 },
+    };
+    financialEntry.findMany
+      .mockResolvedValueOnce([]) // sumPaidReceita (mês atual)
+      .mockResolvedValueOnce([]) // sumPaidDespesa (mês atual)
+      .mockResolvedValueOnce([]) // sumPaidReceita (mês anterior)
+      .mockResolvedValueOnce([
+        partial,
+        { amount: 500, paidAt: null, paidAmount: null },
+      ]) // receitasAbertas
+      .mockResolvedValueOnce([partial]) // vencidas
+      .mockResolvedValueOnce([partial]); // previstasNoPeriodo
+    financialEntry.aggregate.mockResolvedValueOnce({ _sum: { amount: 0 } });
+
+    const result = await computeExecutiveFinance(range, TENANT);
+    expect(result.aReceber).toBe(800);
+    expect(result.vencido).toBe(300);
+    expect(result.previsto).toBe(400);
+    expect(result.previstoAReceber).toBe(300);
+
+    const [, , , abertas] = financialEntry.findMany.mock.calls.map(
+      ([args]) => args,
+    );
+    expect(abertas.where).toMatchObject({
+      tenantId: TENANT,
+      canceledAt: null,
+      OR: [
+        { paidAt: null },
+        {
+          paidAt: { not: null },
+          paidAmount: { lt: "FinancialEntry.amount" },
+        },
+      ],
+    });
   });
 
   it("compara com o período anterior (receitaAnterior)", async () => {

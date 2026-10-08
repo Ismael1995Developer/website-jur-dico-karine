@@ -279,9 +279,15 @@ export const installmentPartnerPayoutSchema = z
       ctx.addIssue({ code: "custom", path: ["paidAt"], message: error });
   });
 
-export const cancelAgreementSchema = z.object({
-  reason: z.string().trim().min(3, "Informe o motivo do cancelamento").max(500),
-});
+export const cancelAgreementSchema = z
+  .object({
+    reason: z
+      .string({ error: "Informe o motivo do cancelamento" })
+      .trim()
+      .min(3, "Informe o motivo do cancelamento")
+      .max(500),
+  })
+  .strict();
 
 export type AgreementFilters = z.infer<typeof agreementFiltersSchema>;
 export type AgreementSortKey = (typeof AGREEMENT_SORT_KEYS)[number];

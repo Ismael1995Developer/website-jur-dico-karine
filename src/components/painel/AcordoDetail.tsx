@@ -45,6 +45,7 @@ const statusMeta: Record<
 > = {
   previsto: { label: "Previsto", className: "bg-blue-50 text-blue-700" },
   pendente: { label: "Pendente", className: "bg-amber-50 text-amber-700" },
+  parcial: { label: "Parcial", className: "bg-orange-50 text-orange-700" },
   pago: { label: "Pago", className: "bg-emerald-50 text-emerald-700" },
   atrasado: { label: "Atrasado", className: "bg-red-50 text-red-700" },
   cancelado: { label: "Cancelado", className: "bg-gray-100 text-gray-600" },

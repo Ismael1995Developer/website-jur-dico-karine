@@ -6,6 +6,7 @@ const TENANT = "karine";
 const financialEntry = vi.hoisted(() => ({
   aggregate: vi.fn(),
   findMany: vi.fn(),
+  fields: { amount: "FinancialEntry.amount" },
 }));
 const dashboardModels = vi.hoisted(() => ({
   client: { count: vi.fn() },
@@ -88,6 +89,51 @@ describe("computeDashboardFinance", () => {
           dueDate: { gte: periods.monthStart, lt: periods.nextMonthStart },
         }),
       }),
+    );
+  });
+
+  it("a receber e vencido incluem o saldo da baixa parcial (não o valor cheio)", async () => {
+    const partial = {
+      amount: 1_000,
+      paidAt: new Date("2026-08-01T15:00:00.000Z"),
+      paidAmount: 400,
+      agreementInstallment: null,
+    };
+    financialEntry.findMany
+      .mockResolvedValueOnce([
+        partial,
+        {
+          amount: 200,
+          paidAt: null,
+          paidAmount: null,
+          agreementInstallment: null,
+        },
+      ]) // receitasAbertas
+      .mockResolvedValueOnce([]) // receitasPagas
+      .mockResolvedValueOnce([]) // despesasPagas
+      .mockResolvedValueOnce([partial]) // vencidas
+      .mockResolvedValueOnce([]); // previstas
+    financialEntry.aggregate.mockResolvedValueOnce({ _sum: { amount: 0 } });
+
+    const periods = dashboardPeriods(new Date("2026-08-05T15:00:00.000Z"));
+    const result = await computeDashboardFinance(periods, TENANT);
+
+    expect(result.aReceber).toBe(800);
+    expect(result.vencido).toBe(600);
+    const openBalance = {
+      OR: [
+        { paidAt: null },
+        {
+          paidAt: { not: null },
+          paidAmount: { lt: "FinancialEntry.amount" },
+        },
+      ],
+    };
+    expect(financialEntry.findMany.mock.calls[0][0].where).toMatchObject(
+      openBalance,
+    );
+    expect(financialEntry.findMany.mock.calls[3][0].where).toMatchObject(
+      openBalance,
     );
   });
 

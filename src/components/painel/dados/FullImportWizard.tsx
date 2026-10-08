@@ -42,6 +42,7 @@ interface BatchSummary {
   updatedRows: number;
   skippedRows: number;
   errorRows: number;
+  warningRows?: number;
   errorMessage: string | null;
 }
 
@@ -430,12 +431,12 @@ export default function FullImportWizard() {
                   >
                     Relatório
                   </a>
-                  {b.errorRows > 0 && (
+                  {(b.errorRows > 0 || (b.warningRows ?? 0) > 0) && (
                     <a
                       href={`/api/painel/dados/${slug}/importar/${b.id}/relatorio-erros`}
                       className="text-xs font-medium text-primary-dark hover:underline"
                     >
-                      Planilha de erros
+                      Linhas com erro ou para revisar
                     </a>
                   )}
                 </div>

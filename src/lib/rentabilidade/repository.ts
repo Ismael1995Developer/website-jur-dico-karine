@@ -22,6 +22,7 @@ import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import {
   nonPartnerPayoutExpenseWhere,
   officeRevenueRelation,
+  paidFraction,
   partnerShareAmount,
   type RevenueEntryLike,
 } from "@/lib/financeiro/office-revenue";
@@ -87,11 +88,14 @@ const SUCUMBENCIA_CATEGORIES = new Set([
  * que realmente fica no escritório. */
 function splitOfficeRevenue(entry: RevenueEntryForSplit): RevenueSplit {
   if (entry.agreementInstallment) {
-    const honorarios = decimalToNumber(entry.agreementInstallment.feeAmount);
-    const sucumbencia = decimalToNumber(
-      entry.agreementInstallment.succumbencyFeeAmount,
-    );
-    const parceiros = partnerShareAmount(entry);
+    // Parcela paga em parte conta na proporção paga (o saldo segue a receber).
+    const fraction = paidFraction(entry);
+    const honorarios =
+      decimalToNumber(entry.agreementInstallment.feeAmount) * fraction;
+    const sucumbencia =
+      decimalToNumber(entry.agreementInstallment.succumbencyFeeAmount) *
+      fraction;
+    const parceiros = partnerShareAmount(entry) * fraction;
     return {
       honorarios,
       sucumbencia,
@@ -368,7 +372,9 @@ export async function getProfitabilitySummary(
       select: {
         feeAmount: true,
         succumbencyFeeAmount: true,
-        financialEntry: { select: { paidAt: true } },
+        financialEntry: {
+          select: { paidAt: true, amount: true, paidAmount: true },
+        },
         agreement: {
           select: {
             process: {
@@ -406,16 +412,26 @@ export async function getProfitabilitySummary(
     (s, i) => s + decimalToNumber(i.feeAmount),
     0,
   );
-  const honorariosRecebidoPrevisto = allAgreementInstallments
-    .filter((i) => i.financialEntry.paidAt !== null)
-    .reduce((s, i) => s + decimalToNumber(i.feeAmount), 0);
+  // Recebido na proporção paga: parcela paga em parte deixa o saldo em
+  // "previsto - recebido" (o a receber dos blocos abaixo).
+  const receivedFraction = (
+    installment: (typeof allAgreementInstallments)[number],
+  ) =>
+    installment.financialEntry.paidAt
+      ? paidFraction(installment.financialEntry)
+      : 0;
+  const honorariosRecebidoPrevisto = allAgreementInstallments.reduce(
+    (s, i) => s + decimalToNumber(i.feeAmount) * receivedFraction(i),
+    0,
+  );
   const sucumbenciaPrevisto = allAgreementInstallments.reduce(
     (s, i) => s + decimalToNumber(i.succumbencyFeeAmount),
     0,
   );
-  const sucumbenciaRecebidoPrevisto = allAgreementInstallments
-    .filter((i) => i.financialEntry.paidAt !== null)
-    .reduce((s, i) => s + decimalToNumber(i.succumbencyFeeAmount), 0);
+  const sucumbenciaRecebidoPrevisto = allAgreementInstallments.reduce(
+    (s, i) => s + decimalToNumber(i.succumbencyFeeAmount) * receivedFraction(i),
+    0,
+  );
 
   // Participação dos parceiros sobre os honorários que VENCEM no período
   // (competência) — o par "previsto x repassado" dos blocos de honorários e
@@ -436,9 +452,10 @@ export async function getProfitabilitySummary(
     (s, i) => s + partnerShareOf(i),
     0,
   );
-  const parceirosRecebido = allAgreementInstallments
-    .filter((i) => i.financialEntry.paidAt !== null)
-    .reduce((s, i) => s + partnerShareOf(i), 0);
+  const parceirosRecebido = allAgreementInstallments.reduce(
+    (s, i) => s + partnerShareOf(i) * receivedFraction(i),
+    0,
+  );
 
   // Investimento total = lançamentos manuais + gasto real sincronizado da
   // Meta (Épico 21: soma direto de MarketingCampaignInsight, nunca duplica —

@@ -118,8 +118,6 @@ e quem cancelou em `canceledById`. Reabrir (`{"canceled":false}`) restaura.
 | `page` ou `cursor` | página numérica, ou o `nextCursor` da resposta anterior (não combine os dois) | página 1 |
 | `includeCanceled` | `true`, `false` | `true` |
 | `status` | `pago`, `parcial`, `vencido`, `pendente`, `cancelado`, `aberto` | — |
-| `clientPending` | `true` (só receitas com cliente a vincular), `false` | — |
-
 Toda ordenação desempata por `id`, então nenhuma linha se repete ou some
 entre páginas. Para varrer tudo, prefira `cursor`.
 
@@ -135,7 +133,17 @@ curl -X POST .../api/painel/acordos/12/parcelas/55/repasses \
 
 `partnerId` é o vínculo do parceiro no processo. Sem `amount`, repassa todo
 o saldo devido (parte do parceiro × fração recebida − já repassado). Acima
-do devido é recusado, e parcela não recebida dá 409.
+do devido é recusado, e parcela não recebida dá 409. Editar o repasse depois
+(`PATCH /financeiro/[id]` com `amount`, `paidAmount`, nova baixa ou
+`{"canceled":false}`) passa pela mesma conta, descontando os outros repasses
+do parceiro: acima do devido dá 400.
+
+**Status `parcial` nos acordos.** Parcela com baixa menor que o valor fica
+`parcial` (mesmo vencida), e o acordo com alguma parcela assim também
+(`GET /acordos?status=parcial`), nunca `quitado`. Atrasado tem prioridade.
+
+**Cancelar acordo** (`POST /acordos/[id]/cancelar`) exige
+`{"reason":"…"}` (3 a 500 caracteres). Qualquer outro campo é 400.
 
 **Percentual do parceiro** (regra: Juliano 40%, demais 50%, sucumbência
 incluída). O padrão fica no cadastro do advogado (`defaultPercentage`,
@@ -150,35 +158,37 @@ vínculo ao processo é criado sem `percentage`. O vínculo continua editável:
 {"partners":[{"lawyerId":4},{"lawyerId":7,"percentage":50,"includeSuccumbency":true}]}
 ```
 
-O parceiro é gravado no **vínculo do processo** do acordo, então vale para
-todos os acordos daquele processo. Por isso exige que o acordo tenha
-processo (400 sem ele) e que o agente tenha, além de Acordos › Criar/Editar,
-**Processos › Editar** (403 sem ela). Advogado ainda não vinculado ao
-processo entra com o padrão do cadastro (Juliano 40, demais 50, sucumbência
-incluída). Advogado já vinculado tem só os campos enviados alterados.
-Vínculo de valor fixo não é alterado por aqui (409). A soma dos percentuais
-não pode passar de 100%. Não lance o repasse como despesa avulsa: use a
-rota de repasses da parcela.
+O parceiro é gravado no **vínculo do processo** do acordo, não no acordo.
+Por isso exige que o acordo tenha processo (400 sem `processId`, no corpo
+ou no acordo existente) e que o agente tenha, além de Acordos ›
+Criar/Editar, **Processos › Editar** (403 sem ela). Advogado ainda não
+vinculado ao processo entra com o padrão do cadastro (Juliano 40, demais
+50, sucumbência incluída). Advogado já vinculado tem só os campos enviados
+alterados. Vínculo de valor fixo não é alterado por aqui (409). A soma dos
+percentuais não pode passar de 100%.
 
-**Receita sem cliente identificado** (`POST /financeiro`): receita exige
-`clientId`. Se o cliente ainda não é conhecido, envie
-`"clientPending":true` no lugar. Ela fica como "cliente a vincular"
-(`clientPending: true` na resposta), pode ser baixada normalmente e é
-listada com `GET /financeiro?clientPending=true`. Para vincular depois:
-`PATCH /financeiro/[id]` com `{"clientId":<id>}`. Nunca use um cliente
-genérico para isso.
+> **Atenção:** mudar `percentage` ou `includeSuccumbency` de um parceiro por
+> um acordo muda a participação dele em **todos os acordos e lançamentos do
+> mesmo processo**, inclusive os já existentes — é o mesmo efeito de editar
+> o vínculo na aba Parceiros do processo. Toda mudança fica no log de
+> auditoria com o valor anterior e o acordo de origem.
 
-**Antes de criar um cliente, busque:** `GET /clientes?q=<nome, CPF, CNPJ,
-e-mail ou telefone>`. A lista só mostra os clientes que o escopo de
-Clientes › Ver do agente alcança (veja abaixo).
+Não lance o repasse como despesa avulsa: use a rota de repasses da parcela.
 
-**Cliente criado por engano.** O agente pode excluir
-(`DELETE /clientes/[id]`) ou arquivar (`PATCH /clientes/[id]` com
-exatamente `{"isActive":false}`) um cliente **que ele mesmo criou** e que
-não tem nenhum vínculo (processo, lançamento, acordo, ação, documento,
-atendimento ou caso), mesmo sem permissão de Excluir/Editar clientes.
-Qualquer outro caso segue as permissões normais. Com vínculo, mova os
-vínculos antes.
+**Receita sempre exige cliente.** Antes de criar um cliente, busque:
+`GET /clientes?q=<nome, CPF, CNPJ, e-mail ou telefone>`. A lista só mostra
+os clientes que o escopo de Clientes › Ver do agente alcança (veja abaixo).
+Nunca use um cliente genérico para lançar honorário de outra pessoa.
+
+Cliente criado (pelo agente ou por uma pessoa) nasce com **responsável =
+quem criou**, então o agente sempre enxerga os clientes que ele cadastra.
+
+**Cliente criado por engano.** O agente pode **arquivar**
+(`PATCH /clientes/[id]` com exatamente `{"isActive":false}`) um cliente
+**que ele mesmo criou** e que não tem nenhum vínculo (processo, lançamento,
+acordo, ação, documento, atendimento ou caso), mesmo sem Clientes › Editar.
+O agente não exclui clientes. Qualquer outro caso segue as permissões
+normais.
 
 **Honorário acima do valor da parcela** exige `feeOverrideReason` (mínimo
 10 caracteres), gravado na parcela e no log de auditoria.
@@ -207,10 +217,11 @@ O diagnóstico e o ajuste revisado estão em
 `prisma/data-fixes/financeiro/acesso-agente-acordos.ts`.
 
 **Lista de clientes vazia / 403 em cliente.** É a mesma regra, com o
-responsável do cliente. Cliente criado pelo agente nasce sem responsável,
-então com escopo Próprios/Departamento ele nem enxerga o que criou. Para
-buscar antes de criar, defina **Clientes › Ver = Todos** (só leitura). O
-mesmo script faz isso com `--conceder=clients`.
+responsável do cliente: com escopo Próprios/Departamento, o agente só vê
+clientes dos quais ele (ou o departamento) é responsável. Clientes antigos
+criados pelo agente nasceram sem responsável e ficam invisíveis para ele.
+Para buscar antes de criar, defina **Clientes › Ver = Todos** (só leitura).
+O mesmo script faz isso com `--conceder=clients`.
 
 ## 4. O que o agente nunca faz
 

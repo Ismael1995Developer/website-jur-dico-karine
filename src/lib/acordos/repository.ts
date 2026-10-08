@@ -189,6 +189,8 @@ function toInstallmentDTO(
       entry.dueDate,
       entry.paidAt,
       entry.canceledAt,
+      undefined,
+      entry,
     ),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -255,6 +257,7 @@ function toSummaryRow(
       entry.paidAt,
       entry.canceledAt,
       now,
+      entry,
     );
     statuses.push(status);
     if (status === "cancelado") continue;
@@ -265,6 +268,10 @@ function toSummaryRow(
       paidCount += 1;
       paidAmount += decimalToNumberOrNull(entry.paidAmount) ?? amount;
     } else {
+      // Parcial: soma o que entrou, mas o saldo segue em aberto (conta no
+      // próximo vencimento e não como parcela paga).
+      if (status === "parcial")
+        paidAmount += decimalToNumberOrNull(entry.paidAmount) ?? 0;
       const dueDateIso = entry.dueDate.toISOString();
       if (nextDueDate === null || dueDateIso < nextDueDate) {
         nextDueDate = dueDateIso;
@@ -341,10 +348,11 @@ function buildAgreementWhere(
 
 const AGGREGATE_STATUS_RANK: Record<AgreementAggregateStatus, number> = {
   atrasado: 0,
-  em_andamento: 1,
-  pendente: 2,
-  quitado: 3,
-  cancelado: 4,
+  parcial: 1,
+  em_andamento: 2,
+  pendente: 3,
+  quitado: 4,
+  cancelado: 5,
 };
 
 /** Ordena os resumos de acordo em memória — todas as chaves de ordenação
@@ -507,6 +515,8 @@ export async function listAgreements(
       entry.dueDate,
       entry.paidAt,
       entry.canceledAt,
+      undefined,
+      entry,
     );
     if (status === "cancelado") continue;
 
@@ -535,6 +545,15 @@ export async function listAgreements(
       office.pago += officeAmount;
       client.pago += clientAmount;
       partner.pago += partnerAmount;
+    } else if (status === "parcial") {
+      // Na proporção recebida — o saldo continua "a receber".
+      const fraction = paidFraction(entry);
+      office.pago += officeAmount * fraction;
+      client.pago += clientAmount * fraction;
+      partner.pago += partnerAmount * fraction;
+      office.pendente += officeAmount * (1 - fraction);
+      client.pendente += clientAmount * (1 - fraction);
+      partner.pendente += partnerAmount * (1 - fraction);
     } else if (status === "previsto" || status === "pendente") {
       office.pendente += officeAmount;
       client.pendente += clientAmount;
@@ -630,12 +649,13 @@ function assertFeeWithinInstallment(
 }
 
 /** Avisos da criação: vencimento fora da faixa e parcelamento duplicado do
- * mesmo cliente (mesmo valor, meses sobrepostos). */
-async function assertCreateWarningsConfirmed(
-  input: AgreementCreateInput,
+ * mesmo cliente (mesmo valor, meses sobrepostos). Só lê — quem decide se
+ * o aviso bloqueia (409) ou vira "revisar" (importação) é o chamador. */
+export async function collectCreateWarnings(
+  input: Pick<AgreementCreateInput, "clientId" | "processId" | "installments">,
   tenantId: string | null,
   now?: Date,
-): Promise<void> {
+): Promise<ConfirmationWarning[]> {
   const processNumber = input.processId
     ? ((
         await prisma.process.findFirst({
@@ -662,13 +682,25 @@ async function assertCreateWarningsConfirmed(
       })),
     })),
   );
-  assertConfirmed(warnings, input.confirm);
+  return warnings;
+}
+
+async function assertCreateWarningsConfirmed(
+  input: AgreementCreateInput,
+  tenantId: string | null,
+  now?: Date,
+): Promise<void> {
+  assertConfirmed(
+    await collectCreateWarnings(input, tenantId, now),
+    input.confirm,
+  );
 }
 
 export interface CreateAgreementOptions {
   now?: Date;
-  /** Importação em massa: sem como confirmar linha a linha, os avisos
-   * (duplicidade, datas fora da faixa) não bloqueiam. */
+  /** Importação em massa: os avisos já foram coletados por
+   * `collectCreateWarnings` e a linha foi marcada "revisar" — aqui não
+   * bloqueiam. */
   skipWarnings?: boolean;
 }
 

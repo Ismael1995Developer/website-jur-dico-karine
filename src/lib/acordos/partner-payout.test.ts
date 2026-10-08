@@ -17,9 +17,11 @@ vi.mock("@/lib/prisma", () => ({
 const recordAudit = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/audit", () => ({ recordAudit }));
 
-const { createInstallmentPartnerPayout, PartnerPayoutError } = await import(
-  "./partner-payout"
-);
+const {
+  assertPayoutEditWithinDue,
+  createInstallmentPartnerPayout,
+  PartnerPayoutError,
+} = await import("./partner-payout");
 
 const d = (value: number) => new Prisma.Decimal(value);
 const NOW = new Date("2026-10-08T15:00:00.000Z");
@@ -28,7 +30,7 @@ function installment(overrides: {
   paidAt?: Date | null;
   paidAmount?: number | null;
   canceledAt?: Date | null;
-  payouts?: { partnerLawyerId: number; amount: number }[];
+  payouts?: { id?: number; partnerLawyerId: number; amount: number }[];
   participationType?: string;
   includeSuccumbency?: boolean;
 }) {
@@ -47,6 +49,7 @@ function installment(overrides: {
       canceledAt: overrides.canceledAt ?? null,
     },
     partnerPayouts: (overrides.payouts ?? []).map((payout) => ({
+      id: payout.id,
       partnerLawyerId: payout.partnerLawyerId,
       amount: d(payout.amount),
       paidAmount: d(payout.amount),
@@ -185,5 +188,93 @@ describe("createInstallmentPartnerPayout (item 1)", () => {
       status: 409,
       payload: { code: "CONFIRMATION_REQUIRED" },
     });
+  });
+});
+
+describe("assertPayoutEditWithinDue — edição de repasse pelo Financeiro", () => {
+  const payout = (overrides: Record<string, unknown> = {}) => ({
+    id: 900,
+    partnerPayoutInstallmentId: 50,
+    partnerLawyerId: 4,
+    amount: d(600),
+    paidAmount: d(600),
+    paidAt: new Date("2026-10-05T15:00:00.000Z"),
+    canceledAt: null,
+    ...overrides,
+  });
+  const check = (overrides: Record<string, unknown> = {}) =>
+    assertPayoutEditWithinDue(tx as never, "t1", payout(overrides) as never);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tx.$queryRaw.mockResolvedValue([{ id: 50 }]);
+  });
+
+  it("não conta o próprio repasse contra si: manter 600 de 600 devidos passa", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({ payouts: [{ id: 900, partnerLawyerId: 4, amount: 600 }] }),
+    );
+    await expect(check()).resolves.toBeUndefined();
+  });
+
+  it("subir o valor acima do devido é recusado (400)", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({ payouts: [{ id: 900, partnerLawyerId: 4, amount: 600 }] }),
+    );
+    await expect(
+      check({ amount: d(700), paidAmount: d(700) }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("desconta os OUTROS repasses do mesmo parceiro", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({
+        payouts: [
+          { id: 900, partnerLawyerId: 4, amount: 100 },
+          { id: 901, partnerLawyerId: 4, amount: 400 },
+        ],
+      }),
+    );
+    // Devido 600 - 400 já repassado em outro lançamento = 200.
+    await expect(
+      check({ amount: d(200), paidAmount: d(200) }),
+    ).resolves.toBeUndefined();
+    await expect(
+      check({ amount: d(250), paidAmount: d(250) }),
+    ).rejects.toBeInstanceOf(PartnerPayoutError);
+  });
+
+  it("parcela recebida em parte: devido proporcional", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({ paidAmount: 500 }),
+    );
+    await expect(
+      check({ amount: d(300), paidAmount: d(300) }),
+    ).resolves.toBeUndefined();
+    await expect(
+      check({ amount: d(301), paidAmount: d(301) }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("reabrir repasse cancelado sobre parcela não recebida: 409", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({ paidAt: null }),
+    );
+    await expect(check()).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("parceiro desvinculado do processo: 409", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({}),
+    );
+    await expect(check({ partnerLawyerId: 99 })).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+
+  it("repasse sem baixa ou cancelado não tira nada do devido: nem trava a parcela", async () => {
+    await expect(check({ paidAt: null })).resolves.toBeUndefined();
+    await expect(check({ canceledAt: NOW })).resolves.toBeUndefined();
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
   });
 });

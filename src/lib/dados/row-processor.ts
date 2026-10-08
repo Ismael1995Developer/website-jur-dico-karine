@@ -11,7 +11,12 @@
 import type { Prisma } from "@prisma/client";
 import { recordAudit } from "@/lib/audit";
 import { normalizeForMatch } from "./br-format";
-import type { MappedRow, ProcessRowParams, ProcessRowResult } from "./types";
+import {
+  REVIEW_PREFIX,
+  type MappedRow,
+  type ProcessRowParams,
+  type ProcessRowResult,
+} from "./types";
 
 const RELATIONSHIP_FIELDS = ["clientId", "processId"];
 
@@ -160,13 +165,23 @@ async function processRowUnsafe(
       );
     }
 
+    // Avisos que na tela pediriam confirmação não recusam a linha nem são
+    // engolidos: a linha é importada e marcada "revisar".
+    const warnings = adapter.createWarnings
+      ? await adapter.createWarnings(validated.data)
+      : [];
+    const reviewNote =
+      warnings.length > 0 ? `${REVIEW_PREFIX} ${warnings.join(" | ")}` : null;
+
     if (dryRun) {
       return {
         rowNumber,
-        status: "VALID",
+        status: reviewNote ? "WARNING" : "VALID",
         entityId: null,
         matchedBy: null,
-        errorMessage: null,
+        errorMessage: reviewNote
+          ? `Será importada e marcada para revisão. ${reviewNote}`
+          : null,
         fieldChanges: null,
         rawData: row,
       };
@@ -183,14 +198,17 @@ async function processRowUnsafe(
         batchId,
         sourceRow: rowNumber,
         input: validated.data,
+        ...(warnings.length > 0 ? { reviewWarnings: warnings } : {}),
       }),
     });
+    // Continua CREATED (é o que o "desfazer importação" reverte); a marca de
+    // revisão vai na mensagem e no relatório de linhas com erro/aviso.
     return {
       rowNumber,
       status: "CREATED",
       entityId: createdId,
       matchedBy: null,
-      errorMessage: null,
+      errorMessage: reviewNote,
       fieldChanges: null,
       rawData: row,
     };

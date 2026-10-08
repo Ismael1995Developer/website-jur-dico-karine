@@ -900,12 +900,13 @@ function ResultStep({
             <Download className="h-4 w-4" /> Baixar relatório
           </a>
         </Button>
-        {batch.errorRows > 0 && (
+        {(batch.errorRows > 0 || batch.warningRows > 0) && (
           <Button variant="outline" asChild>
             <a
               href={`/api/painel/dados/${entidade}/importar/${batch.id}/relatorio-erros`}
             >
-              <FileSpreadsheet className="h-4 w-4" /> Baixar planilha de erros
+              <FileSpreadsheet className="h-4 w-4" /> Baixar linhas com erro ou
+              para revisar
             </a>
           </Button>
         )}

@@ -15,7 +15,7 @@
  * devido.
  */
 
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
@@ -47,6 +47,105 @@ export interface InstallmentPartnerPayoutResult {
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
+async function lockInstallment(
+  tx: Prisma.TransactionClient,
+  installmentId: number,
+  tenantId: string,
+  agreementId?: number,
+): Promise<void> {
+  const agreementFilter =
+    agreementId === undefined
+      ? Prisma.empty
+      : Prisma.sql`AND ai."agreementId" = ${agreementId}`;
+  const locked = await tx.$queryRaw<{ id: number }[]>`
+    SELECT ai."id" FROM "AgreementInstallment" ai
+    JOIN "Agreement" a ON a."id" = ai."agreementId"
+    WHERE ai."id" = ${installmentId} ${agreementFilter}
+      AND a."tenantId" = ${tenantId}
+    FOR UPDATE OF ai`;
+  if (locked.length === 0)
+    throw new PartnerPayoutError("Parcela não encontrada", 404);
+}
+
+function loadInstallment(tx: Prisma.TransactionClient, installmentId: number) {
+  return tx.agreementInstallment.findUniqueOrThrow({
+    where: { id: installmentId },
+    include: {
+      financialEntry: true,
+      partnerPayouts: {
+        where: { canceledAt: null, paidAt: { not: null } },
+        select: {
+          id: true,
+          partnerLawyerId: true,
+          amount: true,
+          paidAmount: true,
+        },
+      },
+      agreement: {
+        select: {
+          agreementNumber: true,
+          clientId: true,
+          processId: true,
+          process: {
+            select: {
+              partnerLawyers: {
+                select: {
+                  id: true,
+                  participationType: true,
+                  percentage: true,
+                  includeSuccumbency: true,
+                  lawyer: { select: { name: true } },
+                },
+                orderBy: { createdAt: "asc" },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+type LoadedInstallment = Awaited<ReturnType<typeof loadInstallment>>;
+
+/** Parte do parceiro sobre o recebido menos o já repassado a ele;
+ * `excludeEntryId` = o próprio repasse em edição (não conta contra si). */
+function dueForPartner(
+  row: LoadedInstallment,
+  partnerIndex: number,
+  excludeEntryId?: number,
+): number {
+  const partners = row.agreement.process?.partnerLawyers ?? [];
+  const partner = partners[partnerIndex];
+  const alreadyPaid = row.partnerPayouts
+    .filter(
+      (payout) =>
+        payout.partnerLawyerId === partner.id &&
+        (excludeEntryId === undefined || payout.id !== excludeEntryId),
+    )
+    .reduce(
+      (sum, payout) =>
+        sum +
+        (decimalToNumberOrNull(payout.paidAmount) ??
+          decimalToNumber(payout.amount)),
+      0,
+    );
+  const entry = row.financialEntry;
+  return partnerDueOnInstallment({
+    feeAmount: decimalToNumber(row.feeAmount),
+    succumbencyFeeAmount: decimalToNumber(row.succumbencyFeeAmount),
+    partners: partners.map((p) => ({
+      participationType: p.participationType,
+      percentage: decimalToNumberOrNull(p.percentage),
+      includeSuccumbency: p.includeSuccumbency,
+    })),
+    partnerIndex,
+    receivedFraction:
+      entry.paidAt && !entry.canceledAt ? paidFraction(entry) : 0,
+    alreadyPaid,
+  });
+}
+
 export async function createInstallmentPartnerPayout(params: {
   agreementId: number;
   installmentId: number;
@@ -63,46 +162,8 @@ export async function createInstallmentPartnerPayout(params: {
   );
 
   return prisma.$transaction(async (tx) => {
-    const locked = await tx.$queryRaw<{ id: number }[]>`
-      SELECT ai."id" FROM "AgreementInstallment" ai
-      JOIN "Agreement" a ON a."id" = ai."agreementId"
-      WHERE ai."id" = ${installmentId} AND ai."agreementId" = ${agreementId}
-        AND a."tenantId" = ${tenantId}
-      FOR UPDATE OF ai`;
-    if (locked.length === 0)
-      throw new PartnerPayoutError("Parcela não encontrada", 404);
-
-    const row = await tx.agreementInstallment.findUniqueOrThrow({
-      where: { id: installmentId },
-      include: {
-        financialEntry: true,
-        partnerPayouts: {
-          where: { canceledAt: null, paidAt: { not: null } },
-          select: { partnerLawyerId: true, amount: true, paidAmount: true },
-        },
-        agreement: {
-          select: {
-            agreementNumber: true,
-            clientId: true,
-            processId: true,
-            process: {
-              select: {
-                partnerLawyers: {
-                  select: {
-                    id: true,
-                    participationType: true,
-                    percentage: true,
-                    includeSuccumbency: true,
-                    lawyer: { select: { name: true } },
-                  },
-                  orderBy: { createdAt: "asc" },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
+    await lockInstallment(tx, installmentId, tenantId, agreementId);
+    const row = await loadInstallment(tx, installmentId);
 
     const entry = row.financialEntry;
     if (entry.canceledAt)
@@ -131,27 +192,7 @@ export async function createInstallmentPartnerPayout(params: {
         409,
       );
 
-    const alreadyPaid = row.partnerPayouts
-      .filter((payout) => payout.partnerLawyerId === partner.id)
-      .reduce(
-        (sum, payout) =>
-          sum +
-          (decimalToNumberOrNull(payout.paidAmount) ??
-            decimalToNumber(payout.amount)),
-        0,
-      );
-    const due = partnerDueOnInstallment({
-      feeAmount: decimalToNumber(row.feeAmount),
-      succumbencyFeeAmount: decimalToNumber(row.succumbencyFeeAmount),
-      partners: partners.map((p) => ({
-        participationType: p.participationType,
-        percentage: decimalToNumberOrNull(p.percentage),
-        includeSuccumbency: p.includeSuccumbency,
-      })),
-      partnerIndex,
-      receivedFraction: paidFraction(entry),
-      alreadyPaid,
-    });
+    const due = dueForPartner(row, partnerIndex);
     if (due <= 0)
       throw new PartnerPayoutError(
         "A parte deste parceiro nesta parcela já foi repassada.",
@@ -208,4 +249,69 @@ export async function createInstallmentPartnerPayout(params: {
 
     return { entryId: created.id, amount, remainingDue: round(due - amount) };
   });
+}
+
+type Money = Prisma.Decimal | number;
+
+/** O que o repasse efetivamente tira do devido: o valor pago enquanto
+ * estiver baixado e não cancelado; zero caso contrário. */
+function effectivePayout(entry: {
+  amount: Money;
+  paidAmount: Money | null;
+  paidAt: Date | null;
+  canceledAt: Date | null;
+}): number {
+  if (!entry.paidAt || entry.canceledAt) return 0;
+  return (
+    decimalToNumberOrNull(entry.paidAmount) ?? decimalToNumber(entry.amount)
+  );
+}
+
+/**
+ * Edição de um repasse pelo Financeiro (valor, valor pago, nova baixa ou
+ * reabertura de cancelado): o valor resultante nunca passa da parte devida
+ * ao parceiro na parcela — a mesma regra da criação, com a parcela travada
+ * e descontando os OUTROS repasses dele. Chamar na transação da edição,
+ * DEPOIS de gravar (um erro desfaz a edição).
+ */
+export async function assertPayoutEditWithinDue(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  payout: {
+    id: number;
+    partnerPayoutInstallmentId: number;
+    partnerLawyerId: number | null;
+    amount: Money;
+    paidAmount: Money | null;
+    paidAt: Date | null;
+    canceledAt: Date | null;
+  },
+): Promise<void> {
+  const value = round(effectivePayout(payout));
+  if (value <= 0) return;
+
+  await lockInstallment(tx, payout.partnerPayoutInstallmentId, tenantId);
+  const row = await loadInstallment(tx, payout.partnerPayoutInstallmentId);
+  const entry = row.financialEntry;
+  if (!entry.paidAt || entry.canceledAt)
+    throw new PartnerPayoutError(
+      "A parcela deste repasse não está recebida — o repasse só pode ser baixado sobre parcela recebida.",
+      409,
+    );
+
+  const partners = row.agreement.process?.partnerLawyers ?? [];
+  const partnerIndex = partners.findIndex(
+    (p) => p.id === payout.partnerLawyerId,
+  );
+  if (partnerIndex < 0)
+    throw new PartnerPayoutError(
+      "O parceiro deste repasse não está mais vinculado ao processo do acordo — o valor não pode ser alterado.",
+      409,
+    );
+
+  const due = dueForPartner(row, partnerIndex, payout.id);
+  if (value > due + 0.005)
+    throw new PartnerPayoutError(
+      `O repasse (${value.toFixed(2)}) passa do devido ao parceiro nesta parcela (${due.toFixed(2)}).`,
+    );
 }

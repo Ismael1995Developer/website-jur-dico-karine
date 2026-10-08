@@ -1,6 +1,9 @@
+import { isPartialPayment } from "@/lib/financeiro/entry-status";
+
 export const AGREEMENT_STATUSES = [
   "previsto",
   "pendente",
+  "parcial",
   "pago",
   "atrasado",
   "cancelado",
@@ -21,14 +24,24 @@ function dateKey(date: Date): string {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
+type Money = number | { toString(): string } | null;
+
+/** `amounts` informado: baixa com valor pago menor que o da parcela é
+ * "parcial" (mesma regra do Financeiro — `computeEntryStatus`). */
 export function computeAgreementStatus(
   dueDate: Date,
   paidAt: Date | null,
   canceledAt: Date | null,
   now = new Date(),
+  amounts?: { amount: Money; paidAmount: Money },
 ): AgreementStatus {
   if (canceledAt) return "cancelado";
-  if (paidAt) return "pago";
+  if (paidAt) {
+    return amounts &&
+      isPartialPayment(amounts.amount, paidAt, amounts.paidAmount)
+      ? "parcial"
+      : "pago";
+  }
 
   const due = dateKey(dueDate);
   const today = dateKey(now);
@@ -40,6 +53,7 @@ export function computeAgreementStatus(
 export const AGREEMENT_AGGREGATE_STATUSES = [
   "pendente",
   "em_andamento",
+  "parcial",
   "quitado",
   "atrasado",
   "cancelado",
@@ -55,7 +69,8 @@ export type AgreementAggregateStatus =
  *
  * Não confundir com `AgreementStatus` (por parcela): aqui "pendente" quer
  * dizer "nenhuma parcela paga e nenhuma atrasada", o que inclui parcelas
- * individualmente "previsto" ou "pendente".
+ * individualmente "previsto" ou "pendente". "parcial" = alguma parcela
+ * recebida em parte (saldo em aberto) e nenhuma atrasada — nunca "quitado".
  */
 export function computeAgreementAggregateStatus(
   installmentStatuses: AgreementStatus[],
@@ -64,6 +79,7 @@ export function computeAgreementAggregateStatus(
   if (active.length === 0) return "cancelado";
 
   if (active.some((status) => status === "atrasado")) return "atrasado";
+  if (active.some((status) => status === "parcial")) return "parcial";
 
   const paidCount = active.filter((status) => status === "pago").length;
   if (paidCount === active.length) return "quitado";

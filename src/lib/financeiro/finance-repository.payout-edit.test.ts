@@ -1,0 +1,122 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/** Edição de repasse pelo Financeiro revalida contra a parte devida ao
+ * parceiro na parcela (mesma regra da criação). */
+
+const financialEntry = vi.hoisted(() => ({
+  findFirst: vi.fn(),
+  update: vi.fn(),
+  fields: { amount: "FinancialEntry.amount" },
+}));
+const client = vi.hoisted(() => ({ findFirst: vi.fn() }));
+const tx = vi.hoisted(() => ({ financialEntry }));
+const $transaction = vi.hoisted(() =>
+  vi.fn(async (cb: (client: unknown) => unknown) => cb(tx)),
+);
+vi.mock("@/lib/prisma", () => ({
+  prisma: { financialEntry, client, $transaction },
+}));
+vi.mock("@/lib/audit", () => ({
+  recordAudit: vi.fn().mockResolvedValue(undefined),
+}));
+const assertPayoutEditWithinDue = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/acordos/partner-payout", () => ({
+  assertPayoutEditWithinDue,
+}));
+
+import { updateEntry } from "./finance-repository";
+
+const TENANT = "karine";
+const PAID_AT = new Date("2026-10-05T15:00:00.000Z");
+
+function payoutEntry(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 900,
+    tenantId: TENANT,
+    type: "despesa",
+    description: "Repasse — Juliano",
+    amount: 600,
+    paidAmount: 600,
+    dueDate: PAID_AT,
+    paidAt: PAID_AT,
+    canceledAt: null,
+    canceledPaidAt: null,
+    canceledPaidAmount: null,
+    createdAt: PAID_AT,
+    updatedAt: PAID_AT,
+    clientId: 7,
+    processId: null,
+    partnerLawyerId: 4,
+    partnerPayoutInstallmentId: 50,
+    agreementInstallment: null,
+    client: null,
+    process: null,
+    ...overrides,
+  };
+}
+
+describe("updateEntry — repasse a parceiro", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    client.findFirst.mockResolvedValue({ id: 7 });
+    financialEntry.findFirst.mockResolvedValue(payoutEntry());
+  });
+
+  it("alterar o valor revalida, na transação, com o registro já gravado", async () => {
+    const updated = payoutEntry({ amount: 700, paidAmount: 700 });
+    financialEntry.update.mockResolvedValue(updated);
+
+    await updateEntry(900, TENANT, { amount: 700 } as never, 1);
+
+    expect(assertPayoutEditWithinDue).toHaveBeenCalledWith(
+      tx,
+      TENANT,
+      expect.objectContaining({
+        id: 900,
+        partnerPayoutInstallmentId: 50,
+        partnerLawyerId: 4,
+        amount: 700,
+      }),
+    );
+  });
+
+  it("acima do devido: o erro sobe e a edição não é concluída", async () => {
+    financialEntry.update.mockResolvedValue(payoutEntry({ amount: 900 }));
+    assertPayoutEditWithinDue.mockRejectedValueOnce(
+      Object.assign(new Error("passa do devido"), { status: 400 }),
+    );
+
+    await expect(
+      updateEntry(900, TENANT, { amount: 900 } as never, 1),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("nova baixa, valor pago e reabertura de cancelado também revalidam", async () => {
+    financialEntry.update.mockResolvedValue(payoutEntry());
+    for (const input of [
+      { paid: true, paidAt: "2026-10-05" },
+      { paid: true, paidAt: "2026-10-05", paidAmount: 650 },
+      { canceled: false },
+    ]) {
+      await updateEntry(900, TENANT, input as never, 1);
+    }
+    expect(assertPayoutEditWithinDue).toHaveBeenCalledTimes(3);
+  });
+
+  it("editar só descrição/observação não revalida (não bloqueia legado)", async () => {
+    financialEntry.update.mockResolvedValue(payoutEntry());
+    await updateEntry(900, TENANT, { description: "Repasse" } as never, 1);
+    expect(assertPayoutEditWithinDue).not.toHaveBeenCalled();
+  });
+
+  it("despesa comum (sem parcela de repasse) nunca passa pela regra", async () => {
+    financialEntry.findFirst.mockResolvedValue(
+      payoutEntry({ partnerPayoutInstallmentId: null, partnerLawyerId: null }),
+    );
+    financialEntry.update.mockResolvedValue(
+      payoutEntry({ partnerPayoutInstallmentId: null, amount: 5_000 }),
+    );
+    await updateEntry(900, TENANT, { amount: 5_000 } as never, 1);
+    expect(assertPayoutEditWithinDue).not.toHaveBeenCalled();
+  });
+});

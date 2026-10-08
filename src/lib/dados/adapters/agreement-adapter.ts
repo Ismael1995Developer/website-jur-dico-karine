@@ -12,6 +12,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import {
+  collectCreateWarnings,
   createAgreement,
   deleteAgreement,
   getAgreement,
@@ -72,6 +73,7 @@ const FREQUENCY_OPTIONS = [
 const STATUS_LABELS: Record<AgreementStatus, string> = {
   previsto: "Previsto",
   pendente: "Pendente",
+  parcial: "Parcial",
   pago: "Pago",
   atrasado: "Atrasado",
   cancelado: "Cancelado",
@@ -632,8 +634,17 @@ export const agreementAdapter: EntityAdapter<
     return computeFieldChanges(flatExisting, input, FIELD_LABELS);
   },
 
+  async createWarnings(input) {
+    const warnings = await collectCreateWarnings(
+      input as unknown as Parameters<typeof collectCreateWarnings>[0],
+      null,
+    );
+    return warnings.map((warning) => warning.message);
+  },
+
   // Fase 1.2: importação/exportação em massa ainda não migrada para tenant
-  // context (onda MT-4) — `null` preserva o comportamento atual.
+  // context (onda MT-4) — `null` preserva o comportamento atual. Os avisos
+  // já viraram "revisar" na linha (`createWarnings` + row-processor).
   async create(input, actorId) {
     return createAgreement(
       input as unknown as Parameters<typeof createAgreement>[0],
