@@ -7,7 +7,7 @@ import { Prisma } from "@prisma/client";
 const tx = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
   agreementInstallment: { findUniqueOrThrow: vi.fn(), count: vi.fn() },
-  financialEntry: { create: vi.fn() },
+  financialEntry: { create: vi.fn(), count: vi.fn() },
 }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -18,6 +18,7 @@ const recordAudit = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/audit", () => ({ recordAudit }));
 
 const {
+  assertInstallmentPayoutsWithinDue,
   assertPayoutEditWithinDue,
   createInstallmentPartnerPayout,
   PartnerPayoutError,
@@ -276,5 +277,80 @@ describe("assertPayoutEditWithinDue — edição de repasse pelo Financeiro", ()
     await expect(check({ paidAt: null })).resolves.toBeUndefined();
     await expect(check({ canceledAt: NOW })).resolves.toBeUndefined();
     expect(tx.$queryRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe("assertInstallmentPayoutsWithinDue — reabrir/reduzir o recebimento da parcela", () => {
+  const check = () => assertInstallmentPayoutsWithinDue(tx as never, "t1", 50);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tx.$queryRaw.mockResolvedValue([{ id: 50 }]);
+    tx.financialEntry.count.mockResolvedValue(1);
+  });
+
+  it("parcela sem repasse baixado: libera sem travar nem carregar", async () => {
+    tx.financialEntry.count.mockResolvedValue(0);
+    await expect(check()).resolves.toBeUndefined();
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
+    expect(tx.agreementInstallment.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it("reabrir parcela com repasse de 600: 409 pedindo o estorno", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({
+        paidAt: null,
+        payouts: [{ id: 900, partnerLawyerId: 4, amount: 600 }],
+      }),
+    );
+    const error = await check().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(PartnerPayoutError);
+    expect(error).toMatchObject({ status: 409 });
+    expect((error as Error).message).toBe(
+      "Esta alteração deixa o repasse a Juliano (R$ 600.00) acima do devido na parcela (R$ 0.00). Estorne (cancele) o repasse no Financeiro antes de reabrir ou reduzir o recebimento.",
+    );
+  });
+
+  it("reduzir o recebido pela metade com repasse cheio: 409; com repasse proporcional: ok", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({
+        paidAmount: 500,
+        payouts: [{ id: 900, partnerLawyerId: 4, amount: 600 }],
+      }),
+    );
+    await expect(check()).rejects.toMatchObject({ status: 409 });
+
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({
+        paidAmount: 500,
+        payouts: [{ id: 900, partnerLawyerId: 4, amount: 300 }],
+      }),
+    );
+    await expect(check()).resolves.toBeUndefined();
+  });
+
+  it("cancelar parcela com repasse baixado: 409", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({
+        canceledAt: NOW,
+        payouts: [{ id: 900, partnerLawyerId: 4, amount: 100 }],
+      }),
+    );
+    await expect(check()).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("parcela de outro tenant (trava não acha a linha): 404", async () => {
+    tx.$queryRaw.mockResolvedValue([]);
+    await expect(check()).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("repasse de parceiro que já saiu do processo não bloqueia a edição", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({
+        paidAt: null,
+        payouts: [{ id: 900, partnerLawyerId: 99, amount: 600 }],
+      }),
+    );
+    await expect(check()).resolves.toBeUndefined();
   });
 });

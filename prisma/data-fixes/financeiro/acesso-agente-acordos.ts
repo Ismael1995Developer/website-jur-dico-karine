@@ -22,10 +22,16 @@
  * responsável, então fora do escopo ALL a lista volta vazia e o detalhe dá
  * 403. O diagnóstico mostra também `clients:*`.
  *
- * Aplicar — concede SÓ leitura (VIEW, escopo ALL) ao agente, por override
- * individual. Escrita (EDIT/CREATE/DELETE) não é tocada:
- *   ... --apply --agentes=<userIds> [--conceder=agreements,clients]
- * (`--conceder` padrão: agreements.)
+ * Aplicar — por override individual:
+ *   ... --apply --agentes=<userIds> [--conceder=agreements,clients,processes-edit]
+ * - agreements / clients: SÓ leitura (VIEW, escopo ALL).
+ * - processes-edit: Processos › Editar, escopo SELF — só quando pedido
+ *   explicitamente. É o que libera `partners` no POST/PATCH de acordo. Atenção:
+ *   as sub-rotas /processos/[id]/{parceiros,honorarios,sucumbencia,repasses}
+ *   checam só a permissão, sem escopo — com ela o agente edita parceiros,
+ *   honorários e sucumbência de QUALQUER processo do tenant. O escopo SELF só
+ *   limita PATCH /processos/[id] e protocolar.
+ * (`--conceder` padrão: agreements.) Nenhuma outra escrita é tocada.
  */
 
 import { computeEffectivePermissions } from "@/lib/permissions/engine";
@@ -34,13 +40,35 @@ import type { PermissionScope } from "@/lib/permissions/catalog";
 import { dataFixAudit, prisma, requireIds, runScript } from "./_shared";
 
 const SCRIPT = "acesso-agente-acordos";
-const GRANTABLE = ["agreements", "clients"] as const;
-const REASONS: Record<(typeof GRANTABLE)[number], string> = {
-  agreements:
-    "Item 11: leitura de todos os acordos do tenant pela chave de agente",
-  clients:
-    "Item 14: leitura e busca de todos os clientes do tenant pela chave de agente (evitar duplicata)",
-};
+const GRANTS = {
+  agreements: {
+    resource: "agreements",
+    action: "VIEW",
+    scope: "ALL",
+    reason:
+      "Item 11: leitura de todos os acordos do tenant pela chave de agente",
+    done: "lê acordos de todo o tenant (escrita inalterada)",
+  },
+  clients: {
+    resource: "clients",
+    action: "VIEW",
+    scope: "ALL",
+    reason:
+      "Item 14: leitura e busca de todos os clientes do tenant pela chave de agente (evitar duplicata)",
+    done: "lê clientes de todo o tenant (escrita inalterada)",
+  },
+  "processes-edit": {
+    resource: "processes",
+    action: "EDIT",
+    scope: "SELF",
+    reason:
+      "Item 13: lançar parceiro pelo acordo (partners exige Processos › Editar)",
+    done: "tem Processos › Editar (escopo SELF): lança parceiro pelo acordo e edita parceiros/honorários/sucumbência de qualquer processo",
+  },
+} as const;
+type GrantKey = keyof typeof GRANTS;
+const GRANT_KEYS = Object.keys(GRANTS) as GrantKey[];
+const DIAGNOSED_RESOURCES = ["agreements", "clients", "processes"] as const;
 const DEFAULT_CLIENTS = [
   "Rossoni",
   "Fernanda",
@@ -177,7 +205,7 @@ runScript("Acesso da chave de agente a acordos e clientes", async (args) => {
     console.log(
       `  cargo: ${agent.jobRole ? `${agent.jobRole.name}${agent.jobRole.isActive ? "" : " (INATIVO)"}` : "nenhum"}`,
     );
-    for (const resource of GRANTABLE) {
+    for (const resource of DIAGNOSED_RESOURCES) {
       for (const action of ["VIEW", "EDIT", "CREATE", "DELETE"]) {
         const grant = effective.get(`${resource}:${action}`);
         console.log(
@@ -221,27 +249,44 @@ runScript("Acesso da chave de agente a acordos e clientes", async (args) => {
     }
   }
 
-  if (!args.apply) return;
-  const resources = (args.get("conceder") ?? "agreements")
+  const requested = (args.get("conceder") ?? "agreements")
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean);
-  for (const resource of resources) {
-    if (!GRANTABLE.includes(resource as (typeof GRANTABLE)[number]))
+  for (const key of requested) {
+    if (!GRANT_KEYS.includes(key as GrantKey))
       throw new Error(
-        `--conceder aceita só ${GRANTABLE.join(", ")} (recebido: ${resource}).`,
+        `--conceder aceita só ${GRANT_KEYS.join(", ")} (recebido: ${key}).`,
       );
+  }
+  if (requested.includes("processes-edit"))
+    console.log(
+      "\nAVISO processes-edit: as sub-rotas de processo (parceiros, honorários, sucumbência, repasses) não checam escopo — o agente poderá alterá-las em qualquer processo do tenant.",
+    );
+  if (!args.apply) {
+    console.log(
+      `\nDry-run: nada gravado. Com --apply concederia: ${requested
+        .map((key) => {
+          const grant = GRANTS[key as GrantKey];
+          return `${grant.resource}:${grant.action} (${grant.scope})`;
+        })
+        .join(", ")}.`,
+    );
+    return;
   }
   const agentIds = requireIds(args, "agentes");
 
-  for (const resource of resources) {
+  for (const key of requested as GrantKey[]) {
+    const grant = GRANTS[key];
     const permission = await prisma.permission.findUnique({
-      where: { resource_action: { resource, action: "VIEW" } },
+      where: {
+        resource_action: { resource: grant.resource, action: grant.action },
+      },
       select: { id: true },
     });
     if (!permission)
       throw new Error(
-        `Permissão ${resource}:VIEW não existe no catálogo do banco.`,
+        `Permissão ${grant.resource}:${grant.action} não existe no catálogo do banco.`,
       );
 
     for (const userId of agentIds) {
@@ -252,8 +297,8 @@ runScript("Acesso da chave de agente a acordos e clientes", async (args) => {
         );
       const existing = agent.permissionOverrides.find(
         (override) =>
-          override.permission.resource === resource &&
-          override.permission.action === "VIEW",
+          override.permission.resource === grant.resource &&
+          override.permission.action === grant.action,
       );
       await prisma.$transaction(async (tx) => {
         await tx.userPermissionOverride.upsert({
@@ -264,25 +309,23 @@ runScript("Acesso da chave de agente a acordos e clientes", async (args) => {
             userId,
             permissionId: permission.id,
             effect: "ALLOW",
-            scope: "ALL",
-            reason: REASONS[resource as (typeof GRANTABLE)[number]],
+            scope: grant.scope,
+            reason: grant.reason,
           },
-          update: { effect: "ALLOW", scope: "ALL" },
+          update: { effect: "ALLOW", scope: grant.scope },
         });
         await dataFixAudit(tx, {
           tenantId,
           entityType: "UserPermissionOverride",
-          entityId: `${userId}:${resource}:VIEW`,
+          entityId: `${userId}:${grant.resource}:${grant.action}`,
           script: SCRIPT,
           before: existing
             ? { effect: existing.effect, scope: existing.scope }
             : { override: null },
-          after: { effect: "ALLOW", scope: "ALL" },
+          after: { effect: "ALLOW", scope: grant.scope },
         });
       });
-      console.log(
-        `OK: agente ${userId} lê ${resource} de todo o tenant (escrita inalterada).`,
-      );
+      console.log(`OK: agente ${userId} ${grant.done}.`);
     }
   }
 });

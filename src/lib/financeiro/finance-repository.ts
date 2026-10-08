@@ -50,7 +50,10 @@ import {
   softCancelPatch,
 } from "./soft-cancel";
 import { closeProcessIfAgreementsSettled } from "@/lib/acordos/process-closure";
-import { assertPayoutEditWithinDue } from "@/lib/acordos/partner-payout";
+import {
+  assertInstallmentPayoutsWithinDue,
+  assertPayoutEditWithinDue,
+} from "@/lib/acordos/partner-payout";
 import {
   CLIENT_CASE_RECEIPT_SOURCE,
   syncClientCaseReceipt,
@@ -824,6 +827,19 @@ export async function updateEntry(
         ...updated,
         partnerPayoutInstallmentId: updated.partnerPayoutInstallmentId,
       });
+    }
+    if (
+      existing.agreementInstallment &&
+      (input.amount !== undefined ||
+        input.paidAmount !== undefined ||
+        input.paid !== undefined ||
+        input.canceled !== undefined)
+    ) {
+      await assertInstallmentPayoutsWithinDue(
+        tx,
+        tenantId,
+        existing.agreementInstallment.id,
+      );
     }
     if (actorId) {
       await recordAudit(

@@ -65,7 +65,7 @@ describe("computeExecutiveFinance", () => {
           agreementInstallment: { feeAmount: 5_000, succumbencyFeeAmount: 0 },
         },
       ]); // previstasNoPeriodo
-    financialEntry.aggregate.mockResolvedValueOnce({ _sum: { amount: 0 } });
+    financialEntry.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
 
     const result = await computeExecutiveFinance(range, TENANT);
     expect(result.receita).toBe(9_000);
@@ -99,7 +99,7 @@ describe("computeExecutiveFinance", () => {
       ]) // receitasAbertas
       .mockResolvedValueOnce([partial]) // vencidas
       .mockResolvedValueOnce([partial]); // previstasNoPeriodo
-    financialEntry.aggregate.mockResolvedValueOnce({ _sum: { amount: 0 } });
+    financialEntry.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
 
     const result = await computeExecutiveFinance(range, TENANT);
     expect(result.aReceber).toBe(800);
@@ -123,6 +123,24 @@ describe("computeExecutiveFinance", () => {
     });
   });
 
+  it("a pagar soma o saldo da despesa paga em parte", async () => {
+    const range = resolveDashboardPeriod({ kind: "month" }, NOW);
+    financialEntry.findMany.mockResolvedValue([]);
+    financialEntry.aggregate
+      .mockResolvedValueOnce({ _sum: { amount: 500 } }) // sem baixa
+      .mockResolvedValueOnce({ _sum: { amount: 2_000, paidAmount: 1_500 } }); // parciais
+
+    const result = await computeExecutiveFinance(range, TENANT);
+    expect(result.aPagar).toBe(1_000);
+    for (const [args] of financialEntry.aggregate.mock.calls)
+      expect(args.where).toMatchObject({
+        tenantId: TENANT,
+        type: "despesa",
+        canceledAt: null,
+      });
+    financialEntry.findMany.mockReset();
+  });
+
   it("compara com o período anterior (receitaAnterior)", async () => {
     const range = resolveDashboardPeriod({ kind: "month" }, NOW);
     financialEntry.findMany
@@ -136,7 +154,7 @@ describe("computeExecutiveFinance", () => {
       .mockResolvedValueOnce([]) // receitasAbertas
       .mockResolvedValueOnce([]) // vencidas
       .mockResolvedValueOnce([]); // previstasNoPeriodo
-    financialEntry.aggregate.mockResolvedValueOnce({ _sum: { amount: 0 } });
+    financialEntry.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
 
     const result = await computeExecutiveFinance(range, TENANT);
     expect(result.receita).toBe(1_000);

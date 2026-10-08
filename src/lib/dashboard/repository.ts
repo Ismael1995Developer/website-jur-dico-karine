@@ -11,23 +11,16 @@ import {
   officeNetRevenuePaidAmount,
   officeRevenueRelation,
 } from "@/lib/financeiro/office-revenue";
-import { openBalanceWhere } from "@/lib/financeiro/payment-where";
+import {
+  openBalanceWhere,
+  sumOpenBalance,
+} from "@/lib/financeiro/payment-where";
 import {
   DASHBOARD_TIME_ZONE,
   dashboardPeriods,
   type DashboardPeriods,
 } from "./date";
 import type { DashboardData, DashboardFinance } from "./types";
-
-async function sumAmount(
-  where: Prisma.FinancialEntryWhereInput,
-): Promise<number> {
-  const result = await prisma.financialEntry.aggregate({
-    _sum: { amount: true },
-    where,
-  });
-  return decimalToNumber(result._sum.amount);
-}
 
 /**
  * Fase 1.2C — `tenantId` sempre o PRIMEIRO campo do `where`, nunca opcional:
@@ -47,7 +40,7 @@ export async function computeDashboardFinance(
   // têm `amount` bruto (o valor do acordo) — só honorários + honorários
   // sucumbenciais contam como receita, e ainda descontada a participação dos
   // advogados parceiros (ver officeNetRevenueAmount). Por isso
-  // aReceber/vencido usam findMany + redução em vez de `sumAmount` (aggregate
+  // aReceber/vencido usam findMany + redução em vez de aggregate (aggregate
   // não sabe distinguir bruto de receita real).
   const [
     receitasAbertas,
@@ -81,7 +74,8 @@ export async function computeDashboardFinance(
       },
       select: { amount: true, paidAmount: true, ...officeRevenueRelation },
     }),
-    sumAmount({ tenantId, type: "despesa", paidAt: null, canceledAt: null }),
+    // Inclui o saldo da despesa paga em parte, como no "a receber".
+    sumOpenBalance({ tenantId, type: "despesa", canceledAt: null }),
     prisma.financialEntry.findMany({
       where: {
         tenantId,

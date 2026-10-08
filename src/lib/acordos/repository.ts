@@ -32,6 +32,7 @@ import {
   type PartnerParticipationLike,
 } from "@/lib/parceiros/agreement-share";
 import { applyAgreementPartners } from "@/lib/parceiros/agreement-partners";
+import { assertInstallmentPayoutsWithinDue } from "./partner-payout";
 import { closeProcessIfAgreementsSettled } from "./process-closure";
 import {
   CLIENT_CASE_RECEIPT_SOURCE,
@@ -1125,6 +1126,20 @@ export async function updateAgreementInstallment(
         where: { id: row.financialEntryId },
         data: entryData,
       });
+    }
+    if (
+      row.agreement.tenantId &&
+      (input.paid !== undefined ||
+        input.paidAmount !== undefined ||
+        input.canceled !== undefined ||
+        "feeAmount" in installmentData ||
+        changesValueOrDate)
+    ) {
+      await assertInstallmentPayoutsWithinDue(
+        tx,
+        row.agreement.tenantId,
+        installmentId,
+      );
     }
 
     const resolvedDueDate =

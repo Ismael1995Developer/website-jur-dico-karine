@@ -39,7 +39,10 @@ import {
   officeRevenueRelation,
   partnerShareAmount,
 } from "@/lib/financeiro/office-revenue";
-import { openBalanceWhere } from "@/lib/financeiro/payment-where";
+import {
+  openBalanceWhere,
+  sumOpenBalance,
+} from "@/lib/financeiro/payment-where";
 import { overdueDueDateLimit } from "@/lib/financeiro/entry-status";
 import { dateKeyInSaoPaulo } from "./date";
 import {
@@ -144,10 +147,8 @@ export async function computeExecutiveFinance(
         ...officeRevenueRelation,
       },
     }),
-    prisma.financialEntry.aggregate({
-      _sum: { amount: true },
-      where: { tenantId, type: "despesa", paidAt: null, canceledAt: null },
-    }),
+    // Inclui o saldo da despesa paga em parte, como no "a receber".
+    sumOpenBalance({ tenantId, type: "despesa", canceledAt: null }),
     prisma.financialEntry.findMany({
       where: {
         tenantId,
@@ -215,7 +216,7 @@ export async function computeExecutiveFinance(
     lucro,
     fluxoCaixa: { entradas: receita, saidas: despesas },
     aReceber,
-    aPagar: decimalToNumber(despesasAbertas._sum.amount),
+    aPagar: despesasAbertas,
     saldo: lucro,
     vencido,
     receitaAnterior,

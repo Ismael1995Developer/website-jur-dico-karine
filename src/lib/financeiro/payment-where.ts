@@ -10,6 +10,7 @@
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { decimalToNumber } from "@/lib/money";
 import {
   addDaysToDateKey,
   addMonthsToDateKey,
@@ -34,6 +35,32 @@ export function partiallyPaidWhere(): Prisma.FinancialEntryWhereInput {
 /** Em aberto = sem baixa OU com baixa parcial. */
 export function openBalanceWhere(): Prisma.FinancialEntryWhereInput {
   return { OR: [{ paidAt: null }, partiallyPaidWhere()] };
+}
+
+/** Saldo em aberto (valor cheio sem baixa + valor − pago no parcial) por
+ * dois aggregates, sem carregar linhas. `where` não pode filtrar
+ * `paidAt`/`paidAmount` (são definidos aqui). */
+export async function sumOpenBalance(
+  where: Prisma.FinancialEntryWhereInput,
+): Promise<number> {
+  const [unpaid, partial] = await Promise.all([
+    prisma.financialEntry.aggregate({
+      _sum: { amount: true },
+      where: { ...where, paidAt: null },
+    }),
+    prisma.financialEntry.aggregate({
+      _sum: { amount: true, paidAmount: true },
+      where: { ...where, ...partiallyPaidWhere() },
+    }),
+  ]);
+  return (
+    decimalToNumber(unpaid._sum.amount) +
+    Math.max(
+      0,
+      decimalToNumber(partial._sum.amount) -
+        decimalToNumber(partial._sum.paidAmount),
+    )
+  );
 }
 
 /** Meses à frente (além do atual) em que ocorrência de recorrência entra na

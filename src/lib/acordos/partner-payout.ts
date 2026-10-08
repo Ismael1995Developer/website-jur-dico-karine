@@ -108,19 +108,17 @@ function loadInstallment(tx: Prisma.TransactionClient, installmentId: number) {
 
 type LoadedInstallment = Awaited<ReturnType<typeof loadInstallment>>;
 
-/** Parte do parceiro sobre o recebido menos o já repassado a ele;
+/** Total já repassado (baixado, não cancelado) a um vínculo de parceiro;
  * `excludeEntryId` = o próprio repasse em edição (não conta contra si). */
-function dueForPartner(
+function paidOutTo(
   row: LoadedInstallment,
-  partnerIndex: number,
+  partnerLawyerId: number,
   excludeEntryId?: number,
 ): number {
-  const partners = row.agreement.process?.partnerLawyers ?? [];
-  const partner = partners[partnerIndex];
-  const alreadyPaid = row.partnerPayouts
+  return row.partnerPayouts
     .filter(
       (payout) =>
-        payout.partnerLawyerId === partner.id &&
+        payout.partnerLawyerId === partnerLawyerId &&
         (excludeEntryId === undefined || payout.id !== excludeEntryId),
     )
     .reduce(
@@ -130,6 +128,12 @@ function dueForPartner(
           decimalToNumber(payout.amount)),
       0,
     );
+}
+
+/** Parte do parceiro sobre o que a parcela tem RECEBIDO agora (0 se não
+ * recebida ou cancelada). */
+function receivedShare(row: LoadedInstallment, partnerIndex: number): number {
+  const partners = row.agreement.process?.partnerLawyers ?? [];
   const entry = row.financialEntry;
   return partnerDueOnInstallment({
     feeAmount: decimalToNumber(row.feeAmount),
@@ -142,8 +146,24 @@ function dueForPartner(
     partnerIndex,
     receivedFraction:
       entry.paidAt && !entry.canceledAt ? paidFraction(entry) : 0,
-    alreadyPaid,
+    alreadyPaid: 0,
   });
+}
+
+/** Parte do parceiro sobre o recebido menos o já repassado a ele. */
+function dueForPartner(
+  row: LoadedInstallment,
+  partnerIndex: number,
+  excludeEntryId?: number,
+): number {
+  const partner = (row.agreement.process?.partnerLawyers ?? [])[partnerIndex];
+  return Math.max(
+    0,
+    round(
+      receivedShare(row, partnerIndex) -
+        paidOutTo(row, partner.id, excludeEntryId),
+    ),
+  );
 }
 
 export async function createInstallmentPartnerPayout(params: {
@@ -314,4 +334,41 @@ export async function assertPayoutEditWithinDue(
     throw new PartnerPayoutError(
       `O repasse (${value.toFixed(2)}) passa do devido ao parceiro nesta parcela (${due.toFixed(2)}).`,
     );
+}
+
+/**
+ * Mudança na PARCELA (reabrir, reduzir o valor pago, cancelar, mudar valor
+ * ou honorário) nunca deixa os repasses já baixados acima da parte devida
+ * a cada parceiro sobre o que ficou recebido. Se deixar: 409 pedindo o
+ * estorno do repasse antes. Chamar na transação da edição, DEPOIS de gravar.
+ * Repasse de parceiro que já saiu do processo não entra na conta (não há
+ * parte a calcular — e não é esta edição que o torna indevido).
+ */
+export async function assertInstallmentPayoutsWithinDue(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  installmentId: number,
+): Promise<void> {
+  const active = await tx.financialEntry.count({
+    where: {
+      partnerPayoutInstallmentId: installmentId,
+      canceledAt: null,
+      paidAt: { not: null },
+    },
+  });
+  if (active === 0) return;
+
+  await lockInstallment(tx, installmentId, tenantId);
+  const row = await loadInstallment(tx, installmentId);
+  const partners = row.agreement.process?.partnerLawyers ?? [];
+  partners.forEach((partner, index) => {
+    const paidOut = round(paidOutTo(row, partner.id));
+    if (paidOut <= 0) return;
+    const share = receivedShare(row, index);
+    if (paidOut > share + 0.005)
+      throw new PartnerPayoutError(
+        `Esta alteração deixa o repasse a ${partner.lawyer.name} (R$ ${paidOut.toFixed(2)}) acima do devido na parcela (R$ ${share.toFixed(2)}). Estorne (cancele) o repasse no Financeiro antes de reabrir ou reduzir o recebimento.`,
+        409,
+      );
+  });
 }

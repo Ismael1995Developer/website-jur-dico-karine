@@ -136,7 +136,10 @@ o saldo devido (parte do parceiro × fração recebida − já repassado). Acima
 do devido é recusado, e parcela não recebida dá 409. Editar o repasse depois
 (`PATCH /financeiro/[id]` com `amount`, `paidAmount`, nova baixa ou
 `{"canceled":false}`) passa pela mesma conta, descontando os outros repasses
-do parceiro: acima do devido dá 400.
+do parceiro: acima do devido dá 400. No sentido inverso, reabrir, reduzir o
+valor pago, cancelar ou mudar valor/honorário de uma **parcela** que já tem
+repasse baixado dá **409** se o repasse ficar acima do devido: estorne
+(cancele) o repasse no Financeiro antes.
 
 **Status `parcial` nos acordos.** Parcela com baixa menor que o valor fica
 `parcial` (mesmo vencida), e o acordo com alguma parcela assim também
@@ -161,7 +164,12 @@ vínculo ao processo é criado sem `percentage`. O vínculo continua editável:
 O parceiro é gravado no **vínculo do processo** do acordo, não no acordo.
 Por isso exige que o acordo tenha processo (400 sem `processId`, no corpo
 ou no acordo existente) e que o agente tenha, além de Acordos ›
-Criar/Editar, **Processos › Editar** (403 sem ela). Advogado ainda não
+Criar/Editar, **Processos › Editar** (403 sem ela). Para o agente, essa
+permissão é concedida só sob pedido, por
+`acesso-agente-acordos.ts --conceder=processes-edit` (escopo "Só o
+próprio"). Atenção: as rotas de parceiros, honorários, sucumbência e
+repasses do processo não checam escopo — com ela o agente as altera em
+qualquer processo. Advogado ainda não
 vinculado ao processo entra com o padrão do cadastro (Juliano 40, demais
 50, sucumbência incluída). Advogado já vinculado tem só os campos enviados
 alterados. Vínculo de valor fixo não é alterado por aqui (409). A soma dos

@@ -20,8 +20,19 @@ vi.mock("@/lib/audit", () => ({
   recordAudit: vi.fn().mockResolvedValue(undefined),
 }));
 const assertPayoutEditWithinDue = vi.hoisted(() => vi.fn());
+const assertInstallmentPayoutsWithinDue = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/acordos/partner-payout", () => ({
   assertPayoutEditWithinDue,
+  assertInstallmentPayoutsWithinDue,
+}));
+vi.mock("./client-case-receipt", () => ({
+  CLIENT_CASE_RECEIPT_SOURCE: {
+    AGREEMENT_INSTALLMENT: "AGREEMENT_INSTALLMENT",
+  },
+  syncClientCaseReceipt: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("@/lib/acordos/process-closure", () => ({
+  closeProcessIfAgreementsSettled: vi.fn().mockResolvedValue(false),
 }));
 
 import { updateEntry } from "./finance-repository";
@@ -118,5 +129,67 @@ describe("updateEntry — repasse a parceiro", () => {
     );
     await updateEntry(900, TENANT, { amount: 5_000 } as never, 1);
     expect(assertPayoutEditWithinDue).not.toHaveBeenCalled();
+    expect(assertInstallmentPayoutsWithinDue).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateEntry — parcela de acordo com repasse", () => {
+  const installmentEntry = (overrides: Record<string, unknown> = {}) =>
+    payoutEntry({
+      id: 700,
+      type: "receita",
+      amount: 1_000,
+      paidAmount: 1_000,
+      partnerLawyerId: null,
+      partnerPayoutInstallmentId: null,
+      agreementInstallment: {
+        id: 55,
+        feeAmount: 300,
+        agreement: { clientId: 7, processId: null },
+      },
+      ...overrides,
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    client.findFirst.mockResolvedValue({ id: 7 });
+    financialEntry.findFirst.mockResolvedValue(installmentEntry());
+  });
+
+  it.each([
+    ["reabrir", { paid: false }],
+    [
+      "reduzir o valor pago",
+      { paid: true, paidAt: "2026-10-05", paidAmount: 400 },
+    ],
+    ["cancelar", { canceled: true, cancelReason: "erro" }],
+    ["mudar o valor", { amount: 2_000 }],
+  ])(
+    "%s pelo Financeiro revalida os repasses da parcela",
+    async (_l, input) => {
+      financialEntry.update.mockResolvedValue(installmentEntry());
+      await updateEntry(700, TENANT, input as never, 1);
+      expect(assertInstallmentPayoutsWithinDue).toHaveBeenCalledWith(
+        tx,
+        TENANT,
+        55,
+      );
+    },
+  );
+
+  it("repasse acima do devido: o 409 sobe e a edição não conclui", async () => {
+    financialEntry.update.mockResolvedValue(installmentEntry({ paidAt: null }));
+    assertInstallmentPayoutsWithinDue.mockRejectedValueOnce(
+      Object.assign(new Error("Estorne (cancele) o repasse"), { status: 409 }),
+    );
+    await expect(
+      updateEntry(700, TENANT, { paid: false } as never, 1),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("só descrição: não passa pela regra", async () => {
+    financialEntry.update.mockResolvedValue(installmentEntry());
+    await updateEntry(700, TENANT, { description: "x" } as never, 1);
+    expect(assertInstallmentPayoutsWithinDue).not.toHaveBeenCalled();
   });
 });
