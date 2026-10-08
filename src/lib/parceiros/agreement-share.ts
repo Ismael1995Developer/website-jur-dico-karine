@@ -118,3 +118,23 @@ export function partnerSharesOnInstallment(
   );
   return partners.map((_, index) => contractual[index] + succumbency[index]);
 }
+
+/** Quanto ainda falta repassar a UM parceiro numa parcela: a parte dele
+ * sobre o que já foi RECEBIDO (`receivedFraction`, 0–1 — parcial conta na
+ * proporção) menos o que já foi repassado. Nunca negativo; centavos. */
+export function partnerDueOnInstallment(params: {
+  feeAmount: number;
+  succumbencyFeeAmount: number;
+  partners: PartnerParticipationLike[];
+  partnerIndex: number;
+  receivedFraction: number;
+  alreadyPaid: number;
+}): number {
+  const shares = partnerSharesOnInstallment(
+    params.feeAmount,
+    params.succumbencyFeeAmount,
+    params.partners,
+  );
+  const share = (shares[params.partnerIndex] ?? 0) * params.receivedFraction;
+  return Math.max(0, Math.round((share - params.alreadyPaid) * 100) / 100);
+}

@@ -7,25 +7,20 @@ import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import {
   nonPartnerPayoutExpenseWhere,
   officeNetRevenueAmount,
+  officeNetRevenueOpenAmount,
   officeNetRevenuePaidAmount,
   officeRevenueRelation,
 } from "@/lib/financeiro/office-revenue";
+import {
+  openBalanceWhere,
+  sumOpenBalance,
+} from "@/lib/financeiro/payment-where";
 import {
   DASHBOARD_TIME_ZONE,
   dashboardPeriods,
   type DashboardPeriods,
 } from "./date";
 import type { DashboardData, DashboardFinance } from "./types";
-
-async function sumAmount(
-  where: Prisma.FinancialEntryWhereInput,
-): Promise<number> {
-  const result = await prisma.financialEntry.aggregate({
-    _sum: { amount: true },
-    where,
-  });
-  return decimalToNumber(result._sum.amount);
-}
 
 /**
  * Fase 1.2C — `tenantId` sempre o PRIMEIRO campo do `where`, nunca opcional:
@@ -45,7 +40,7 @@ export async function computeDashboardFinance(
   // têm `amount` bruto (o valor do acordo) — só honorários + honorários
   // sucumbenciais contam como receita, e ainda descontada a participação dos
   // advogados parceiros (ver officeNetRevenueAmount). Por isso
-  // aReceber/vencido usam findMany + redução em vez de `sumAmount` (aggregate
+  // aReceber/vencido usam findMany + redução em vez de aggregate (aggregate
   // não sabe distinguir bruto de receita real).
   const [
     receitasAbertas,
@@ -55,9 +50,20 @@ export async function computeDashboardFinance(
     vencidas,
     previstas,
   ] = await Promise.all([
+    // Em aberto inclui baixa parcial — conta só o saldo (ver reduce abaixo).
     prisma.financialEntry.findMany({
-      where: { tenantId, type: "receita", paidAt: null, canceledAt: null },
-      select: { amount: true, ...officeRevenueRelation },
+      where: {
+        tenantId,
+        type: "receita",
+        canceledAt: null,
+        ...openBalanceWhere(),
+      },
+      select: {
+        amount: true,
+        paidAt: true,
+        paidAmount: true,
+        ...officeRevenueRelation,
+      },
     }),
     prisma.financialEntry.findMany({
       where: {
@@ -68,7 +74,8 @@ export async function computeDashboardFinance(
       },
       select: { amount: true, paidAmount: true, ...officeRevenueRelation },
     }),
-    sumAmount({ tenantId, type: "despesa", paidAt: null, canceledAt: null }),
+    // Inclui o saldo da despesa paga em parte, como no "a receber".
+    sumOpenBalance({ tenantId, type: "despesa", canceledAt: null }),
     prisma.financialEntry.findMany({
       where: {
         tenantId,
@@ -85,14 +92,19 @@ export async function computeDashboardFinance(
       where: {
         tenantId,
         type: "receita",
-        paidAt: null,
         canceledAt: null,
+        ...openBalanceWhere(),
         // Vencido = dia civil do vencimento antes de hoje em SP — mesma regra
         // do status da linha (financeiro/entry-status), não a meia-noite de
         // SP em si (que marcava como vencido o legado gravado à 00:00Z hoje).
         dueDate: { lt: startOfDateOnlyDay(periods.todayKey) },
       },
-      select: { amount: true, ...officeRevenueRelation },
+      select: {
+        amount: true,
+        paidAt: true,
+        paidAmount: true,
+        ...officeRevenueRelation,
+      },
     }),
     // Previsto do mês: tudo que VENCE no mês corrente, pago ou não — é o
     // indicador que enxerga parcela futura de acordo (os outros só olham
@@ -108,7 +120,7 @@ export async function computeDashboardFinance(
     }),
   ]);
   const aReceber = receitasAbertas.reduce(
-    (total, entry) => total + officeNetRevenueAmount(entry),
+    (total, entry) => total + officeNetRevenueOpenAmount(entry),
     0,
   );
   const recebido = receitasPagas.reduce(
@@ -127,7 +139,7 @@ export async function computeDashboardFinance(
     0,
   );
   const vencido = vencidas.reduce(
-    (total, entry) => total + officeNetRevenueAmount(entry),
+    (total, entry) => total + officeNetRevenueOpenAmount(entry),
     0,
   );
   return {

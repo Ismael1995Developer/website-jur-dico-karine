@@ -93,6 +93,9 @@ export const createRecurrenceSchema = z
     }
   });
 
+export const RECURRENCE_APPLY_TO = ["future", "current_and_future"] as const;
+export type RecurrenceApplyTo = (typeof RECURRENCE_APPLY_TO)[number];
+
 /** `null` em paymentMethod/notes limpa o campo; ausente = não altera. */
 export const updateRecurrenceSchema = z
   .object({
@@ -108,10 +111,16 @@ export const updateRecurrenceSchema = z
     frequency: z.enum(RECURRENCE_FREQUENCIES),
     interval: intField(z.number().int().min(1, "Intervalo mínimo: 1")),
     startDate: dateKey("Informe a data de início"),
+    /** Até onde a edição propaga: só meses futuros (padrão) ou também o
+     * mês atual, se ainda em aberto. Pagos e passados nunca mudam. */
+    applyTo: z.enum(RECURRENCE_APPLY_TO),
   })
   .partial()
   .strict()
-  .refine((value) => Object.keys(value).length > 0, "Nada para alterar");
+  .refine(
+    (value) => Object.keys(value).some((key) => key !== "applyTo"),
+    "Nada para alterar",
+  );
 
 export type RecurrenceCreateInput = z.infer<typeof createRecurrenceSchema>;
 export type RecurrenceUpdateInput = z.infer<typeof updateRecurrenceSchema>;

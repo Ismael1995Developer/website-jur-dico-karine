@@ -33,11 +33,16 @@ import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import {
   nonPartnerPayoutExpenseWhere,
   officeNetRevenueAmount,
+  officeNetRevenueOpenAmount,
   officeNetRevenuePaidAmount,
   officeRevenueAmount,
   officeRevenueRelation,
   partnerShareAmount,
 } from "@/lib/financeiro/office-revenue";
+import {
+  openBalanceWhere,
+  sumOpenBalance,
+} from "@/lib/financeiro/payment-where";
 import { overdueDueDateLimit } from "@/lib/financeiro/entry-status";
 import { dateKeyInSaoPaulo } from "./date";
 import {
@@ -127,26 +132,40 @@ export async function computeExecutiveFinance(
     sumPaidReceita(currentPaid, tenantId),
     sumPaidDespesa(currentPaid, tenantId),
     sumPaidReceita(previousPaid, tenantId),
-    prisma.financialEntry.findMany({
-      where: { tenantId, type: "receita", paidAt: null, canceledAt: null },
-      select: { amount: true, ...officeRevenueRelation },
-    }),
-    prisma.financialEntry.aggregate({
-      _sum: { amount: true },
-      where: { tenantId, type: "despesa", paidAt: null, canceledAt: null },
-    }),
+    // Em aberto inclui baixa parcial — conta só o saldo.
     prisma.financialEntry.findMany({
       where: {
         tenantId,
         type: "receita",
-        paidAt: null,
         canceledAt: null,
+        ...openBalanceWhere(),
+      },
+      select: {
+        amount: true,
+        paidAt: true,
+        paidAmount: true,
+        ...officeRevenueRelation,
+      },
+    }),
+    // Inclui o saldo da despesa paga em parte, como no "a receber".
+    sumOpenBalance({ tenantId, type: "despesa", canceledAt: null }),
+    prisma.financialEntry.findMany({
+      where: {
+        tenantId,
+        type: "receita",
+        canceledAt: null,
+        ...openBalanceWhere(),
         // Dia civil do vencimento antes de hoje em SP (financeiro/entry-status).
         // Antes era `< agora`: um título que vence hoje (gravado ao meio-dia
         // de SP) já contava como vencido a partir das 12:00.
         dueDate: { lt: overdueDueDateLimit() },
       },
-      select: { amount: true, ...officeRevenueRelation },
+      select: {
+        amount: true,
+        paidAt: true,
+        paidAmount: true,
+        ...officeRevenueRelation,
+      },
     }),
     // Competência do período: tudo que VENCE entre start e end, pago ou não.
     // Sem esta consulta, escolher "Outubro/2026" no seletor não mostrava nada
@@ -162,6 +181,7 @@ export async function computeExecutiveFinance(
       select: {
         amount: true,
         paidAt: true,
+        paidAmount: true,
         dueDate: true,
         ...officeRevenueRelation,
       },
@@ -169,11 +189,11 @@ export async function computeExecutiveFinance(
   ]);
 
   const aReceber = receitasAbertas.reduce(
-    (sum, entry) => sum + officeNetRevenueAmount(entry),
+    (sum, entry) => sum + officeNetRevenueOpenAmount(entry),
     0,
   );
   const vencido = vencidas.reduce(
-    (sum, entry) => sum + officeNetRevenueAmount(entry),
+    (sum, entry) => sum + officeNetRevenueOpenAmount(entry),
     0,
   );
   const lucro = receita - despesas;
@@ -187,7 +207,7 @@ export async function computeExecutiveFinance(
     previsto += liquido;
     brutoPrevisto += officeRevenueAmount(entry);
     participacaoParceiros += partnerShareAmount(entry);
-    if (!entry.paidAt) previstoAReceber += liquido;
+    previstoAReceber += officeNetRevenueOpenAmount(entry);
   }
 
   return {
@@ -196,7 +216,7 @@ export async function computeExecutiveFinance(
     lucro,
     fluxoCaixa: { entradas: receita, saidas: despesas },
     aReceber,
-    aPagar: decimalToNumber(despesasAbertas._sum.amount),
+    aPagar: despesasAbertas,
     saldo: lucro,
     vencido,
     receitaAnterior,
@@ -224,8 +244,8 @@ export interface ExecutiveCommercial {
   clientesEmNegociacao: number;
   processosAtivos: number;
   acordosFechados: number;
-  /** Acordos com pelo menos uma parcela em aberto (não paga, não
-   * cancelada) — snapshot atual. */
+  /** Acordos com pelo menos uma parcela em aberto (sem baixa ou paga em
+   * parte, não cancelada) — snapshot atual. */
   acordosAtivos: number;
   /** Atividade operacional CRIADA dentro do período selecionado — usada no
    * bloco "período selecionado" (Épico 05.1), para seguir o mesmo filtro
@@ -281,7 +301,9 @@ export async function computeExecutiveCommercial(
       where: {
         tenantId,
         installments: {
-          some: { financialEntry: { paidAt: null, canceledAt: null } },
+          some: {
+            financialEntry: { canceledAt: null, ...openBalanceWhere() },
+          },
         },
       },
     }),

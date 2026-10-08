@@ -9,16 +9,29 @@ import {
   dueDateForPeriod,
   endOfPeriod,
   generationStart,
-  materializationHorizon,
+  materializationHorizon as horizonWith,
   occurrenceAt,
   occurrencesAfter,
   occurrencesInWindow,
-  plannedOccurrences,
+  plannedOccurrences as plannedWith,
+  RECURRENCE_HORIZON_MONTHS,
   recurrencePeriodOf,
   skipsStartPeriod,
   type RecurrenceFrequency,
   type RecurrenceSchedule,
 } from "./schedule";
+
+// Os casos de calendário abaixo foram escritos com o horizonte M+2; a regra
+// de calendário não depende do horizonte, então eles o fixam em 2. O padrão
+// de produção (M+12) tem testes próprios no fim do arquivo.
+const LEGACY_HORIZON = 2;
+const materializationHorizon = (today: string) =>
+  horizonWith(today, LEGACY_HORIZON);
+const plannedOccurrences = (
+  s: RecurrenceSchedule,
+  generateFrom: string,
+  today: string,
+) => plannedWith(s, generateFrom, today, LEGACY_HORIZON);
 
 const schedule = (
   frequency: RecurrenceFrequency,
@@ -496,5 +509,54 @@ describe("F3.1 — nenhum vencimento antes da data de início", () => {
         }
       }
     }
+  });
+});
+
+describe("horizonte padrão M+12 (item 8)", () => {
+  it("padrão de produção é 12 meses", () => {
+    expect(RECURRENCE_HORIZON_MONTHS).toBe(12);
+    expect(horizonWith("2026-10-08")).toBe("2027-10-31");
+    expect(horizonWith("2026-12-31")).toBe("2027-12-31");
+  });
+
+  it("pró-labore mensal: 13 meses seguidos, sem lacuna nem período repetido, valor fixo por regra", () => {
+    const s = schedule("MONTHLY", "2026-01-05");
+    const occurrences = plannedWith(s, "2026-10-08", "2026-10-08");
+    const periods = occurrences.map((o) => o.period);
+    expect(periods[0]).toBe("2026-10");
+    expect(periods.at(-1)).toBe("2027-10");
+    expect(periods).toHaveLength(13);
+    expect(new Set(periods).size).toBe(periods.length);
+    // Sem lacunas: cada período é o mês seguinte do anterior.
+    for (let i = 1; i < periods.length; i += 1) {
+      const [y0, m0] = periods[i - 1].split("-").map(Number);
+      const [y1, m1] = periods[i].split("-").map(Number);
+      expect(y1 * 12 + m1 - (y0 * 12 + m0)).toBe(1);
+    }
+  });
+
+  it("para na data final antes do horizonte", () => {
+    const s = schedule("MONTHLY", "2026-01-10", { endDate: "2027-03-31" });
+    const periods = plannedWith(s, "2026-10-08", "2026-10-08").map(
+      (o) => o.period,
+    );
+    expect(periods.at(-1)).toBe("2027-03");
+    expect(periods).toHaveLength(6);
+  });
+
+  it("meses sem sincronizar são recuperados a partir de generateFrom (sem buraco)", () => {
+    const s = schedule("MONTHLY", "2026-05-05");
+    // Última geração em maio; sync só roda em outubro: junho–setembro voltam.
+    const periods = plannedWith(s, "2026-05-05", "2026-10-08").map(
+      (o) => o.period,
+    );
+    expect(periods.slice(0, 6)).toEqual([
+      "2026-05",
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+    ]);
   });
 });

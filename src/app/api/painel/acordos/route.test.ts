@@ -115,3 +115,49 @@ describe("POST /api/painel/acordos — RBAC", () => {
     expect(repoMock.createAgreement).not.toHaveBeenCalled();
   });
 });
+
+describe("POST /api/painel/acordos — item 13: parceiros", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  function makePostRequest(body: unknown) {
+    return new NextRequest("http://localhost/x", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  const body = {
+    clientId: 1,
+    processId: 9,
+    installments: [{ dueDate: "2026-11-10", baseAmount: 1000 }],
+    partners: [{ lawyerId: 4 }],
+  };
+
+  it("com parceiro e sem processes:EDIT: 403, acordo não é criado", async () => {
+    tenantMock.requireTenantPermission.mockImplementation(
+      async (resource: string) => {
+        if (resource === "processes")
+          throw makeAuthError("Acesso negado: processes:edit", 403);
+        return ctx(1, "ALL");
+      },
+    );
+    const res = await POST(makePostRequest(body));
+    expect(res.status).toBe(403);
+    expect(repoMock.createAgreement).not.toHaveBeenCalled();
+  });
+
+  it("com as duas permissões: cria com os parceiros", async () => {
+    tenantMock.requireTenantPermission.mockResolvedValue(ctx(1, "ALL"));
+    repoMock.createAgreement.mockResolvedValue({ id: 10 });
+    const res = await POST(makePostRequest(body));
+    expect(res.status).toBe(201);
+    expect(tenantMock.requireTenantPermission).toHaveBeenCalledWith(
+      "processes",
+      "EDIT",
+    );
+    expect(repoMock.createAgreement.mock.calls[0][0].partners).toEqual([
+      { lawyerId: 4 },
+    ]);
+  });
+});

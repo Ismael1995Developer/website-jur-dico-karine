@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTenantPermission } from "@/lib/tenant/context";
 import { isOwnerInScope } from "@/lib/permissions/scope-filters";
-import { handleApiError, parsePositiveId } from "@/lib/api";
+import {
+  handleApiError,
+  invalidInputResponse,
+  parsePositiveId,
+} from "@/lib/api";
 import {
   deleteAgreement,
   getAgreement,
@@ -64,12 +68,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       );
     }
 
-    const parsed = updateAgreementSchema.safeParse(await req.json());
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Dados inválidos", issues: parsed.error.issues },
-        { status: 400 },
-      );
+    const parsed = updateAgreementSchema.safeParse(
+      await req.json().catch(() => undefined),
+    );
+    if (!parsed.success) return invalidInputResponse(parsed.error);
+    // Parceiro é gravado no vínculo do processo: mesma permissão da aba
+    // Parceiros do processo.
+    if (parsed.data.partners?.length) {
+      await requireTenantPermission("processes", "EDIT");
     }
     return NextResponse.json({
       agreement: await updateAgreement(

@@ -115,8 +115,15 @@ export async function createClient(
   userId?: number,
   db: ClientDb = prisma,
 ): Promise<ClientDTO> {
+  // Responsável = quem criou: sem isso o cliente nasce fora do escopo
+  // Próprios/Departamento até de quem o cadastrou (caso da chave de agente).
   const c = await db.client.create({
-    data: { ...input, tenantId, createdById: userId ?? null },
+    data: {
+      ...input,
+      tenantId,
+      createdById: userId ?? null,
+      responsibleLawyerId: userId ?? null,
+    },
   });
   return toClientDTO(c);
 }

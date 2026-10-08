@@ -141,11 +141,37 @@ export function partnerShareAmount(entry: RevenueEntryLike): number {
   );
 }
 
+/** Fração já paga de um lançamento com baixa (0–1). Sem `paidAmount`
+ * (baixa antiga sem valor) ou pago a maior conta como 1 — a regra de
+ * sempre (`paidAmount ?? amount`). Pagamento parcial (`paidAmount <
+ * amount`) dá a proporção: honorário e parte do parceiro de uma parcela de
+ * acordo paga pela metade contam pela metade. */
+export function paidFraction(entry: {
+  amount: Prisma.Decimal | number;
+  paidAmount?: Prisma.Decimal | number | null;
+}): number {
+  const total = decimalToNumber(entry.amount);
+  const paid = decimalToNumberOrNull(entry.paidAmount ?? null);
+  if (paid == null || total <= 0) return 1;
+  return Math.min(1, Math.max(0, paid / total));
+}
+
+/** Fração ainda em aberto: 1 sem baixa, o complemento no parcial. */
+export function openFraction(entry: {
+  amount: Prisma.Decimal | number;
+  paidAt?: Date | null;
+  paidAmount?: Prisma.Decimal | number | null;
+}): number {
+  return entry.paidAt ? 1 - paidFraction(entry) : 1;
+}
+
 /** A mesma `partnerShareAmount`, repartida por advogado (soma das partes =
  * total). Exige a relação `officeRevenueWithLawyersRelation`; participação
- * sem `lawyerId` carregado fica de fora da lista (nunca da soma total). */
+ * sem `lawyerId` carregado fica de fora da lista (nunca da soma total).
+ * `fraction` escala as partes (ex.: `paidFraction` no realizado). */
 export function partnerSharesByLawyer(
   entry: RevenueEntryLike,
+  fraction = 1,
 ): { lawyerId: number; amount: number }[] {
   const installment = entry.agreementInstallment;
   const relations = installment?.agreement?.process?.partnerLawyers ?? [];
@@ -158,7 +184,7 @@ export function partnerSharesByLawyer(
   return relations.flatMap((relation, index) =>
     relation.lawyerId === undefined || shares[index] === 0
       ? []
-      : [{ lawyerId: relation.lawyerId, amount: shares[index] }],
+      : [{ lawyerId: relation.lawyerId, amount: shares[index] * fraction }],
   );
 }
 
@@ -180,19 +206,24 @@ export function officeNetRevenueAmount(entry: RevenueEntryLike): number {
   return Math.max(0, officeRevenueAmount(entry) - partnerShareAmount(entry));
 }
 
-/** Mesma regra aplicada ao valor já recebido (`paidAmount`). Para parcelas de
- * acordo, a composição honorários/sucumbência é a definida no cadastro —
- * não é recalculada proporcionalmente se o valor pago divergir do previsto
- * (limitação documentada: um recebimento parcial não redistribui
- * honorários automaticamente; ajustar manualmente feeAmount/succumbencyFeeAmount
- * quando isso importar). */
+/** Honorários BRUTOS efetivamente recebidos. Parcela de acordo paga em
+ * parte conta na proporção paga (`paidFraction`); pago a maior não infla o
+ * honorário (a fração tem teto 1). Lançamento comum: o valor pago. */
 export function officeRevenuePaidAmount(
   entry: RevenueEntryLike & { paidAmount: Prisma.Decimal | null },
 ): number {
-  if (entry.agreementInstallment) return officeRevenueAmount(entry);
+  if (entry.agreementInstallment)
+    return officeRevenueAmount(entry) * paidFraction(entry);
   return entry.paidAmount != null
     ? decimalToNumber(entry.paidAmount)
     : decimalToNumber(entry.amount);
+}
+
+/** Parte dos parceiros sobre o que foi efetivamente recebido. */
+export function partnerSharePaidAmount(
+  entry: RevenueEntryLike & { paidAmount: Prisma.Decimal | null },
+): number {
+  return partnerShareAmount(entry) * paidFraction(entry);
 }
 
 /** Receita líquida efetivamente recebida (bruto recebido - parceiros). */
@@ -201,8 +232,18 @@ export function officeNetRevenuePaidAmount(
 ): number {
   return Math.max(
     0,
-    officeRevenuePaidAmount(entry) - partnerShareAmount(entry),
+    officeRevenuePaidAmount(entry) - partnerSharePaidAmount(entry),
   );
+}
+
+/** Receita líquida ainda a receber: tudo sem baixa, o saldo no parcial. */
+export function officeNetRevenueOpenAmount(
+  entry: RevenueEntryLike & {
+    paidAt?: Date | null;
+    paidAmount?: Prisma.Decimal | null;
+  },
+): number {
+  return officeNetRevenueAmount(entry) * openFraction(entry);
 }
 
 /** Tipos de participação cuja fatia JÁ é deduzida da receita (acima). O

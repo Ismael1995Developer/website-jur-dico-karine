@@ -4,8 +4,13 @@
  * cálculo de participação sobre honorários brutos/sucumbência.
  */
 
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
+import {
+  MissingPercentageError,
+  resolvePartnerParticipation,
+} from "./defaults";
 import { toDateOnlyInstant } from "@/lib/datas";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import {
@@ -50,11 +55,21 @@ function toLawyerDTO(l: {
   phone: string | null;
   notes: string | null;
   active: boolean;
+  defaultPercentage: Prisma.Decimal | null;
+  defaultIncludeSuccumbency: boolean;
   createdAt: Date;
   updatedAt: Date;
 }): LawyerDTO {
   return {
-    ...l,
+    id: l.id,
+    name: l.name,
+    oab: l.oab,
+    email: l.email,
+    phone: l.phone,
+    notes: l.notes,
+    active: l.active,
+    defaultPercentage: decimalToNumberOrNull(l.defaultPercentage),
+    defaultIncludeSuccumbency: l.defaultIncludeSuccumbency,
     createdAt: l.createdAt.toISOString(),
     updatedAt: l.updatedAt.toISOString(),
   };
@@ -96,12 +111,15 @@ export async function createLawyer(
       email: input.email ?? null,
       phone: input.phone ?? null,
       notes: input.notes ?? null,
+      defaultPercentage: input.defaultPercentage ?? null,
+      defaultIncludeSuccumbency: input.defaultIncludeSuccumbency ?? true,
       tenantId,
     },
   });
   if (actorId) {
     await recordAudit({
       actorId,
+      tenantId,
       action: "CREATE",
       entityType: "Lawyer",
       entityId: lawyer.id,
@@ -124,10 +142,17 @@ export async function updateLawyer(
   if (actorId) {
     await recordAudit({
       actorId,
+      tenantId,
       action: "UPDATE",
       entityType: "Lawyer",
       entityId: id,
-      changes: input,
+      changes: {
+        before: {
+          defaultPercentage: decimalToNumberOrNull(existing.defaultPercentage),
+          defaultIncludeSuccumbency: existing.defaultIncludeSuccumbency,
+        },
+        requested: input,
+      },
     });
   }
   return toLawyerDTO(lawyer);
@@ -243,6 +268,18 @@ export async function createPartnerLawyer(
   });
   if (!lawyer) throw new PartnerError("Advogado parceiro não encontrado", 404);
 
+  let resolved;
+  try {
+    resolved = resolvePartnerParticipation(input, {
+      defaultPercentage: decimalToNumberOrNull(lawyer.defaultPercentage),
+      defaultIncludeSuccumbency: lawyer.defaultIncludeSuccumbency,
+    });
+  } catch (error) {
+    if (error instanceof MissingPercentageError)
+      throw new PartnerError(error.message);
+    throw error;
+  }
+
   const existing = await prisma.processPartnerLawyer.findMany({
     where: { processId },
     select: { participationType: true, percentage: true },
@@ -254,7 +291,7 @@ export async function createPartnerLawyer(
     })),
     {
       participationType: input.participationType,
-      percentage: input.percentage ?? null,
+      percentage: resolved.percentage,
     },
   ]);
   if (percentageError) throw new PartnerError(percentageError);
@@ -264,9 +301,9 @@ export async function createPartnerLawyer(
       processId,
       lawyerId: input.lawyerId,
       participationType: input.participationType,
-      percentage: input.percentage ?? null,
+      percentage: resolved.percentage,
       fixedAmount: input.fixedAmount ?? null,
-      includeSuccumbency: input.includeSuccumbency,
+      includeSuccumbency: resolved.includeSuccumbency,
       agreementDate: input.agreementDate
         ? toDateOnlyInstant(input.agreementDate)
         : null,
@@ -277,10 +314,11 @@ export async function createPartnerLawyer(
   if (actorId) {
     await recordAudit({
       actorId,
+      tenantId,
       action: "CREATE",
       entityType: "ProcessPartnerLawyer",
       entityId: created.id,
-      changes: input,
+      changes: { ...input, ...resolved },
     });
   }
   const [contractualBase, succumbencyBase] = await Promise.all([
@@ -336,10 +374,18 @@ export async function updatePartnerLawyer(
   if (actorId) {
     await recordAudit({
       actorId,
+      tenantId,
       action: "UPDATE",
       entityType: "ProcessPartnerLawyer",
       entityId: partnerId,
-      changes: input,
+      changes: {
+        before: {
+          participationType: existing.participationType,
+          percentage: decimalToNumberOrNull(existing.percentage),
+          includeSuccumbency: existing.includeSuccumbency,
+        },
+        requested: input,
+      },
     });
   }
   const [contractualBase, succumbencyBase] = await Promise.all([

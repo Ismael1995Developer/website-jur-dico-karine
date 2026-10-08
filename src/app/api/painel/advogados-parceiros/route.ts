@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTenantPermission } from "@/lib/tenant/context";
-import { handleApiError } from "@/lib/api";
+import { handleApiError, invalidInputResponse } from "@/lib/api";
 import { createLawyer, listLawyers } from "@/lib/parceiros/repository";
 import { createLawyerSchema } from "@/lib/parceiros/validation";
 
@@ -28,13 +28,10 @@ export async function POST(req: NextRequest) {
       "partners",
       "CREATE",
     );
-    const parsed = createLawyerSchema.safeParse(await req.json());
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Dados inválidos", issues: parsed.error.issues },
-        { status: 400 },
-      );
-    }
+    const parsed = createLawyerSchema.safeParse(
+      await req.json().catch(() => undefined),
+    );
+    if (!parsed.success) return invalidInputResponse(parsed.error);
     const lawyer = await createLawyer(parsed.data, tenant.tenantId, user.id);
     return NextResponse.json({ lawyer }, { status: 201 });
   } catch (error) {

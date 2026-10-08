@@ -4,7 +4,7 @@
  *
  * Varre os escritórios ATIVOS com ao menos uma regra ATIVA e roda, em cada
  * um, a MESMA `syncFinancialRecurrences` do botão "Sincronizar recorrências":
- * uma transação por escritório, só o que falta até o fim de M+2, idempotente
+ * uma transação por escritório, só o que falta até o fim de M+12, idempotente
  * pela UNIQUE (recurrenceId, recurrencePeriod) — chamar de novo não duplica.
  *
  * Falha num escritório não impede os demais: conta `failed` e segue (a rota
@@ -39,9 +39,10 @@ async function eligibleTenantIds(db: DbClient): Promise<string[]> {
 
 export async function sweepFinancialRecurrences(
   db: DbClient,
-  options: { now?: Date } = {},
+  options: { now?: Date; horizonMonths?: number } = {},
 ): Promise<RecurrenceSweepResult> {
   const now = options.now ?? new Date();
+  const { horizonMonths } = options;
   const result: RecurrenceSweepResult = {
     tenants: 0,
     failed: 0,
@@ -52,7 +53,11 @@ export async function sweepFinancialRecurrences(
   for (const tenantId of await eligibleTenantIds(db)) {
     result.tenants += 1;
     try {
-      const synced = await syncFinancialRecurrences(db, { tenantId }, { now });
+      const synced = await syncFinancialRecurrences(
+        db,
+        { tenantId },
+        { now, horizonMonths },
+      );
       result.recurrences += synced.recurrences;
       result.created += synced.created;
     } catch (error) {

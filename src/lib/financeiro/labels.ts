@@ -55,6 +55,7 @@ export const ENTRY_STATUS_META: Record<
   { label: string; badge: string }
 > = {
   pago: { label: "Pago", badge: "bg-emerald-100 text-emerald-700" },
+  parcial: { label: "Parcial", badge: "bg-sky-100 text-sky-800" },
   vencido: { label: "Vencido", badge: "bg-red-100 text-red-700" },
   pendente: { label: "Pendente", badge: "bg-amber-100 text-amber-700" },
   cancelado: { label: "Cancelado", badge: "bg-gray-100 text-gray-600" },

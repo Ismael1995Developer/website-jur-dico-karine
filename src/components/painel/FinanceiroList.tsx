@@ -36,6 +36,8 @@ import PeriodFilter, {
   type PeriodFilterState,
 } from "@/components/painel/PeriodFilter";
 import { formatDateBR, parseDateInput, saoPauloDateKey } from "@/lib/datas";
+import { parseMoneyInput } from "@/lib/money";
+import { fetchWithConfirmation } from "@/lib/financeiro/confirm-client";
 import { RecurrentEntryBadge } from "@/components/painel/recorrencias/RecurrenceBadges";
 import FinanceOverviewSection from "@/components/painel/financeiro-overview/FinanceOverviewSection";
 
@@ -74,6 +76,7 @@ export default function FinanceiroList() {
       initialStatus === "pendente" ||
       initialStatus === "vencido" ||
       initialStatus === "pago" ||
+      initialStatus === "parcial" ||
       initialStatus === "cancelado" ||
       initialStatus === "aberto"
     )
@@ -123,6 +126,27 @@ export default function FinanceiroList() {
     return () => clearTimeout(t);
   }, [load]);
 
+  // Gera as recorrências que faltam (idempotente), uma vez por dia por
+  // navegador. Sem permissão de criar, a rota responde 403 e nada acontece.
+  useEffect(() => {
+    const key = `financeiro:recorrencias-sync:${saoPauloDateKey()}`;
+    if (window.localStorage.getItem(key)) return;
+    fetch("/api/painel/financeiro/recorrencias/sincronizar", {
+      method: "POST",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((result: { created?: number } | null) => {
+        if (!result) return;
+        window.localStorage.setItem(key, "1");
+        if ((result.created ?? 0) > 0) {
+          setOverviewVersion((v) => v + 1);
+          void load();
+        }
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- uma vez ao abrir
+  }, []);
+
   const toggleExpand = async (groupId: string, sampleEntryId: number) => {
     if (expandedGroups[groupId]) {
       setExpandedGroups((prev) => ({ ...prev, [groupId]: undefined }));
@@ -152,7 +176,7 @@ export default function FinanceiroList() {
   };
 
   const togglePaid = async (e: EntryDTO) => {
-    let payload: Record<string, unknown> = { paid: e.status !== "pago" };
+    let payload: Record<string, unknown> = { paid: false };
     if (e.status !== "pago") {
       const informed = window.prompt(
         "Data efetiva do pagamento (DD/MM/AAAA):",
@@ -167,24 +191,43 @@ export default function FinanceiroList() {
         );
         return;
       }
-      const paidAmount = window.prompt(
-        "Valor efetivamente pago (R$):",
-        String(e.amount).replace(".", ","),
+      // Parcial: o valor sugerido completa o pagamento (soma ao já pago).
+      const alreadyPaid = e.status === "parcial" ? (e.paidAmount ?? 0) : 0;
+      const informedAmount = window.prompt(
+        e.status === "parcial"
+          ? `Já pago ${formatBRL(alreadyPaid)}; saldo ${formatBRL(e.remainingAmount)}.\nValor recebido agora (R$):`
+          : "Valor efetivamente pago (R$) — menor que o valor deixa o lançamento parcial:",
+        String(e.status === "parcial" ? e.remainingAmount : e.amount).replace(
+          ".",
+          ",",
+        ),
       );
-      if (!paidAmount) return;
-      payload = { paid: true, paidAt, paidAmount };
+      if (!informedAmount) return;
+      const nowPaid = parseMoneyInput(informedAmount);
+      if (!Number.isFinite(nowPaid) || nowPaid <= 0) {
+        alert("Valor inválido.");
+        return;
+      }
+      payload = {
+        paid: true,
+        paidAt,
+        paidAmount: Math.round((alreadyPaid + nowPaid) * 100) / 100,
+      };
     }
-    const res = await fetch(`/api/painel/financeiro/${e.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    const { res, data, declined } = await fetchWithConfirmation(
+      `/api/painel/financeiro/${e.id}`,
+      { method: "PATCH", body: payload },
+    );
+    if (declined) return;
     if (res.ok) {
       setOverviewVersion((v) => v + 1);
       await load();
       if (e.installmentGroupId)
         await refreshExpandedGroup(e.installmentGroupId, e.id);
-    } else alert("Não foi possível atualizar o lançamento.");
+    } else
+      alert(
+        (data.error as string) || "Não foi possível atualizar o lançamento.",
+      );
   };
 
   const remove = async (e: EntryDTO) => {
@@ -268,9 +311,10 @@ export default function FinanceiroList() {
                 hint="Receita do escritório que vence neste período — inclui parcela de acordo ainda não recebida."
               />
               <SummaryCard
-                label="Recebido"
+                label="Recebido (líquido do escritório)"
                 value={data.summary.periodo.recebido}
                 tone="emerald"
+                hint={`Bruto recebido ${formatBRL(data.summary.periodo.brutoRecebido)} − parte dos parceiros ${formatBRL(data.summary.periodo.parceirosRecebido)}.`}
               />
               <SummaryCard
                 label="A receber"
@@ -283,6 +327,25 @@ export default function FinanceiroList() {
                 value={data.summary.periodo.atrasado}
                 tone="red"
                 hint="Venceu neste período e não foi recebido."
+              />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <SummaryCard
+                label="Bruto recebido"
+                value={data.summary.periodo.brutoRecebido}
+                tone="slate"
+                hint="Honorários do escritório recebidos, antes dos parceiros (sem a parte do cliente nos acordos)."
+              />
+              <SummaryCard
+                label="Parte dos parceiros (recebido)"
+                value={data.summary.periodo.parceirosRecebido}
+                tone="violet"
+                hint="Proporcional ao que entrou — parcela paga em parte gera a parte proporcional."
+              />
+              <SummaryCard
+                label="Líquido do escritório"
+                value={data.summary.periodo.recebido}
+                tone="emerald"
               />
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -358,6 +421,7 @@ export default function FinanceiroList() {
           <option value="pendente">Pendentes</option>
           <option value="aberto">Carteira aberta</option>
           <option value="vencido">Vencidos</option>
+          <option value="parcial">Pagos em parte</option>
           <option value="pago">Pagos</option>
           <option value="cancelado">Cancelados</option>
         </FilterSelect>
@@ -591,6 +655,11 @@ export function EntryRow({
         >
           {meta.label}
         </span>
+        {e.status === "parcial" && (
+          <span className="mt-0.5 block text-[11px] text-gray-500">
+            falta {formatBRL(e.remainingAmount)}
+          </span>
+        )}
       </td>
       <td className="px-4 py-3">
         <div className="flex items-center justify-end gap-1">
@@ -603,7 +672,13 @@ export function EntryRow({
           </Link>
           <button
             onClick={() => togglePaid(e)}
-            title={e.status === "pago" ? "Reabrir" : "Dar baixa"}
+            title={
+              e.status === "pago"
+                ? "Reabrir"
+                : e.status === "parcial"
+                  ? "Completar pagamento"
+                  : "Dar baixa"
+            }
             className="text-gray-400 hover:text-emerald-600 p-1"
           >
             {e.status === "pago" ? (

@@ -238,6 +238,7 @@ model User {
 
   // ERP — financeiro (Fase E)
   createdFinancialEntries     FinancialEntry[]      @relation("FinancialEntryCreatedBy")
+  canceledFinancialEntries    FinancialEntry[]      @relation("FinancialEntryCanceledBy")
   createdFinancialRecurrences FinancialRecurrence[] @relation("FinancialRecurrenceCreatedBy")
   createdDocumentTemplates    DocumentTemplate[]    @relation("DocumentTemplateCreatedBy")
   createdGeneratedDocuments   GeneratedDocument[]   @relation("GeneratedDocumentCreatedBy")
@@ -1091,23 +1092,33 @@ model AgendaEvent {
 /// mesmo título compartilham `installmentGroupId`. O status (pago/vencido/
 /// pendente) é DERIVADO de `paidAt`/`dueDate` no servidor — sem coluna.
 model FinancialEntry {
-  id           Int       @id @default(autoincrement())
+  id                 Int       @id @default(autoincrement())
   // LegisPro — Fase 1.1, nullable até backfill. Dinheiro real — a tabela
   // mais sensível de toda a migração (ver docs/legispro/MIGRACAO_KARINE.md,
   // validação de somas antes/depois é obrigatória para esta tabela).
-  tenantId     String?
-  tenant       Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  type         String // receita | despesa
-  description  String
-  amount       Decimal   @db.Decimal(14, 2)
-  dueDate      DateTime
-  paidAt       DateTime?
-  paidAmount   Decimal?  @db.Decimal(14, 2)
-  canceledAt   DateTime?
+  tenantId           String?
+  tenant             Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  type               String // receita | despesa
+  description        String
+  amount             Decimal   @db.Decimal(14, 2)
+  dueDate            DateTime
+  paidAt             DateTime?
+  paidAmount         Decimal?  @db.Decimal(14, 2)
+  canceledAt         DateTime?
   /// Motivo do cancelamento/estorno — obrigatório na prática (validado na
   /// aplicação), guardado aqui para ficar visível no próprio lançamento
   /// (não só no AuditLog).
-  cancelReason String?
+  cancelReason       String?
+  /// Quem cancelou (cancelamento manual). Nulo em cancelamento automático
+  /// da recorrência e em registros anteriores a este campo.
+  canceledById       Int?
+  canceledBy         User?     @relation("FinancialEntryCanceledBy", fields: [canceledById], references: [id], onDelete: SetNull)
+  /// Baixa que existia no momento do cancelamento (soft cancel). `paidAt`/
+  /// `paidAmount` ficam nulos no cancelado — é o que todos os agregados
+  /// esperam —, e o pagamento original fica preservado aqui; reabrir o
+  /// lançamento o restaura.
+  canceledPaidAt     DateTime?
+  canceledPaidAmount Decimal?  @db.Decimal(14, 2)
 
   category      String? // custas_processuais | honorarios_contratuais | sucumbenciais | consulta | ...
   paymentMethod String? // pix | transferencia | dinheiro | boleto | cartao | cheque
@@ -1125,12 +1136,16 @@ model FinancialEntry {
   installmentTotal   Int     @default(1)
 
   // Parcela de acordo que originou este lançamento (quando aplicável).
-  agreementInstallment AgreementInstallment?
+  agreementInstallment AgreementInstallment? @relation("AgreementInstallmentEntry")
 
   // Repasse a advogado parceiro (quando este lançamento é o pagamento devido
   // a ele — despesa vinculada ao processo e ao recebimento de origem).
-  partnerLawyerId Int?
-  partnerLawyer   ProcessPartnerLawyer? @relation(fields: [partnerLawyerId], references: [id], onDelete: SetNull)
+  partnerLawyerId            Int?
+  partnerLawyer              ProcessPartnerLawyer? @relation(fields: [partnerLawyerId], references: [id], onDelete: SetNull)
+  /// Parcela de acordo cuja parte do parceiro este repasse quita (baixa do
+  /// repasse). Nulo em repasses antigos/avulsos por processo.
+  partnerPayoutInstallmentId Int?
+  partnerPayoutInstallment   AgreementInstallment? @relation("PartnerPayoutInstallment", fields: [partnerPayoutInstallmentId], references: [id], onDelete: Restrict)
 
   // Ocorrência de despesa recorrente (F2). Nulos em todo lançamento avulso,
   // parcelado ou antigo — sem backfill; o código antigo ignora estes campos.
@@ -1159,7 +1174,9 @@ model FinancialEntry {
   @@index([paidAt])
   @@index([canceledAt])
   @@index([partnerLawyerId])
+  @@index([partnerPayoutInstallmentId])
   @@index([tenantId])
+  @@index([tenantId, dueDate, id])
 }
 
 /// Regra de despesa recorrente do escritório (F2 — Gestão Financeira):
@@ -1682,6 +1699,12 @@ model Lawyer {
   notes    String?
   active   Boolean @default(true)
 
+  /// Percentual padrão (0–100) sugerido ao vincular o parceiro a um processo
+  /// (regra do escritório: Juliano 40, demais 50). Nulo = sem padrão.
+  defaultPercentage         Decimal? @db.Decimal(5, 2)
+  /// Sucumbência entra na divisão com o parceiro por padrão.
+  defaultIncludeSuccumbency Boolean  @default(true)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1773,7 +1796,7 @@ model ProcessPartnerLawyer {
   participationType  String // percentual_contratual | percentual_sucumbencia | percentual_ambos | fixo
   percentage         Decimal? @db.Decimal(5, 2)
   fixedAmount        Decimal? @db.Decimal(14, 2)
-  includeSuccumbency Boolean  @default(false)
+  includeSuccumbency Boolean  @default(true)
 
   agreementDate DateTime?
   notes         String?
@@ -1865,7 +1888,7 @@ model AgreementInstallment {
   agreementId       Int
   agreement         Agreement      @relation(fields: [agreementId], references: [id], onDelete: Cascade)
   financialEntryId  Int            @unique
-  financialEntry    FinancialEntry @relation(fields: [financialEntryId], references: [id], onDelete: Restrict)
+  financialEntry    FinancialEntry @relation("AgreementInstallmentEntry", fields: [financialEntryId], references: [id], onDelete: Restrict)
   installmentNumber Int
 
   // Composição do valor final (= baseAmount + adjustmentAmount - discountAmount,
@@ -1888,8 +1911,13 @@ model AgreementInstallment {
   // preservando a regra vigente até então: acordo sempre foi 100% honorário.
   feeAmount            Decimal @default(0) @db.Decimal(14, 2)
   succumbencyFeeAmount Decimal @default(0) @db.Decimal(14, 2)
+  /// Justificativa obrigatória quando `feeAmount` passa do valor final da
+  /// parcela (exceção consciente — nunca aceita sem motivo gravado).
+  feeOverrideReason    String?
 
-  clientReceipt ClientCaseReceipt?
+  clientReceipt  ClientCaseReceipt?
+  /// Repasses ao parceiro que quitam a parte dele nesta parcela.
+  partnerPayouts FinancialEntry[]   @relation("PartnerPayoutInstallment")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

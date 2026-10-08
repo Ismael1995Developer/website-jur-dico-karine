@@ -6,13 +6,30 @@ import { describe, expect, it } from "vitest";
 import {
   nextDueForList,
   nextForecastDueDate,
-  previewRecurrenceCreation,
+  previewRecurrenceCreation as previewWith,
+  PREVIEW_MINIMUM,
+  type RecurrencePreviewInput,
 } from "./preview";
 import {
   creationDueDay,
   generationStart,
-  plannedOccurrences,
+  plannedOccurrences as plannedWith,
+  type RecurrenceSchedule,
 } from "./schedule";
+
+// Casos escritos com o horizonte M+2 (a regra de calendário não depende
+// dele); o padrão M+12 é coberto em schedule.test.ts.
+const LEGACY_HORIZON = 2;
+const previewRecurrenceCreation = (
+  input: RecurrencePreviewInput,
+  today: string,
+  minimum: number = PREVIEW_MINIMUM,
+) => previewWith(input, today, minimum, LEGACY_HORIZON);
+const plannedOccurrences = (
+  s: RecurrenceSchedule,
+  generateFrom: string,
+  today: string,
+) => plannedWith(s, generateFrom, today, LEGACY_HORIZON);
 
 const TODAY = "2026-09-15";
 const dates = (list: { dueDate: string }[]) => list.map((o) => o.dueDate);

@@ -6,6 +6,9 @@ export interface LawyerDTO {
   phone: string | null;
   notes: string | null;
   active: boolean;
+  /** Percentual padrão ao vincular a um processo (null = sem padrão). */
+  defaultPercentage: number | null;
+  defaultIncludeSuccumbency: boolean;
   createdAt: string;
   updatedAt: string;
 }

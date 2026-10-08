@@ -70,6 +70,14 @@ export default function ParceirosManager() {
                       </span>
                       <div>
                         <p className="font-medium text-gray-900">{l.name}</p>
+                        {l.defaultPercentage != null && (
+                          <p className="text-xs text-gray-500">
+                            Padrão {l.defaultPercentage}%
+                            {l.defaultIncludeSuccumbency
+                              ? " (com sucumbência)"
+                              : " (sem sucumbência)"}
+                          </p>
+                        )}
                         {l.notes && (
                           <p className="max-w-xs truncate text-xs text-gray-400">
                             {l.notes}
@@ -148,6 +156,12 @@ function LawyerModal({
   const [phone, setPhone] = useState(lawyer?.phone ?? "");
   const [notes, setNotes] = useState(lawyer?.notes ?? "");
   const [active, setActive] = useState(lawyer?.active ?? true);
+  const [defaultPercentage, setDefaultPercentage] = useState(
+    lawyer?.defaultPercentage != null ? String(lawyer.defaultPercentage) : "",
+  );
+  const [defaultIncludeSuccumbency, setDefaultIncludeSuccumbency] = useState(
+    lawyer?.defaultIncludeSuccumbency ?? true,
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -168,6 +182,12 @@ function LawyerModal({
           email: email || undefined,
           phone: phone || undefined,
           notes: notes || undefined,
+          defaultPercentage: defaultPercentage
+            ? Number(defaultPercentage)
+            : lawyer
+              ? null
+              : undefined,
+          defaultIncludeSuccumbency,
           ...(lawyer ? { active } : {}),
         }),
       },
@@ -268,6 +288,33 @@ function LawyerModal({
               className={inputCls}
             />
           </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              Percentual padrão de participação{" "}
+              <span className="font-normal text-gray-400">
+                (sugerido ao vincular a um processo)
+              </span>
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step="0.01"
+              value={defaultPercentage}
+              onChange={(e) => setDefaultPercentage(e.target.value)}
+              placeholder="Ex.: 50"
+              className={inputCls}
+            />
+          </div>
+          <label className="flex items-center gap-2 text-sm text-gray-700">
+            <input
+              type="checkbox"
+              checked={defaultIncludeSuccumbency}
+              onChange={(e) => setDefaultIncludeSuccumbency(e.target.checked)}
+              className="rounded"
+            />
+            Sucumbência entra na divisão por padrão
+          </label>
           {lawyer && (
             <label className="flex items-center gap-2 text-sm text-gray-700">
               <input

@@ -11,17 +11,49 @@ import { parseBrazilDate } from "@/lib/acordos/status";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import { dateOnlyRange } from "@/lib/datas";
 import type { FinancialEntry, Prisma, PrismaClient } from "@prisma/client";
-import { computeEntryStatus, overdueDueDateLimit } from "./entry-status";
+import {
+  computeEntryStatus,
+  overdueDueDateLimit,
+  remainingAmount,
+} from "./entry-status";
 import { generateInstallments } from "./installments";
 import {
   nonPartnerPayoutExpenseWhere,
-  officeNetRevenueAmount,
+  officeNetRevenueOpenAmount,
   officeNetRevenuePaidAmount,
   officeRevenueAmount,
   officeRevenueRelation,
+  openFraction,
+  paidFraction,
   partnerShareAmount,
 } from "./office-revenue";
+import {
+  fullyPaidWhere,
+  openBalanceWhere,
+  partiallyPaidWhere,
+  payablePortfolioWhere,
+} from "./payment-where";
+import {
+  cursorWhere,
+  decodeCursor,
+  encodeCursor,
+  entryOrderBy,
+} from "./pagination";
+import { assertConfirmed, type ConfirmationWarning } from "./confirmations";
+import { dateRangeWarnings } from "./date-guards";
+import { matchPartnerNames, partnerNameWarning } from "./partner-match";
+import { dateOnlyKey } from "@/lib/datas";
+import { duplicatePlanWarnings } from "./duplicate-repository";
+import {
+  cancelAuditSnapshot,
+  reopenPatch,
+  softCancelPatch,
+} from "./soft-cancel";
 import { closeProcessIfAgreementsSettled } from "@/lib/acordos/process-closure";
+import {
+  assertInstallmentPayoutsWithinDue,
+  assertPayoutEditWithinDue,
+} from "@/lib/acordos/partner-payout";
 import {
   CLIENT_CASE_RECEIPT_SOURCE,
   syncClientCaseReceipt,
@@ -39,6 +71,7 @@ import type { EntryCreateInput, EntryUpdateInput } from "./validation";
 import { RECURRENCE_MESSAGES } from "./recurrence/rules";
 
 const PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 100;
 
 const relInclude = {
   client: { select: { name: true } },
@@ -66,6 +99,8 @@ function toEntryDTO(e: EntryWithRels, now = new Date()): EntryDTO {
     process,
     amount,
     paidAmount,
+    canceledPaidAt,
+    canceledPaidAmount,
     ...rest
   } = e;
   return {
@@ -75,9 +110,20 @@ function toEntryDTO(e: EntryWithRels, now = new Date()): EntryDTO {
     dueDate: dueDate.toISOString(),
     paidAt: paidAt ? paidAt.toISOString() : null,
     canceledAt: canceledAt ? canceledAt.toISOString() : null,
+    canceledPaidAt: canceledPaidAt ? canceledPaidAt.toISOString() : null,
+    canceledPaidAmount: decimalToNumberOrNull(canceledPaidAmount),
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
-    status: computeEntryStatus(dueDate, paidAt, now, canceledAt),
+    status: computeEntryStatus(dueDate, paidAt, now, canceledAt, {
+      amount,
+      paidAmount,
+    }),
+    remainingAmount: remainingAmount({
+      amount,
+      paidAt,
+      paidAmount,
+      canceledAt,
+    }),
     clientName: client?.name ?? null,
     processNumber: process?.processNumber ?? null,
   };
@@ -88,10 +134,13 @@ function toEntryDTO(e: EntryWithRels, now = new Date()): EntryDTO {
  * filtro nunca discordar do selo da linha. */
 function statusWhere(status?: string): Prisma.FinancialEntryWhereInput {
   if (status === "cancelado") return { canceledAt: { not: null } };
-  if (status === "aberto") {
-    return { canceledAt: null, paidAt: null };
-  }
-  if (status === "pago") return { canceledAt: null, paidAt: { not: null } };
+  // Carteira aberta inclui o saldo dos pagamentos parciais.
+  if (status === "aberto")
+    return { AND: [{ canceledAt: null }, openBalanceWhere()] };
+  if (status === "pago")
+    return { AND: [{ canceledAt: null }, fullyPaidWhere()] };
+  if (status === "parcial")
+    return { AND: [{ canceledAt: null }, partiallyPaidWhere()] };
   if (status === "pendente")
     return {
       canceledAt: null,
@@ -107,16 +156,6 @@ function statusWhere(status?: string): Prisma.FinancialEntryWhereInput {
   return {};
 }
 
-async function sumAmount(
-  where: Prisma.FinancialEntryWhereInput,
-): Promise<number> {
-  const r = await prisma.financialEntry.aggregate({
-    _sum: { amount: true },
-    where,
-  });
-  return decimalToNumber(r._sum.amount);
-}
-
 export async function computeSummary(
   tenantId: string,
   clientId?: number,
@@ -128,39 +167,57 @@ export async function computeSummary(
     ...(clientId ? { clientId } : {}),
     canceledAt: null,
   };
-  const [receitasPagas, receitasAbertas, despesasPagas, aPagar, periodo] =
-    await Promise.all([
-      prisma.financialEntry.findMany({
-        where: { ...base, type: "receita", paidAt: { not: null } },
-        select: { amount: true, paidAmount: true, ...officeRevenueRelation },
-      }),
-      // Receita própria do escritório: para parcela de acordo com repasse ao
-      // cliente, `amount` é o valor bruto — não pode ser somado como receita
-      // (ver officeRevenueAmount). Por isso não usa `sumAmount`/aggregate.
-      prisma.financialEntry.findMany({
-        where: { ...base, type: "receita", paidAt: null },
-        select: { amount: true, ...officeRevenueRelation },
-      }),
-      prisma.financialEntry.findMany({
-        where: {
-          ...base,
-          type: "despesa",
-          paidAt: { not: null },
-          // Repasse a parceiro percentual já foi deduzido da receita — contar
-          // também como despesa seria a mesma saída duas vezes.
-          ...nonPartnerPayoutExpenseWhere,
-        },
-        select: { amount: true, paidAmount: true },
-      }),
-      sumAmount({ ...base, type: "despesa", paidAt: null }),
-      computePeriodSummary(base, from, to),
-    ]);
+  const [
+    receitasPagas,
+    receitasAbertas,
+    despesasPagas,
+    despesasAbertas,
+    periodo,
+  ] = await Promise.all([
+    prisma.financialEntry.findMany({
+      where: { ...base, type: "receita", paidAt: { not: null } },
+      select: { amount: true, paidAmount: true, ...officeRevenueRelation },
+    }),
+    // Receita própria do escritório: para parcela de acordo com repasse ao
+    // cliente, `amount` é o valor bruto — não pode ser somado como receita
+    // (ver officeRevenueAmount). Por isso não usa aggregate. Parcial entra
+    // com o saldo restante.
+    prisma.financialEntry.findMany({
+      where: { ...base, type: "receita", ...openBalanceWhere() },
+      select: {
+        amount: true,
+        paidAt: true,
+        paidAmount: true,
+        ...officeRevenueRelation,
+      },
+    }),
+    prisma.financialEntry.findMany({
+      where: {
+        ...base,
+        type: "despesa",
+        paidAt: { not: null },
+        // Repasse a parceiro percentual já foi deduzido da receita — contar
+        // também como despesa seria a mesma saída duas vezes.
+        ...nonPartnerPayoutExpenseWhere,
+      },
+      select: { amount: true, paidAmount: true },
+    }),
+    prisma.financialEntry.findMany({
+      where: { ...base, type: "despesa", ...payablePortfolioWhere() },
+      select: { amount: true, paidAt: true, paidAmount: true },
+    }),
+    computePeriodSummary(base, from, to),
+  ]);
   const recebido = receitasPagas.reduce(
     (sum, entry) => sum + officeNetRevenuePaidAmount(entry),
     0,
   );
   const aReceber = receitasAbertas.reduce(
-    (sum, entry) => sum + officeNetRevenueAmount(entry),
+    (sum, entry) => sum + officeNetRevenueOpenAmount(entry),
+    0,
+  );
+  const aPagar = despesasAbertas.reduce(
+    (sum, entry) => sum + remainingAmount(entry),
     0,
   );
   const pago = despesasPagas.reduce(
@@ -225,6 +282,8 @@ async function computePeriodSummary(
     parceiros: 0,
     previsto: 0,
     recebido: 0,
+    brutoRecebido: 0,
+    parceirosRecebido: 0,
     aReceber: 0,
     atrasado: 0,
     despesas: 0,
@@ -241,10 +300,19 @@ async function computePeriodSummary(
     result.bruto += bruto;
     result.parceiros += parceiros;
     result.previsto += liquido;
-    if (entry.paidAt) result.recebido += liquido;
-    else if (entry.dueDate.getTime() < overdueLimit.getTime())
-      result.atrasado += liquido;
-    else result.aReceber += liquido;
+    // Parcial: a fração paga é recebido; o saldo segue a receber/atrasado
+    // (mantém previsto = recebido + aReceber + atrasado).
+    const paid = entry.paidAt ? Math.min(1, paidFraction(entry)) : 0;
+    if (paid > 0) {
+      result.recebido += liquido * paid;
+      result.brutoRecebido += bruto * paid;
+      result.parceirosRecebido += parceiros * paid;
+    }
+    const open = liquido * openFraction(entry);
+    if (open <= 0) continue;
+    if (entry.dueDate.getTime() < overdueLimit.getTime())
+      result.atrasado += open;
+    else result.aReceber += open;
   }
 
   for (const entry of despesas) {
@@ -263,42 +331,69 @@ export async function listEntries(
   tenantId: string,
 ): Promise<EntryListResult> {
   const page = Math.max(1, filters.page ?? 1);
+  const pageSize = Math.min(
+    MAX_PAGE_SIZE,
+    Math.max(1, filters.pageSize ?? PAGE_SIZE),
+  );
+  const sort = filters.sort ?? "dueDate";
+  const order = filters.order ?? "asc";
 
-  const where: Prisma.FinancialEntryWhereInput = {
-    tenantId,
-    ...statusWhere(filters.status),
-  };
-  if (filters.type) where.type = filters.type;
-  if (filters.clientId) where.clientId = filters.clientId;
+  // Condições compostas por AND: status, busca e cursor usam OR próprios e
+  // não podem sobrescrever um ao outro.
+  const and: Prisma.FinancialEntryWhereInput[] = [
+    { tenantId },
+    statusWhere(filters.status),
+  ];
+  if (filters.includeCanceled === false && filters.status !== "cancelado")
+    and.push({ canceledAt: null });
+  if (filters.type) and.push({ type: filters.type });
+  if (filters.clientId) and.push({ clientId: filters.clientId });
   if (filters.from || filters.to) {
     // Vencimento e data de pagamento são date-only: faixa por dia civil.
     const period = dateOnlyRange(filters.from, filters.to);
-    if (filters.status === "pago") where.paidAt = period;
-    else where.dueDate = period;
+    and.push(
+      filters.status === "pago" || filters.status === "parcial"
+        ? { paidAt: period }
+        : { dueDate: period },
+    );
   }
   if (filters.q) {
-    where.OR = [
-      { description: { contains: filters.q, mode: "insensitive" } },
-      { client: { name: { contains: filters.q, mode: "insensitive" } } },
-    ];
+    and.push({
+      OR: [
+        { description: { contains: filters.q, mode: "insensitive" } },
+        { client: { name: { contains: filters.q, mode: "insensitive" } } },
+      ],
+    });
   }
+  const where: Prisma.FinancialEntryWhereInput = { AND: and };
+  const cursor = filters.cursor
+    ? decodeCursor(filters.cursor, sort, order)
+    : null;
+  const pageWhere: Prisma.FinancialEntryWhereInput = cursor
+    ? { AND: [...and, cursorWhere(cursor)] }
+    : where;
 
   const now = new Date();
   const [total, rows, summary] = await Promise.all([
     prisma.financialEntry.count({ where }),
     prisma.financialEntry.findMany({
-      where,
-      orderBy: { dueDate: "asc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      where: pageWhere,
+      orderBy: entryOrderBy(sort, order),
+      ...(cursor ? {} : { skip: (page - 1) * pageSize }),
+      // Um a mais só para saber se existe próxima página.
+      take: pageSize + 1,
       include: relInclude,
     }),
     computeSummary(tenantId, filters.clientId, filters.from, filters.to),
   ]);
+  const hasMore = rows.length > pageSize;
+  const pageRows = hasMore ? rows.slice(0, pageSize) : rows;
+  const last = pageRows[pageRows.length - 1];
+  const nextCursor = hasMore && last ? encodeCursor(last, sort, order) : null;
 
   const groupIds = [
     ...new Set(
-      rows
+      pageRows
         .map((r) => r.installmentGroupId)
         .filter((id): id is string => id != null),
     ),
@@ -307,10 +402,11 @@ export async function listEntries(
 
   return {
     total,
-    page,
-    pageSize: PAGE_SIZE,
+    page: cursor ? 1 : page,
+    pageSize,
+    nextCursor,
     summary,
-    entries: rows.map((r) => toEntryDTO(r, now)),
+    entries: pageRows.map((r) => toEntryDTO(r, now)),
     groupSummaries,
   };
 }
@@ -333,10 +429,11 @@ async function installmentGroupSummaries(
     }),
     prisma.financialEntry.groupBy({
       by: ["installmentGroupId"],
+      // Parcial não é "paga": continua contando como pendente.
       where: {
         installmentGroupId: { in: groupIds },
         tenantId,
-        paidAt: { not: null },
+        ...fullyPaidWhere(),
       },
       _count: { _all: true },
     }),
@@ -434,11 +531,19 @@ export async function getEntry(
  * sequência no MESMO `db` recebido (já herdam a atomicidade da transação
  * externa) em vez de abrir um `$transaction` próprio.
  */
+export interface CreateEntriesOptions {
+  /** Pula os avisos que pedem confirmação (data fora da faixa, parceiro,
+   * duplicidade). Só para fluxos internos sem tela de confirmação. */
+  skipWarnings?: boolean;
+  now?: Date;
+}
+
 export async function createEntries(
   input: EntryCreateInput,
   tenantId: string | null,
   userId?: number,
   db: FinanceDb = prisma,
+  options: CreateEntriesOptions = {},
 ): Promise<EntryDTO[]> {
   if (input.clientId) {
     const client = await db.client.findFirst({
@@ -449,6 +554,7 @@ export async function createEntries(
     });
     if (!client) throw new FinanceError("Cliente não encontrado", 404);
   }
+  let processNumber: string | null = null;
   if (input.processId) {
     if (!input.clientId)
       throw new FinanceError("Informe o cliente para vincular o processo");
@@ -456,17 +562,78 @@ export async function createEntries(
       where: tenantId
         ? { id: input.processId, clientId: input.clientId, tenantId }
         : { id: input.processId, clientId: input.clientId },
-      select: { id: true },
+      select: { id: true, processNumber: true },
     });
     if (!process)
       throw new FinanceError(
         "O processo selecionado não pertence ao cliente informado",
       );
+    processNumber = process.processNumber;
   }
   const count =
     input.installmentCount && input.installmentCount > 1
       ? input.installmentCount
       : 1;
+  const parts =
+    count > 1
+      ? generateInstallments({
+          total: input.amount,
+          count,
+          firstDueDate: parseBrazilDate(input.dueDate),
+        })
+      : [];
+
+  if (!options.skipWarnings) {
+    const dueKeys =
+      count > 1
+        ? parts.map((p) => dateOnlyKey(p.dueDate) ?? "")
+        : [input.dueDate.slice(0, 10)];
+    const warnings: ConfirmationWarning[] = [
+      ...dateRangeWarnings(
+        { dueDate: dueKeys[0], paidAt: input.paidAt, processNumber },
+        options.now,
+      ),
+      ...(dueKeys.length > 1
+        ? dateRangeWarnings(
+            { dueDate: dueKeys[dueKeys.length - 1] },
+            options.now,
+          )
+        : []),
+    ];
+    if (input.type === "despesa" && tenantId) {
+      const partners = await db.lawyer.findMany({
+        where: { tenantId, active: true },
+        select: { id: true, name: true },
+      });
+      const warning = partnerNameWarning(
+        matchPartnerNames([input.description, input.notes], partners),
+      );
+      if (warning) warnings.push(warning);
+    }
+    if (count > 1 && input.clientId) {
+      warnings.push(
+        ...(await duplicatePlanWarnings(db, {
+          tenantId,
+          clientId: input.clientId,
+          type: input.type,
+          candidate: parts.map((p) => ({
+            amount: p.amount,
+            dueDate: dateOnlyKey(p.dueDate) ?? "",
+          })),
+        })),
+      );
+    }
+    assertConfirmed(warnings, input.confirm);
+  }
+
+  // Baixa na criação (só avulso — o schema garante): pago ou parcial.
+  const payment =
+    count === 1 && input.paidAt && input.status !== "pendente"
+      ? {
+          paidAt: parseBrazilDate(input.paidAt),
+          paidAmount: input.paidAmount ?? input.amount,
+        }
+      : {};
 
   const base = {
     type: input.type,
@@ -484,6 +651,7 @@ export async function createEntries(
     const e = await db.financialEntry.create({
       data: {
         ...base,
+        ...payment,
         amount: input.amount,
         dueDate: parseBrazilDate(input.dueDate),
         installmentNumber: 1,
@@ -491,15 +659,27 @@ export async function createEntries(
       },
       include: relInclude,
     });
+    if (userId && "paidAt" in payment) {
+      await recordAudit(
+        {
+          actorId: userId,
+          tenantId,
+          action: "PAY",
+          entityType: "FinancialEntry",
+          entityId: e.id,
+          changes: {
+            onCreate: true,
+            paidAt: input.paidAt ?? null,
+            paidAmount: payment.paidAmount,
+          },
+        },
+        db,
+      );
+    }
     return [toEntryDTO(e)];
   }
 
   const groupId = randomUUID();
-  const parts = generateInstallments({
-    total: input.amount,
-    count,
-    firstDueDate: parseBrazilDate(input.dueDate),
-  });
 
   const entryData = (p: (typeof parts)[number]) => ({
     data: {
@@ -563,17 +743,29 @@ export async function updateEntry(
   }
   const targetProcessId =
     input.processId === undefined ? existing.processId : input.processId;
+  let processNumber: string | null = null;
   if (targetProcessId) {
     if (!targetClientId)
       throw new FinanceError("Informe o cliente para vincular o processo");
     const process = await prisma.process.findFirst({
       where: { id: targetProcessId, clientId: targetClientId, tenantId },
-      select: { id: true },
+      select: { id: true, processNumber: true },
     });
     if (!process)
       throw new FinanceError(
         "O processo selecionado não pertence ao cliente informado",
       );
+    processNumber = process.processNumber;
+  }
+  if (input.dueDate !== undefined || input.paid === true) {
+    assertConfirmed(
+      dateRangeWarnings({
+        dueDate: input.dueDate,
+        paidAt: input.paid === true ? input.paidAt : undefined,
+        processNumber,
+      }),
+      input.confirm,
+    );
   }
   const data: Prisma.FinancialEntryUncheckedUpdateInput = {};
   if (input.description !== undefined) data.description = input.description;
@@ -586,44 +778,81 @@ export async function updateEntry(
     data.paymentMethod = input.paymentMethod ?? null;
   if (input.clientId !== undefined) data.clientId = input.clientId;
   if (input.processId !== undefined) data.processId = input.processId;
+  // Cancelamento lógico: preserva a baixa original (ver soft-cancel.ts).
+  if (input.canceled === true)
+    Object.assign(
+      data,
+      softCancelPatch(existing, input.cancelReason ?? null, actorId ?? null),
+    );
+  if (input.canceled === false) Object.assign(data, reopenPatch(existing));
   if (input.paid === true) {
     data.paidAt = parseBrazilDate(input.paidAt!);
-    data.paidAmount = input.paidAmount ?? existing.amount;
+    // Valor pago menor que o valor => status "parcial" (derivado).
+    data.paidAmount = input.paidAmount ?? input.amount ?? existing.amount;
     data.canceledAt = null;
+    data.canceledById = null;
+    data.canceledPaidAt = null;
+    data.canceledPaidAmount = null;
   }
   if (input.paid === false) {
     data.paidAt = null;
     data.paidAmount = null;
-  }
-  if (input.canceled === true) {
-    data.canceledAt = new Date();
-    data.cancelReason = input.cancelReason ?? null;
-    data.paidAt = null;
-    data.paidAmount = null;
-  }
-  if (input.canceled === false) {
-    data.canceledAt = null;
-    data.cancelReason = null;
   }
   // Toda mudança MANUAL de cancelamento/baixa tira a marca de cancelamento
   // automático da recorrência (F2): a reativação só reabre o que a pausa
   // cancelou — nunca um cancelamento feito (ou refeito) pelo usuário.
   if ("canceledAt" in data) data.cancelSource = null;
 
+  const action = input.paid
+    ? "PAY"
+    : input.canceled === true
+      ? "CANCEL"
+      : input.canceled === false
+        ? "REOPEN"
+        : "UPDATE";
   const e = await prisma.$transaction(async (tx) => {
     const updated = await tx.financialEntry.update({
       where: { id },
       data,
       include: relInclude,
     });
+    if (
+      updated.partnerPayoutInstallmentId &&
+      (input.amount !== undefined ||
+        input.paidAmount !== undefined ||
+        input.paid === true ||
+        input.canceled === false)
+    ) {
+      await assertPayoutEditWithinDue(tx, tenantId, {
+        ...updated,
+        partnerPayoutInstallmentId: updated.partnerPayoutInstallmentId,
+      });
+    }
+    if (
+      existing.agreementInstallment &&
+      (input.amount !== undefined ||
+        input.paidAmount !== undefined ||
+        input.paid !== undefined ||
+        input.canceled !== undefined)
+    ) {
+      await assertInstallmentPayoutsWithinDue(
+        tx,
+        tenantId,
+        existing.agreementInstallment.id,
+      );
+    }
     if (actorId) {
       await recordAudit(
         {
           actorId,
-          action: input.paid ? "PAY" : input.canceled ? "CANCEL" : "UPDATE",
+          tenantId,
+          action,
           entityType: "FinancialEntry",
           entityId: id,
-          changes: input as Prisma.InputJsonValue,
+          changes: {
+            before: cancelAuditSnapshot(existing),
+            requested: input,
+          } as Prisma.InputJsonValue,
         },
         tx,
       );
@@ -683,7 +912,8 @@ export async function deleteEntry(
     throw new FinanceError(RECURRENCE_MESSAGES.occurrenceDelete, 409);
   // Checagem rápida (UX) para o caso comum — não é a garantia real: a baixa
   // pode acontecer DEPOIS desta leitura e ANTES do delete abaixo (BUG-006).
-  if (entry.paidAt)
+  // Cancelado que tinha baixa (preservada) também é histórico de pagamento.
+  if (entry.paidAt || entry.canceledPaidAt)
     throw new FinanceError(
       'Este lançamento já foi recebido/pago — use "Cancelar" para preservar o histórico, em vez de excluir.',
       409,
@@ -711,7 +941,13 @@ export async function deleteEntry(
     // parte do próprio DELETE) e o registro pago é preservado — a
     // transação inteira desfaz o que já tiver sido feito (audit incluído).
     const { count } = await tx.financialEntry.deleteMany({
-      where: { id, tenantId, paidAt: null, recurrenceId: null },
+      where: {
+        id,
+        tenantId,
+        paidAt: null,
+        canceledPaidAt: null,
+        recurrenceId: null,
+      },
     });
     if (count === 0) {
       throw new FinanceError(
@@ -750,7 +986,7 @@ export async function deleteTitle(
       where: {
         installmentGroupId: e.installmentGroupId,
         tenantId,
-        paidAt: { not: null },
+        OR: [{ paidAt: { not: null } }, { canceledPaidAt: { not: null } }],
       },
     });
     if (paidCount > 0)
@@ -784,6 +1020,7 @@ export async function deleteTitle(
           installmentGroupId: e.installmentGroupId,
           tenantId,
           paidAt: null,
+          canceledPaidAt: null,
         },
       });
       if (deletedCount < totalCount) {

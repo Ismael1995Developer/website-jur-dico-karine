@@ -25,7 +25,7 @@ export async function buildErrorReportWorkbook(
       key: c.key,
       width: c.width ?? 20,
     })),
-    { header: "Erro", key: "_error", width: 70 },
+    { header: "Erro / revisar", key: "_error", width: 70 },
   ];
   const headerRow = sheet.getRow(1);
   headerRow.font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -58,6 +58,8 @@ export interface SummaryBatchInfo {
   updatedRows: number;
   skippedRows: number;
   errorRows: number;
+  /** Criadas com aviso, marcadas "revisar" (já contadas em createdRows). */
+  reviewRows?: number;
   startedAt: Date | null;
   finishedAt: Date | null;
 }
@@ -92,6 +94,7 @@ export async function buildSummaryReportWorkbook(
     ["Total de linhas processadas", batch.totalRows],
     ["Válidas", batch.validRows],
     ["Registros criados", batch.createdRows],
+    ["Criados com aviso (revisar)", batch.reviewRows ?? 0],
     ["Registros atualizados", batch.updatedRows],
     ["Sem alteração / ignorados", batch.skippedRows],
     ["Linhas com erro", batch.errorRows],

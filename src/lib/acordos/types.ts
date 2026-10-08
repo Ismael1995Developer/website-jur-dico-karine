@@ -27,10 +27,23 @@ export interface AgreementInstallmentDTO {
   /** honorários + sucumbência - participação dos parceiros: o que fica de
    * fato com o escritório. */
   officeNetAmount: number;
+  /** Justificativa gravada quando o honorário passa do valor da parcela. */
+  feeOverrideReason: string | null;
+  /** Repasses ao parceiro já baixados nesta parcela. */
+  partnerPaidOut: number;
+  /** Parte do parceiro sobre o que já foi recebido, menos o repassado. */
+  partnerShareDue: number;
   dueDate: string;
   paidAt: string | null;
   paidAmount: number | null;
+  /** Saldo em aberto (o valor todo sem baixa; a diferença no parcial). */
+  remainingAmount: number;
+  /** Baixa com valor pago menor que o valor da parcela. */
+  isPartial: boolean;
   canceledAt: string | null;
+  /** Baixa preservada no cancelamento (soft cancel). */
+  canceledPaidAt: string | null;
+  canceledPaidAmount: number | null;
   status: AgreementStatus;
   createdAt: string;
   updatedAt: string;

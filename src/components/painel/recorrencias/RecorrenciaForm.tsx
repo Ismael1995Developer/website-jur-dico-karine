@@ -95,6 +95,7 @@ export default function RecorrenciaForm(props: Props) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [applyToCurrent, setApplyToCurrent] = useState(false);
   const { categoryOptions, paymentOptions } = useFinanceOptions("despesa");
 
   // Frequência/intervalo/início: só enquanto a regra não gerou lançamento
@@ -164,7 +165,13 @@ export default function RecorrenciaForm(props: Props) {
     setSubmitError(null);
     try {
       const result = original
-        ? await submitRecurrenceUpdate(values, original, structuralEditable)
+        ? await submitRecurrenceUpdate(
+            values,
+            original,
+            structuralEditable,
+            undefined,
+            applyToCurrent ? "current_and_future" : "future",
+          )
         : await submitRecurrenceCreate(values);
       if (!result.ok) {
         setErrors(result.fieldErrors);
@@ -484,6 +491,25 @@ export default function RecorrenciaForm(props: Props) {
               : null
           }
         />
+      )}
+
+      {isEdit && original && original.counts.total > 0 && (
+        <label className="flex items-start gap-2 text-sm text-gray-700">
+          <input
+            type="checkbox"
+            checked={applyToCurrent}
+            onChange={(e) => setApplyToCurrent(e.target.checked)}
+            className="mt-0.5 rounded"
+          />
+          <span>
+            Aplicar também ao lançamento do mês atual, se ainda estiver em
+            aberto
+            <span className="block text-xs text-gray-500">
+              Por padrão, a alteração vale só para os meses seguintes. Meses
+              pagos e passados nunca mudam.
+            </span>
+          </span>
+        </label>
       )}
 
       {submitError && (

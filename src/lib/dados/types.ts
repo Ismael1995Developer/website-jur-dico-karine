@@ -101,6 +101,21 @@ export const ROW_STATUSES = [
 ] as const;
 export type RowStatus = (typeof ROW_STATUSES)[number];
 
+/** Início da mensagem de linha CRIADA com aviso ("revisar") — o status
+ * continua CREATED para o desfazer importação alcançá-la. */
+export const REVIEW_PREFIX = "Revisar:";
+
+/** Linhas que entram na planilha de erros: com erro e importadas para revisar. */
+export function errorOrReviewRowsWhere(batchId: number) {
+  return {
+    batchId,
+    OR: [
+      { status: "ERROR" },
+      { status: "CREATED", errorMessage: { startsWith: REVIEW_PREFIX } },
+    ],
+  };
+}
+
 export const ROW_STATUS_LABELS: Record<RowStatus, string> = {
   VALID: "Válida",
   CREATED: "Criada",
@@ -230,6 +245,10 @@ export interface EntityAdapter<
   ): Promise<ValidationResult<TUpdate>>;
   diffFields(existing: TRecord, input: TUpdate): FieldChange[];
 
+  /** Avisos que na tela pediriam confirmação (duplicidade, data fora da
+   * faixa…). Na importação não bloqueiam: a linha é importada e marcada
+   * "revisar", com os avisos no relatório. */
+  createWarnings?(input: TCreate): Promise<string[]>;
   create(input: TCreate, actorId: number): Promise<TRecord>;
   update(id: number, input: TUpdate, actorId: number): Promise<TRecord>;
 

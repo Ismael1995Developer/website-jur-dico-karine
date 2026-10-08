@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTenantPermission } from "@/lib/tenant/context";
 import { isOwnerInScope } from "@/lib/permissions/scope-filters";
-import { handleApiError, parsePositiveId } from "@/lib/api";
+import {
+  handleApiError,
+  invalidInputResponse,
+  parsePositiveId,
+} from "@/lib/api";
 import { cancelAgreement, getAgreement } from "@/lib/acordos/repository";
 import { cancelAgreementSchema } from "@/lib/acordos/validation";
 
@@ -35,13 +39,14 @@ export async function POST(req: NextRequest, { params }: Params) {
       );
     }
 
-    const parsed = cancelAgreementSchema.safeParse(await req.json());
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Dados inválidos", issues: parsed.error.issues },
-        { status: 400 },
+    const parsed = cancelAgreementSchema.safeParse(
+      await req.json().catch(() => undefined),
+    );
+    if (!parsed.success)
+      return invalidInputResponse(
+        parsed.error,
+        "Informe o motivo do cancelamento (3 a 500 caracteres).",
       );
-    }
     const agreement = await cancelAgreement(
       id,
       tenant.tenantId,

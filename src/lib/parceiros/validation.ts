@@ -19,7 +19,7 @@ const percentage = z.preprocess(
   z.number().min(0, "Mínimo 0%").max(100, "Máximo 100%"),
 );
 
-export const createLawyerSchema = z.object({
+const lawyerFields = {
   name: z.string().trim().min(2, "Informe o nome do advogado").max(180),
   oab: optionalText(40),
   email: z.preprocess(
@@ -28,19 +28,32 @@ export const createLawyerSchema = z.object({
   ),
   phone: optionalText(40),
   notes: optionalText(2000),
-});
+  /** Percentual padrão do parceiro (ex.: Juliano 40, demais 50) — sugerido
+   * ao vincular a um processo; `null` remove o padrão. */
+  defaultPercentage: z.preprocess(
+    emptyToUndefined,
+    percentage.nullable().optional(),
+  ),
+  defaultIncludeSuccumbency: z.boolean().optional(),
+};
 
-export const updateLawyerSchema = createLawyerSchema.partial().extend({
-  active: z.boolean().optional(),
-});
+export const createLawyerSchema = z.object(lawyerFields).strict();
 
+export const updateLawyerSchema = z
+  .object(lawyerFields)
+  .partial()
+  .extend({ active: z.boolean().optional() })
+  .strict();
+
+/** Percentual e sucumbência são opcionais aqui: sem eles, valem os padrões
+ * do cadastro do advogado (resolvidos no repositório). */
 export const createPartnerLawyerSchema = z
   .object({
     lawyerId: z.coerce.number().int().positive("Selecione o advogado parceiro"),
     participationType: z.enum(PARTICIPATION_TYPES),
     percentage: percentage.optional(),
     fixedAmount: money.optional(),
-    includeSuccumbency: z.boolean().default(false),
+    includeSuccumbency: z.boolean().optional(),
     agreementDate: z.preprocess(
       emptyToUndefined,
       z
@@ -50,19 +63,13 @@ export const createPartnerLawyerSchema = z
     ),
     notes: optionalText(2000),
   })
+  .strict()
   .superRefine((value, ctx) => {
     if (value.participationType === "fixo" && value.fixedAmount === undefined) {
       ctx.addIssue({
         code: "custom",
         path: ["fixedAmount"],
         message: "Informe o valor fixo de participação",
-      });
-    }
-    if (value.participationType !== "fixo" && value.percentage === undefined) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["percentage"],
-        message: "Informe o percentual de participação",
       });
     }
   });
@@ -82,7 +89,7 @@ export const updatePartnerLawyerSchema = z
     ),
     notes: optionalText(2000),
   })
-  .partial();
+  .strict();
 
 export type LawyerCreateInput = z.infer<typeof createLawyerSchema>;
 export type LawyerUpdateInput = z.infer<typeof updateLawyerSchema>;

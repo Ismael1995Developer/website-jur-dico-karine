@@ -67,18 +67,35 @@ export interface EntryDTO
     | "updatedAt"
     | "amount"
     | "paidAmount"
+    | "canceledPaidAt"
+    | "canceledPaidAmount"
   > {
   amount: number;
   paidAmount: number | null;
   dueDate: string;
   paidAt: string | null;
   canceledAt: string | null;
+  /** Baixa preservada no cancelamento (soft cancel). */
+  canceledPaidAt: string | null;
+  canceledPaidAmount: number | null;
   createdAt: string;
   updatedAt: string;
   status: EntryStatus;
+  /** Quanto falta (valor inteiro em aberto, diferença no parcial, 0 pago). */
+  remainingAmount: number;
   clientName?: string | null;
   processNumber?: string | null;
 }
+
+/** Ordenações da listagem — sempre com desempate por `id`. */
+export const ENTRY_SORT_KEYS = [
+  "dueDate",
+  "createdAt",
+  "amount",
+  "description",
+  "id",
+] as const;
+export type EntrySortKey = (typeof ENTRY_SORT_KEYS)[number];
 
 export interface EntryListFilters {
   q?: string;
@@ -88,6 +105,12 @@ export interface EntryListFilters {
   from?: string;
   to?: string;
   page?: number;
+  pageSize?: number;
+  sort?: EntrySortKey;
+  order?: "asc" | "desc";
+  /** Padrão true. false exclui cancelados (salvo `status=cancelado`). */
+  includeCanceled?: boolean;
+  cursor?: string;
 }
 
 /** Visão de caixa (somatórios globais). */
@@ -106,8 +129,14 @@ export interface FinancePeriodSummary {
   parceiros: number;
   /** Receita líquida esperada no período (bruto - parceiros). */
   previsto: number;
-  /** Parte do previsto que já foi recebida. */
+  /** Parte do previsto que já foi recebida — LÍQUIDO do escritório
+   * (`brutoRecebido - parceirosRecebido`). */
   recebido: number;
+  /** Honorários do escritório efetivamente recebidos, antes dos parceiros
+   * (sem a parte do cliente nos acordos). */
+  brutoRecebido: number;
+  /** Parte dos parceiros sobre o que foi recebido. */
+  parceirosRecebido: number;
   /** Ainda não recebida e ainda não vencida. */
   aReceber: number;
   /** Vencida sem recebimento. */
@@ -149,6 +178,8 @@ export interface EntryListResult {
   total: number;
   page: number;
   pageSize: number;
+  /** Cursor da próxima página (ordem estável) — `null` na última. */
+  nextCursor: string | null;
   summary: FinanceSummary;
   entries: EntryDTO[];
   /** Resumo por installmentGroupId, só para os grupos presentes em `entries`. */

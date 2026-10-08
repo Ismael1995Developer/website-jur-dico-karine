@@ -16,6 +16,7 @@ import {
   occurrencesAfter,
   plannedOccurrences,
   recurrencePeriodOf,
+  RECURRENCE_HORIZON_MONTHS,
   skipsStartPeriod,
   type RecurrenceFrequency,
   type RecurrenceOccurrence,
@@ -74,11 +75,17 @@ export function previewRecurrenceCreation(
   input: RecurrencePreviewInput,
   todayKey: string,
   minimum: number = PREVIEW_MINIMUM,
+  horizonMonths: number = RECURRENCE_HORIZON_MONTHS,
 ): RecurrencePreview {
   const schedule = creationSchedule(input);
   const generateFrom = generationStart(input.startDate, todayKey);
-  const horizon = materializationHorizon(todayKey);
-  const createdNow = plannedOccurrences(schedule, generateFrom, todayKey);
+  const horizon = materializationHorizon(todayKey, horizonMonths);
+  const createdNow = plannedOccurrences(
+    schedule,
+    generateFrom,
+    todayKey,
+    horizonMonths,
+  );
   const skipsPastPeriods =
     recurrencePeriodOf(input.frequency, input.startDate) <
     recurrencePeriodOf(input.frequency, generateFrom);

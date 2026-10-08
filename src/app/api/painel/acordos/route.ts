@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTenantPermission } from "@/lib/tenant/context";
 import { agreementScopeWhere } from "@/lib/permissions/scope-filters";
-import { handleApiError } from "@/lib/api";
+import { handleApiError, invalidInputResponse } from "@/lib/api";
 import { createAgreement, listAgreements } from "@/lib/acordos/repository";
 import {
   agreementFiltersSchema,
@@ -43,12 +43,14 @@ export async function POST(req: NextRequest) {
       "agreements",
       "CREATE",
     );
-    const parsed = createAgreementSchema.safeParse(await req.json());
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Dados inválidos", issues: parsed.error.issues },
-        { status: 400 },
-      );
+    const parsed = createAgreementSchema.safeParse(
+      await req.json().catch(() => undefined),
+    );
+    if (!parsed.success) return invalidInputResponse(parsed.error);
+    // Parceiro é gravado no vínculo do processo: mesma permissão da aba
+    // Parceiros do processo.
+    if (parsed.data.partners?.length) {
+      await requireTenantPermission("processes", "EDIT");
     }
     const agreement = await createAgreement(
       parsed.data,

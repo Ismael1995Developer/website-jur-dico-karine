@@ -7,7 +7,12 @@ vi.mock("@/lib/audit", () => auditMock);
 
 import { computeFieldChanges } from "./diff";
 import { processRow } from "./row-processor";
-import type { EntityAdapter, MappedRow } from "./types";
+import {
+  REVIEW_PREFIX,
+  errorOrReviewRowsWhere,
+  type EntityAdapter,
+  type MappedRow,
+} from "./types";
 
 interface FakeRecord {
   id: number;
@@ -341,5 +346,72 @@ describe("processRow", () => {
 
     expect(result.status).toBe("ERROR");
     expect(result.errorMessage).toContain("removido");
+  });
+});
+
+describe("processRow — linha com aviso vira 'revisar', nunca some nem recusa o lote", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const warning =
+    "Já existe um parcelamento igual para este cliente nos mesmos meses";
+
+  it("pré-visualização: status WARNING com o aviso, nada gravado", async () => {
+    const { adapter, store } = makeFakeAdapter();
+    adapter.createWarnings = async () => [warning];
+    const result = await processRow({
+      ...baseParams,
+      dryRun: true,
+      adapter,
+      row: { name: "Maria" },
+    });
+    expect(result.status).toBe("WARNING");
+    expect(result.errorMessage).toContain("marcada para revisão");
+    expect(result.errorMessage).toContain(warning);
+    expect(store.size).toBe(0);
+  });
+
+  it("execução: importa (CREATED, reversível) com 'Revisar:' e avisos na auditoria", async () => {
+    const { adapter, store } = makeFakeAdapter();
+    adapter.createWarnings = async () => [warning, "Ano fora da faixa"];
+    const result = await processRow({
+      ...baseParams,
+      adapter,
+      row: { name: "Maria" },
+    });
+    expect(result.status).toBe("CREATED");
+    expect(store.size).toBe(1);
+    expect(result.errorMessage).toBe(
+      `${REVIEW_PREFIX} ${warning} | Ano fora da faixa`,
+    );
+    expect(auditMock.recordAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "IMPORT_CREATE",
+        changes: expect.objectContaining({
+          reviewWarnings: [warning, "Ano fora da faixa"],
+        }),
+      }),
+    );
+  });
+
+  it("sem aviso: CREATED sem mensagem, como antes", async () => {
+    const { adapter } = makeFakeAdapter();
+    adapter.createWarnings = async () => [];
+    const result = await processRow({
+      ...baseParams,
+      adapter,
+      row: { name: "Maria" },
+    });
+    expect(result.status).toBe("CREATED");
+    expect(result.errorMessage).toBeNull();
+  });
+
+  it("filtro do relatório pega erro e linha criada para revisar", () => {
+    expect(errorOrReviewRowsWhere(7)).toEqual({
+      batchId: 7,
+      OR: [
+        { status: "ERROR" },
+        { status: "CREATED", errorMessage: { startsWith: REVIEW_PREFIX } },
+      ],
+    });
   });
 });

@@ -41,6 +41,38 @@ describe("computeAgreementStatus", () => {
     expect(computeAgreementStatus(due, NOW, null, NOW)).toBe("pago");
     expect(computeAgreementStatus(due, NOW, NOW, NOW)).toBe("cancelado");
   });
+
+  it("PARCIAL: baixa com valor menor que o da parcela, mesmo vencida", () => {
+    const due = new Date("2026-08-01T12:00:00-03:00");
+    expect(
+      computeAgreementStatus(due, NOW, null, NOW, {
+        amount: 1000,
+        paidAmount: 400,
+      }),
+    ).toBe("parcial");
+    expect(
+      computeAgreementStatus(due, NOW, null, NOW, {
+        amount: 1000,
+        paidAmount: 1000,
+      }),
+    ).toBe("pago");
+    // Baixa legada sem valor pago informado = quitada.
+    expect(
+      computeAgreementStatus(due, NOW, null, NOW, {
+        amount: 1000,
+        paidAmount: null,
+      }),
+    ).toBe("pago");
+    // Sem `amounts`, comportamento antigo.
+    expect(computeAgreementStatus(due, NOW, null, NOW)).toBe("pago");
+    // Cancelada vence a baixa parcial.
+    expect(
+      computeAgreementStatus(due, NOW, NOW, NOW, {
+        amount: 1000,
+        paidAmount: 400,
+      }),
+    ).toBe("cancelado");
+  });
 });
 
 describe("computeAgreementAggregateStatus", () => {
@@ -66,6 +98,19 @@ describe("computeAgreementAggregateStatus", () => {
       computeAgreementAggregateStatus(["pago", "previsto", "atrasado"]),
     ).toBe("atrasado");
     expect(computeAgreementAggregateStatus(["atrasado"])).toBe("atrasado");
+  });
+
+  it("PARCIAL: alguma parcela com saldo nunca deixa o acordo quitado", () => {
+    expect(computeAgreementAggregateStatus(["pago", "parcial"])).toBe(
+      "parcial",
+    );
+    expect(
+      computeAgreementAggregateStatus(["parcial", "previsto", "pendente"]),
+    ).toBe("parcial");
+    // Atraso continua tendo prioridade.
+    expect(computeAgreementAggregateStatus(["parcial", "atrasado"])).toBe(
+      "atrasado",
+    );
   });
 
   it("ignora parcelas canceladas na agregação", () => {

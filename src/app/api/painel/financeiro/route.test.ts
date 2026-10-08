@@ -108,3 +108,103 @@ describe("GET/POST /api/painel/financeiro — RBAC (BUG-003)", () => {
     expect(repoMock.createEntries).not.toHaveBeenCalled();
   });
 });
+
+describe("GET/POST /api/painel/financeiro — entrada estrita (item 10)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tenantMock.requireTenantPermission.mockResolvedValue(ctx(1, "ALL"));
+  });
+
+  it("POST com campo desconhecido: 400 nomeando o campo, nada é criado", async () => {
+    const res = await POST(
+      makePostRequest({
+        type: "despesa",
+        description: "Aluguel",
+        amount: 1000,
+        dueDate: "2026-10-05",
+        favorecido: "Imobiliária",
+      }),
+    );
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toMatchObject({
+      error: "Campo não reconhecido: favorecido.",
+    });
+    expect(repoMock.createEntries).not.toHaveBeenCalled();
+  });
+
+  it("POST já pago: status/paidAt/paidAmount chegam ao repositório", async () => {
+    repoMock.createEntries.mockResolvedValue([{ id: 1 }]);
+    const res = await POST(
+      makePostRequest({
+        type: "despesa",
+        description: "Aluguel",
+        amount: 1000,
+        dueDate: "2026-10-05",
+        status: "parcial",
+        paidAt: "2026-10-05",
+        paidAmount: 400,
+      }),
+    );
+    expect(res.status).toBe(201);
+    expect(repoMock.createEntries).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "parcial",
+        paidAt: "2026-10-05",
+        paidAmount: 400,
+      }),
+      "t1",
+      1,
+    );
+  });
+
+  it("GET com parâmetro desconhecido: 400 (antes era ignorado)", async () => {
+    const res = await GET(
+      new NextRequest("http://localhost/api/painel/financeiro?ordem=asc"),
+    );
+    expect(res.status).toBe(400);
+    expect(repoMock.listEntries).not.toHaveBeenCalled();
+  });
+
+  it("GET repassa sort/order/cursor/includeCanceled validados", async () => {
+    repoMock.listEntries.mockResolvedValue({ entries: [], total: 0 });
+    await GET(
+      new NextRequest(
+        "http://localhost/api/painel/financeiro?sort=amount&order=desc&includeCanceled=false",
+      ),
+    );
+    expect(repoMock.listEntries).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sort: "amount",
+        order: "desc",
+        includeCanceled: false,
+      }),
+      "t1",
+    );
+  });
+
+  it("409 de confirmação chega ao cliente com os avisos", async () => {
+    const { ConfirmationRequiredError } = await import(
+      "@/lib/financeiro/confirmations"
+    );
+    repoMock.createEntries.mockRejectedValue(
+      new ConfirmationRequiredError([
+        { code: "DUPLICATE_PLAN", message: "Parcelamento parecido." },
+      ]),
+    );
+    const res = await POST(
+      makePostRequest({
+        type: "receita",
+        clientId: 1,
+        description: "Honorários",
+        amount: 800,
+        dueDate: "2026-12-10",
+        installmentCount: 7,
+      }),
+    );
+    expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toMatchObject({
+      code: "CONFIRMATION_REQUIRED",
+      warnings: [{ code: "DUPLICATE_PLAN" }],
+    });
+  });
+});

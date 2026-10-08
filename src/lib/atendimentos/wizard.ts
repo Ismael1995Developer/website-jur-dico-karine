@@ -171,7 +171,11 @@ export async function runAttendanceWizard(
       } catch (error) {
         throw toWizardError(error, "honorários");
       }
-      await createEntries(entryData, tenantId, userId, tx);
+      // O wizard não tem tela de confirmação de avisos: a recusa dura
+      // (pagamento no futuro) continua valendo pelo schema.
+      await createEntries(entryData, tenantId, userId, tx, {
+        skipWarnings: true,
+      });
     }
 
     // ---- 4) Atendimento ----

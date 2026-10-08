@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTenantPermission } from "@/lib/tenant/context";
-import { handleApiError, parsePositiveId } from "@/lib/api";
+import {
+  handleApiError,
+  invalidInputResponse,
+  parsePositiveId,
+} from "@/lib/api";
 import {
   getEntry,
   updateEntry,
@@ -35,20 +39,17 @@ export async function GET(_req: NextRequest, { params }: Params) {
   }
 }
 
-/** PATCH /api/painel/financeiro/[id] — edita ou dá baixa/reabre (via `paid`). */
+/** PATCH /api/painel/financeiro/[id] — edita ou dá baixa/reabre (via `paid`;
+ * `paidAmount` menor que o valor = parcial). Cancelar (`canceled`) preserva
+ * a baixa original. Campo desconhecido: 400. */
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const { user, tenant } = await requireTenantPermission("finance", "EDIT");
     const { id } = await params;
-    const body = await req.json();
+    const body = await req.json().catch(() => undefined);
 
     const parsed = updateEntrySchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Dados inválidos.", issues: parsed.error.issues },
-        { status: 400 },
-      );
-    }
+    if (!parsed.success) return invalidInputResponse(parsed.error);
 
     const entry = await updateEntry(
       parsePositiveId(id, "Lançamento"),

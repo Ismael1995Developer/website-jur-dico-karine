@@ -10,14 +10,15 @@ import {
   xlsxResponse,
 } from "@/lib/dados/route-helpers";
 import { buildErrorReportWorkbook } from "@/lib/dados/reports";
-import type { EntityKind } from "@/lib/dados/types";
+import { errorOrReviewRowsWhere, type EntityKind } from "@/lib/dados/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ entidade: string; batchId: string }> };
 
-/** GET /api/painel/dados/[entidade]/importar/[batchId]/relatorio-erros — só as linhas com erro, mesmas colunas do modelo. */
+/** GET /api/painel/dados/[entidade]/importar/[batchId]/relatorio-erros — linhas
+ * com erro e linhas importadas para revisar (aviso), mesmas colunas do modelo. */
 export async function GET(_req: NextRequest, { params }: Params) {
   try {
     await requireImportAccess();
@@ -28,12 +29,12 @@ export async function GET(_req: NextRequest, { params }: Params) {
     const adapter = getAdapter(entityType as EntityKind);
 
     const rows = await prisma.dataImportRow.findMany({
-      where: { batchId, status: "ERROR" },
+      where: errorOrReviewRowsWhere(batchId),
       orderBy: { rowNumber: "asc" },
     });
     if (rows.length === 0) {
       return NextResponse.json(
-        { error: "Este lote não tem linhas com erro." },
+        { error: "Este lote não tem linhas com erro nem para revisar." },
         { status: 404 },
       );
     }

@@ -53,7 +53,13 @@ export async function closeProcessIfAgreementsSettled(
       installments: {
         select: {
           financialEntry: {
-            select: { dueDate: true, paidAt: true, canceledAt: true },
+            select: {
+              dueDate: true,
+              paidAt: true,
+              canceledAt: true,
+              amount: true,
+              paidAmount: true,
+            },
           },
         },
       },
@@ -61,14 +67,17 @@ export async function closeProcessIfAgreementsSettled(
   });
   if (agreements.length === 0) return false;
 
+  // Parcela paga em parte ainda tem saldo: o acordo fica "parcial", nunca
+  // "quitado".
   const statuses = agreements.map((agreement) =>
     computeAgreementAggregateStatus(
-      agreement.installments.map((installment) =>
+      agreement.installments.map(({ financialEntry: entry }) =>
         computeAgreementStatus(
-          installment.financialEntry.dueDate,
-          installment.financialEntry.paidAt,
-          installment.financialEntry.canceledAt,
+          entry.dueDate,
+          entry.paidAt,
+          entry.canceledAt,
           now,
+          entry,
         ),
       ),
     ),
