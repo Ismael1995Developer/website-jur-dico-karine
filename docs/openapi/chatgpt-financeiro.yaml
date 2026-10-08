@@ -1,0 +1,394 @@
+openapi: 3.1.0
+info:
+  title: Financeiro Karine Paulino Advocacia (somente leitura)
+  description: >-
+    Consulta receitas, despesas, valores recebidos, a receber, pagos, a pagar,
+    saldo e lançamentos vencidos do escritório Karine Paulino Advocacia.
+    Somente leitura. Valores em reais (BRL), datas no formato AAAA-MM-DD.
+  version: 1.0.0
+servers:
+  - url: https://karinepaulinoadvocacia.com.br/api/painel
+security:
+  - chaveAgente: []
+paths:
+  /financeiro/resumo:
+    get:
+      operationId: obterResumoFinanceiro
+      summary: Cards do financeiro (recebido, a receber, pago, a pagar, saldo)
+      description: >-
+        Totais da carteira inteira e, com from/to, do período por data de
+        vencimento. Cancelados nunca entram. Use para saldo, recebido, a
+        receber, pago, a pagar e atrasado.
+      x-openai-isConsequential: false
+      parameters:
+        - $ref: "#/components/parameters/from"
+        - $ref: "#/components/parameters/to"
+        - $ref: "#/components/parameters/clientId"
+      responses:
+        "200":
+          description: Resumo financeiro.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [summary]
+                properties:
+                  summary:
+                    $ref: "#/components/schemas/ResumoFinanceiro"
+              example:
+                summary:
+                  aReceber: 18450.0
+                  recebido: 52300.0
+                  aPagar: 7200.0
+                  pago: 21480.5
+                  saldo: 30819.5
+                  periodo:
+                    bruto: 15000.0
+                    parceiros: 3000.0
+                    previsto: 12000.0
+                    recebido: 8000.0
+                    brutoRecebido: 10000.0
+                    parceirosRecebido: 2000.0
+                    aReceber: 3000.0
+                    atrasado: 1000.0
+                    despesas: 6500.0
+                    despesasPagas: 5200.0
+                    saldo: 2800.0
+                    from: "2026-10-01"
+                    to: "2026-10-31"
+        "400":
+          $ref: "#/components/responses/Invalido"
+        "401":
+          $ref: "#/components/responses/NaoAutenticado"
+        "403":
+          $ref: "#/components/responses/SemPermissao"
+        "429":
+          $ref: "#/components/responses/Limite"
+  /financeiro/lancamentos:
+    get:
+      operationId: listarLancamentosFinanceiros
+      summary: Lista lançamentos (receitas e despesas) com paginação estável
+      description: >-
+        Lista paginada, ordem estável (desempate por id). Para varrer tudo,
+        repita a chamada com o nextCursor recebido até ele vir null. Filtros
+        por tipo, status, período e cliente.
+      x-openai-isConsequential: false
+      parameters:
+        - $ref: "#/components/parameters/from"
+        - $ref: "#/components/parameters/to"
+        - $ref: "#/components/parameters/clientId"
+        - name: type
+          in: query
+          required: false
+          description: "receita ou despesa. Omitido: os dois."
+          schema:
+            type: string
+            enum: [receita, despesa]
+        - name: status
+          in: query
+          required: false
+          description: >-
+            pago (quitado), parcial (pago em parte), vencido (sem pagamento
+            e com vencimento antes de hoje), pendente (sem pagamento, ainda
+            não vencido), aberto (tudo que tem saldo: pendente, vencido e
+            parcial), cancelado. Com pago ou parcial, from/to filtram pela
+            data de pagamento; nos demais, pelo vencimento.
+          schema:
+            type: string
+            enum: [pago, parcial, vencido, pendente, aberto, cancelado]
+        - name: includeCanceled
+          in: query
+          required: false
+          description: >-
+            false exclui os cancelados (recomendado em relatórios). Padrão
+            true. Ignorado com status=cancelado.
+          schema:
+            type: boolean
+            default: true
+        - name: q
+          in: query
+          required: false
+          description: Busca na descrição ou no nome do cliente (até 120 caracteres).
+          schema:
+            type: string
+            maxLength: 120
+        - name: sort
+          in: query
+          required: false
+          description: Campo de ordenação. Sempre desempata por id.
+          schema:
+            type: string
+            enum: [dueDate, createdAt, amount, description, id]
+            default: dueDate
+        - name: order
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+        - name: pageSize
+          in: query
+          required: false
+          description: Itens por página, de 1 a 100.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          description: >-
+            O nextCursor da resposta anterior, com os mesmos sort e order. Não
+            combine com page. Preferível a page para percorrer tudo.
+          schema:
+            type: string
+            maxLength: 500
+        - name: page
+          in: query
+          required: false
+          description: Página numérica (começa em 1). Não combine com cursor.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Página de lançamentos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListaLancamentos"
+              example:
+                total: 3
+                page: 1
+                pageSize: 2
+                nextCursor: eyJzIjoiZHVlRGF0ZSIsIm8iOiJhc2MiLCJ2IjoiMjAyNi0xMC0xMCIsImlkIjoxMn0
+                entries:
+                  - id: 11
+                    type: receita
+                    description: Honorários contratuais — parcela 2/5
+                    category: honorarios_contratuais
+                    categoryLabel: Honorários contratuais
+                    amount: 1500.0
+                    paidAmount: 500.0
+                    remainingAmount: 1000.0
+                    dueDate: "2026-10-05"
+                    paidAt: "2026-10-04"
+                    status: parcial
+                    canceled: false
+                    clientName: Cliente Exemplo
+                    installmentNumber: 2
+                    installmentTotal: 5
+                  - id: 12
+                    type: despesa
+                    description: Aluguel do escritório
+                    category: aluguel
+                    categoryLabel: Aluguel
+                    amount: 3000.0
+                    paidAmount: null
+                    remainingAmount: 3000.0
+                    dueDate: "2026-10-10"
+                    paidAt: null
+                    status: vencido
+                    canceled: false
+                    clientName: null
+                    installmentNumber: 1
+                    installmentTotal: 1
+        "400":
+          $ref: "#/components/responses/Invalido"
+        "401":
+          $ref: "#/components/responses/NaoAutenticado"
+        "403":
+          $ref: "#/components/responses/SemPermissao"
+        "429":
+          $ref: "#/components/responses/Limite"
+components:
+  securitySchemes:
+    chaveAgente:
+      type: http
+      scheme: bearer
+      description: >-
+        Chave do agente de IA "ChatGPT" (lpk_…), gerada em Configurações >
+        Usuários. Enviada como Authorization: Bearer <chave>.
+  parameters:
+    from:
+      name: from
+      in: query
+      required: false
+      description: >-
+        Início do período (AAAA-MM-DD, inclusivo). Filtra pelo vencimento.
+        Não pode ser depois de to.
+      schema:
+        type: string
+        format: date
+    to:
+      name: to
+      in: query
+      required: false
+      description: Fim do período (AAAA-MM-DD, inclusivo).
+      schema:
+        type: string
+        format: date
+    clientId:
+      name: clientId
+      in: query
+      required: false
+      description: Id numérico do cliente, quando a pergunta for sobre um cliente específico.
+      schema:
+        type: integer
+        minimum: 1
+  schemas:
+    Lancamento:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [receita, despesa]
+        description:
+          type: string
+        category:
+          type: [string, "null"]
+          description: Chave da categoria (ex. honorarios_contratuais, aluguel).
+        categoryLabel:
+          type: [string, "null"]
+          description: Nome da categoria para exibir.
+        amount:
+          type: number
+          description: Valor total do lançamento, em reais.
+        paidAmount:
+          type: [number, "null"]
+          description: Total já pago ou recebido. null quando nada foi pago.
+        remainingAmount:
+          type: number
+          description: Quanto falta. 0 quando quitado.
+        dueDate:
+          type: string
+          format: date
+        paidAt:
+          type: [string, "null"]
+          format: date
+        status:
+          type: string
+          enum: [pago, parcial, vencido, pendente, cancelado]
+        canceled:
+          type: boolean
+        clientName:
+          type: [string, "null"]
+        installmentNumber:
+          type: integer
+        installmentTotal:
+          type: integer
+    ListaLancamentos:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Total de lançamentos que atendem aos filtros (todas as páginas).
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        nextCursor:
+          type: [string, "null"]
+          description: Cursor da próxima página; null na última.
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lancamento"
+    PeriodoFinanceiro:
+      type: object
+      description: >-
+        Recorte do período por data de vencimento. previsto = recebido +
+        aReceber + atrasado. Receitas líquidas da parte dos parceiros.
+      properties:
+        bruto:
+          type: number
+          description: Honorários do escritório no período, antes dos parceiros.
+        parceiros:
+          type: number
+          description: Parte dos advogados parceiros (não é receita do escritório).
+        previsto:
+          type: number
+          description: Receita líquida esperada (bruto - parceiros).
+        recebido:
+          type: number
+          description: Parte do previsto já recebida (líquida).
+        brutoRecebido:
+          type: number
+        parceirosRecebido:
+          type: number
+        aReceber:
+          type: number
+          description: Ainda não recebido e não vencido.
+        atrasado:
+          type: number
+          description: Vencido e não recebido.
+        despesas:
+          type: number
+          description: Despesas com vencimento no período (sem repasse a parceiro).
+        despesasPagas:
+          type: number
+        saldo:
+          type: number
+          description: recebido - despesasPagas (por vencimento, não é caixa por data de pagamento).
+        from:
+          type: [string, "null"]
+        to:
+          type: [string, "null"]
+    ResumoFinanceiro:
+      type: object
+      description: Carteira inteira, sem recorte de período. Cancelados fora.
+      properties:
+        aReceber:
+          type: number
+          description: Receita líquida em aberto (inclui saldo de parcial).
+        recebido:
+          type: number
+          description: Receita líquida já recebida.
+        aPagar:
+          type: number
+          description: >-
+            Despesas em aberto, com saldo de parcial e repasses a parceiros
+            ainda não pagos. Despesa recorrente só conta até o fim do segundo
+            mês à frente.
+        pago:
+          type: number
+          description: Despesas pagas, sem repasse a parceiro.
+        saldo:
+          type: number
+          description: recebido - pago.
+        periodo:
+          $ref: "#/components/schemas/PeriodoFinanceiro"
+    Erro:
+      type: object
+      properties:
+        error:
+          type: string
+  responses:
+    Invalido:
+      description: Parâmetro inválido ou desconhecido (a mensagem diz qual).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erro"
+    NaoAutenticado:
+      description: Chave ausente, inválida, revogada ou expirada.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erro"
+    SemPermissao:
+      description: A chave não tem Financeiro › Ver.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erro"
+    Limite:
+      description: Limite de 300 requisições por minuto por chave. Aguarde e repita.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erro"

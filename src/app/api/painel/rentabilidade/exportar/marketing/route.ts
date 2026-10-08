@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const { tenant } = await requireTenantPermission("profitability", "VIEW");
+    const { tenant } = await requireTenantPermission("profitability", "EXPORT");
     const parsed = parseRentabilidadeQuery(new URL(req.url));
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });

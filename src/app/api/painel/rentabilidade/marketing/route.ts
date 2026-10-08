@@ -37,11 +37,12 @@ export async function GET(req: NextRequest) {
   }
 }
 
+/** Exige Marketing & Aquisição › Criar. */
 export async function POST(req: NextRequest) {
   try {
     const { user, tenant } = await requireTenantPermission(
-      "profitability",
-      "VIEW",
+      "marketing",
+      "CREATE",
     );
     const parsed = createMarketingInvestmentSchema.safeParse(await req.json());
     if (!parsed.success) {
