@@ -175,3 +175,59 @@ describe("getEffectivePermissions", () => {
     });
   });
 });
+
+describe("getEffectivePermissions — agente de IA nunca administra", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const grant = (resource: string, action: string) => ({
+    scope: "ALL",
+    permission: { resource, action },
+  });
+
+  it("IA: recursos de administração somem, venham do cargo ou de override ALLOW", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ roleId: 3, kind: "AI" });
+    prismaMock.rolePermission.findMany.mockResolvedValue([
+      grant("finance", "CREATE"),
+      grant("users", "MANAGE"),
+      grant("roles", "MANAGE"),
+    ]);
+    prismaMock.userPermissionOverride.findMany.mockResolvedValue([
+      { effect: "ALLOW", ...grant("departments", "MANAGE") },
+      { effect: "ALLOW", ...grant("processes", "EDIT") },
+    ]);
+
+    const result = await getEffectivePermissions(50);
+
+    expect(Array.from(result.keys()).sort()).toEqual([
+      "finance:create",
+      "processes:edit",
+    ]);
+  });
+
+  it("pessoa com o mesmo cargo continua com tudo (sem regressão)", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ roleId: 3, kind: "HUMAN" });
+    prismaMock.rolePermission.findMany.mockResolvedValue([
+      grant("finance", "CREATE"),
+      grant("users", "MANAGE"),
+    ]);
+    prismaMock.userPermissionOverride.findMany.mockResolvedValue([]);
+
+    const result = await getEffectivePermissions(1);
+
+    expect(result.has("users:manage")).toBe(true);
+    expect(result.has("finance:create")).toBe(true);
+  });
+
+  it("gestor de usuários conta só pessoas ativas", async () => {
+    prismaMock.role.findMany.mockResolvedValue([{ id: 1 }]);
+    prismaMock.user.findMany.mockResolvedValue([]);
+
+    await countActiveUsersManagers();
+
+    expect(prismaMock.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: "ACTIVE", kind: "HUMAN" }),
+      }),
+    );
+  });
+});

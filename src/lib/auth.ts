@@ -1,17 +1,24 @@
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getJwtSecret } from "@/lib/jwt-secret";
+import { isRateLimited } from "@/lib/rate-limit";
+import {
+  API_KEY_RATE_LIMIT,
+  resolveApiKey,
+  touchApiKeyLastUsed,
+} from "@/lib/api-keys/resolve";
 import {
   getEffectivePermissions,
   countActiveUsersManagers,
 } from "@/lib/permissions/repository";
 import { can, hasAnyPermissionExcept } from "@/lib/permissions/engine";
-import type {
-  PermissionAction,
-  PermissionScope,
+import {
+  isAiBlockedResource,
+  type PermissionAction,
+  type PermissionScope,
 } from "@/lib/permissions/catalog";
 
 const COOKIE_NAME = "blog_session";
@@ -103,20 +110,18 @@ export interface CurrentUser {
   primaryDepartmentName: string | null;
   managerId: number | null;
   mustChangePassword: boolean;
+  /** HUMAN | AI — ver `User.kind`. */
+  kind: "HUMAN" | "AI";
+  /** Como esta requisição se autenticou: login (cookie) ou chave de API. */
+  via: "session" | "api-key";
+  /** Tenant da chave (só `via === "api-key"`): a chamada por chave opera
+   * SEMPRE nele — nunca no cookie de tenant ativo (ver tenant/context.ts). */
+  apiKeyTenantId: string | null;
 }
 
-/**
- * Usuário autenticado + status. Bloqueia INACTIVE/SUSPENDED (Épico 04) e
- * sessões revogadas (`sessionsInvalidatedAt` > `iat` do token — Épico 32).
- * INVITED passa (precisa poder logar para trocar a senha inicial — Épico 36).
- * Sempre busca fresco no banco — nenhum cache (Épico 62/63).
- */
-export async function getCurrentUser(): Promise<CurrentUser | null> {
-  const session = await getSession();
-  if (!session) return null;
-
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
+async function loadUserRow(userId: number) {
+  return prisma.user.findUnique({
+    where: { id: userId },
     select: {
       id: true,
       name: true,
@@ -126,6 +131,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
       avatar: true,
       active: true,
       status: true,
+      kind: true,
       roleId: true,
       managerId: true,
       primaryDepartmentId: true,
@@ -135,8 +141,38 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
       primaryDepartment: { select: { name: true } },
     },
   });
+}
+
+type UserRow = NonNullable<Awaited<ReturnType<typeof loadUserRow>>>;
+
+/** Um header da requisição; fora de uma requisição (script, teste), nenhum. */
+async function readRequestHeader(name: string): Promise<string | null> {
+  try {
+    return (await headers()).get(name);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Usuário autenticado por SESSÃO de login + status. Bloqueia
+ * INACTIVE/SUSPENDED (Épico 04) e sessões revogadas
+ * (`sessionsInvalidatedAt` > `iat` do token — Épico 32). INVITED passa
+ * (precisa poder logar para trocar a senha inicial — Épico 36). Sempre busca
+ * fresco no banco — nenhum cache (Épico 62/63).
+ *
+ * Só sessão: as páginas do painel e as rotas da própria conta usam isto, e
+ * agente de IA não entra nelas. A chave de API é aceita em `requireAuth()`.
+ */
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  const session = await getSession();
+  if (!session) return null;
+
+  const user = await loadUserRow(session.userId);
   if (!user) return null;
   if (user.status === "INACTIVE" || user.status === "SUSPENDED") return null;
+  // Agente de IA nunca tem sessão (o login recusa) — token assim não vale.
+  if (user.kind === "AI") return null;
   if (
     user.sessionsInvalidatedAt &&
     session.iat &&
@@ -145,11 +181,55 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     return null;
   }
 
+  return toCurrentUser(user, "session", null);
+}
+
+/**
+ * Agente de IA autenticado por CHAVE (`Authorization: Bearer lpk_…`) —
+ * decisão do proprietário, 2026-10-07; ver docs/agentes-ia-api.md. Chave
+ * inválida, revogada, expirada ou de agente desativado é "ninguém" (401 em
+ * `requireAuth`), sem dizer o motivo.
+ */
+async function getApiKeyUser(): Promise<CurrentUser | null> {
+  const principal = await resolveApiKey(
+    await readRequestHeader("authorization"),
+  );
+  if (!principal) return null;
+
+  if (
+    isRateLimited(
+      `api-key:${principal.keyId}`,
+      API_KEY_RATE_LIMIT.windowMs,
+      API_KEY_RATE_LIMIT.max,
+    )
+  ) {
+    throw new AuthError(
+      "Limite de requisições desta chave atingido. Tente novamente em instantes.",
+      429,
+    );
+  }
+
+  const user = await loadUserRow(principal.userId);
+  if (!user || user.kind !== "AI" || user.status !== "ACTIVE") return null;
+
+  await touchApiKeyLastUsed(principal.keyId);
+  return toCurrentUser(user, "api-key", principal.tenantId);
+}
+
+function toCurrentUser(
+  user: UserRow,
+  via: CurrentUser["via"],
+  apiKeyTenantId: string | null,
+): CurrentUser {
+  const isAi = user.kind === "AI";
   return {
     id: user.id,
     name: user.name,
     email: user.email,
-    role: user.role,
+    // Agente de IA é sempre AUTHOR legado (nunca ADMIN, mesmo que o banco
+    // diga outra coisa): `requireAdmin` e o bypass de `requirePermission`
+    // leem este campo. O acesso dele vem só do cargo/overrides.
+    role: isAi ? "AUTHOR" : user.role,
     bio: user.bio,
     avatar: user.avatar,
     active: user.status === "ACTIVE",
@@ -165,11 +245,26 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     primaryDepartmentName: user.primaryDepartment?.name ?? null,
     managerId: user.managerId,
     mustChangePassword: user.mustChangePassword,
+    kind: isAi ? "AI" : "HUMAN",
+    via,
+    apiKeyTenantId,
   };
 }
 
-/** Lança se não autenticado. Use em route handlers. */
+/** Lança se não autenticado. Use em route handlers. Aceita sessão de login
+ * ou, sem sessão, a chave de API de um agente de IA — a sessão vence: com
+ * cookie válido, o header nem é lido. */
 export async function requireAuth() {
+  const user = (await getCurrentUser()) ?? (await getApiKeyUser());
+  if (!user) {
+    throw new AuthError("Não autenticado", 401);
+  }
+  return user;
+}
+
+/** Só sessão de login — rotas da PRÓPRIA conta (perfil, senha, troca de
+ * tenant), onde chave de API nunca passa. */
+export async function requireSessionAuth() {
   const user = await getCurrentUser();
   if (!user) {
     throw new AuthError("Não autenticado", 401);
@@ -177,10 +272,11 @@ export async function requireAuth() {
   return user;
 }
 
-/** Lança se não for ADMIN. */
+/** Lança se não for ADMIN. Agente de IA nunca passa (decisão do
+ * proprietário, 2026-10-07: IA não administra o sistema). */
 export async function requireAdmin() {
   const user = await requireAuth();
-  if (user.role !== "ADMIN") {
+  if (user.role !== "ADMIN" || user.kind === "AI") {
     throw new AuthError("Acesso restrito a administradores", 403);
   }
   return user;
@@ -264,6 +360,14 @@ export async function requirePermission(
   const user = await requireAuth();
   requireNoPendingPasswordChange(user);
   if (user.role === "ADMIN") return { user, scope: "ALL" };
+  // `getEffectivePermissions` já tira esses recursos do agente de IA; aqui é
+  // a trava explícita (e a mensagem clara) no ponto de entrada das rotas.
+  if (user.kind === "AI" && isAiBlockedResource(resource)) {
+    throw new AuthError(
+      "Agente de IA não tem acesso à administração do sistema.",
+      403,
+    );
+  }
 
   const permissions = await getEffectivePermissions(user.id);
   const grant = can(permissions, resource, action);
@@ -356,9 +460,18 @@ export async function requireImportAccess() {
 }
 
 /** Exportação: mesmo grupo que já acessa Clientes/Processos/Acordos
- * (equipe interna via `requireStaff`, ampliado — ver acima). */
+ * (equipe interna via `requireStaff`, ampliado — ver acima). Agente de IA
+ * fica de fora: exportação/importação em massa é administração (decisão do
+ * proprietário, 2026-10-07) — ele lê os dados pelas rotas de cada módulo. */
 export async function requireExportAccess() {
-  return requireStaff();
+  const user = await requireStaff();
+  if (user.kind === "AI") {
+    throw new AuthError(
+      "Exportação em massa é restrita às pessoas da equipe.",
+      403,
+    );
+  }
+  return user;
 }
 
 /**

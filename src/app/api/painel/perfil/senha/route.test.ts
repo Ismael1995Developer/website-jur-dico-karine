@@ -14,7 +14,7 @@ const authMock = vi.hoisted(() => {
     }
   }
   return {
-    requireAuth: vi.fn(),
+    requireSessionAuth: vi.fn(),
     setSessionCookie: vi.fn().mockResolvedValue(undefined),
     AuthError: FakeAuthError,
   };
@@ -38,7 +38,7 @@ describe("POST /api/painel/perfil/senha", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("401 quando não autenticado", async () => {
-    authMock.requireAuth.mockRejectedValue(
+    authMock.requireSessionAuth.mockRejectedValue(
       new authMock.AuthError("Não autenticado", 401),
     );
     const res = await POST(
@@ -49,7 +49,7 @@ describe("POST /api/painel/perfil/senha", () => {
   });
 
   it("400 quando a nova senha é curta demais — nem chama o repositório", async () => {
-    authMock.requireAuth.mockResolvedValue({
+    authMock.requireSessionAuth.mockResolvedValue({
       id: 1,
       email: "a@b.com",
       role: "AUTHOR",
@@ -62,7 +62,7 @@ describe("POST /api/painel/perfil/senha", () => {
   });
 
   it("sucesso: troca a senha e reemite o cookie de sessão do dispositivo atual", async () => {
-    authMock.requireAuth.mockResolvedValue({
+    authMock.requireSessionAuth.mockResolvedValue({
       id: 1,
       email: "a@b.com",
       role: "AUTHOR",
@@ -90,7 +90,7 @@ describe("POST /api/painel/perfil/senha", () => {
   });
 
   it("401 quando a senha atual está errada (propagado do repositório)", async () => {
-    authMock.requireAuth.mockResolvedValue({
+    authMock.requireSessionAuth.mockResolvedValue({
       id: 1,
       email: "a@b.com",
       role: "AUTHOR",

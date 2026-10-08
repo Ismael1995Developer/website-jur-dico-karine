@@ -229,3 +229,53 @@ describe("isPlatformAdmin (Fase 1.2D/1.2T — allowlist mínima, nunca bypass de
     expect(isPlatformAdmin(10)).toBe(true);
   });
 });
+
+describe("chamada por chave de API — tenant fixo da chave (pinnedTenantId)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("usa o tenant da chave sem olhar cookie, mesmo com >1 membership", async () => {
+    tenantMembershipMock.findMany.mockResolvedValue([
+      membership("karine"),
+      membership("tenant-b"),
+    ]);
+    cookieStoreMock.get.mockReturnValue({ value: "karine" });
+    const tenant = await resolveTenantContext(1, {
+      pinnedTenantId: "tenant-b",
+    });
+    expect(tenant.tenantId).toBe("tenant-b");
+    expect(cookieStoreMock.get).not.toHaveBeenCalled();
+  });
+
+  it("sem membership ativa no tenant da chave → 403, nunca cai em outro tenant", async () => {
+    tenantMembershipMock.findMany.mockResolvedValue([membership("karine")]);
+    await expect(
+      resolveTenantContext(1, { pinnedTenantId: "tenant-b" }),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("requireTenantPermission repassa o tenant da chave do usuário autenticado", async () => {
+    authMock.requirePermission.mockResolvedValue({
+      user: { id: 50, apiKeyTenantId: "tenant-b" },
+      scope: "ALL",
+    });
+    tenantMembershipMock.findMany.mockResolvedValue([
+      membership("karine"),
+      membership("tenant-b"),
+    ]);
+    const result = await requireTenantPermission("finance", "VIEW");
+    expect(result.tenant.tenantId).toBe("tenant-b");
+  });
+
+  it("requireTenant idem", async () => {
+    authMock.requireAuth.mockResolvedValue({
+      id: 50,
+      apiKeyTenantId: "karine",
+    });
+    tenantMembershipMock.findMany.mockResolvedValue([
+      membership("karine"),
+      membership("tenant-b"),
+    ]);
+    const { tenant } = await requireTenant();
+    expect(tenant.tenantId).toBe("karine");
+  });
+});

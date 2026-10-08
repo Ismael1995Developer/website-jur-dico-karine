@@ -5,19 +5,25 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import { isAiBlockedResource } from "./catalog";
 import {
   computeEffectivePermissions,
   type EffectivePermissionSet,
 } from "./engine";
 
-/** Permissões efetivas de um usuário (template do cargo + overrides). */
+/** Permissões efetivas de um usuário (template do cargo + overrides). Para
+ * agente de IA, os recursos de administração (`AI_BLOCKED_RESOURCES`) somem
+ * do conjunto, venha a concessão do cargo ou de override. */
 export async function getEffectivePermissions(
   userId: number,
 ): Promise<EffectivePermissionSet> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { roleId: true },
+    select: { roleId: true, kind: true },
   });
+  const isAi = user?.kind === "AI";
+  const keep = (g: { permission: { resource: string } }) =>
+    !isAi || !isAiBlockedResource(g.permission.resource);
 
   const [roleGrants, overrides] = await Promise.all([
     user?.roleId
@@ -40,12 +46,12 @@ export async function getEffectivePermissions(
   ]);
 
   return computeEffectivePermissions(
-    roleGrants.map((g) => ({
+    roleGrants.filter(keep).map((g) => ({
       resource: g.permission.resource,
       action: g.permission.action,
       scope: g.scope,
     })),
-    overrides.map((o) => ({
+    overrides.filter(keep).map((o) => ({
       resource: o.permission.resource,
       action: o.permission.action,
       effect: o.effect as "ALLOW" | "DENY",
@@ -109,9 +115,12 @@ async function countActiveUsersWithEffectivePermission(
   roleIdsGranting: number[],
   excludeUserId?: number,
 ): Promise<number> {
+  // Só pessoas: agente de IA nunca tem `users:manage` efetivo
+  // (`AI_BLOCKED_RESOURCES`), então não pode contar como "último gestor".
   const users = await prisma.user.findMany({
     where: {
       status: "ACTIVE",
+      kind: "HUMAN",
       ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
     },
     select: { id: true, roleId: true },

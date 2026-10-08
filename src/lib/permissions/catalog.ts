@@ -232,6 +232,27 @@ export const RESOURCE_CATALOG: ResourceDefinition[] = [
   },
 ];
 
+/**
+ * Recursos que um agente de IA (`User.kind = AI`) NUNCA recebe, nem que o
+ * cargo ou um override pessoal concedam (decisão do proprietário,
+ * 2026-10-07): tudo do grupo Administração. Sem isso, uma chave vazada
+ * poderia criar um usuário administrador ou dar mais permissão à própria IA.
+ * Aplicado em `getEffectivePermissions` (fonte única do RBAC) e reforçado em
+ * `requirePermission`.
+ */
+export const AI_BLOCKED_RESOURCES: readonly string[] = [
+  "users",
+  "roles",
+  "departments",
+  "settings",
+  "audit",
+  "data_import_export",
+];
+
+export function isAiBlockedResource(resource: string): boolean {
+  return AI_BLOCKED_RESOURCES.includes(resource);
+}
+
 export function isKnownResource(resource: string): boolean {
   return RESOURCE_CATALOG.some((r) => r.resource === resource);
 }

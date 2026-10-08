@@ -16,7 +16,7 @@ const authMock = vi.hoisted(() => {
       this.status = status;
     }
   }
-  return { requireAuth: vi.fn(), AuthError: FakeAuthError };
+  return { requireSessionAuth: vi.fn(), AuthError: FakeAuthError };
 });
 vi.mock("@/lib/auth", () => authMock);
 
@@ -42,7 +42,7 @@ describe("POST /api/auth/switch-tenant", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("401 quando não autenticado", async () => {
-    authMock.requireAuth.mockRejectedValue(
+    authMock.requireSessionAuth.mockRejectedValue(
       new authMock.AuthError("Não autenticado", 401),
     );
     const res = await POST(makeRequest({ tenantId: "karine" }));
@@ -51,14 +51,14 @@ describe("POST /api/auth/switch-tenant", () => {
   });
 
   it("400 quando tenantId não é informado", async () => {
-    authMock.requireAuth.mockResolvedValue({ id: 1 });
+    authMock.requireSessionAuth.mockResolvedValue({ id: 1 });
     const res = await POST(makeRequest({}));
     expect(res.status).toBe(400);
     expect(setActiveTenantCookie).not.toHaveBeenCalled();
   });
 
   it("403 quando o usuário não tem TenantMembership ativa naquele tenant — nunca troca o cookie (regra absoluta: tenantId do corpo nunca é autoridade)", async () => {
-    authMock.requireAuth.mockResolvedValue({ id: 1 });
+    authMock.requireSessionAuth.mockResolvedValue({ id: 1 });
     tenantMembershipMock.findFirst.mockResolvedValue(null);
     const res = await POST(makeRequest({ tenantId: "tenant-de-outro" }));
     expect(res.status).toBe(403);
@@ -66,7 +66,7 @@ describe("POST /api/auth/switch-tenant", () => {
   });
 
   it("a busca de membership é sempre filtrada por userId + tenantId + active — nunca só tenantId", async () => {
-    authMock.requireAuth.mockResolvedValue({ id: 1 });
+    authMock.requireSessionAuth.mockResolvedValue({ id: 1 });
     tenantMembershipMock.findFirst.mockResolvedValue(null);
     await POST(makeRequest({ tenantId: "karine" }));
     const where = tenantMembershipMock.findFirst.mock.calls[0][0].where;
@@ -78,7 +78,7 @@ describe("POST /api/auth/switch-tenant", () => {
   });
 
   it("200 e grava o cookie quando a membership é válida", async () => {
-    authMock.requireAuth.mockResolvedValue({ id: 1 });
+    authMock.requireSessionAuth.mockResolvedValue({ id: 1 });
     tenantMembershipMock.findFirst.mockResolvedValue({
       id: "m1",
       role: "owner",

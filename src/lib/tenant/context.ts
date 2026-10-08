@@ -102,11 +102,23 @@ async function findActiveMemberships(userId: number): Promise<MembershipRow[]> {
  * - >1 → usa o cookie `active_tenant_id` como DICA, mas só aceita se ele
  *   corresponder a uma membership REAL do usuário; sem cookie válido, exige
  *   seleção explícita (`TenantSelectionRequiredError`).
+ *
+ * `pinnedTenantId` (chamada por chave de API de agente de IA): o tenant é o
+ * DA CHAVE, sem auto-seleção nem cookie — membership ativa nele ou 403.
  */
 export async function resolveTenantContext(
   userId: number,
+  opts: { pinnedTenantId?: string | null } = {},
 ): Promise<TenantContext> {
   const memberships = await findActiveMemberships(userId);
+
+  if (opts.pinnedTenantId) {
+    const pinned = memberships.find((m) => m.tenantId === opts.pinnedTenantId);
+    if (!pinned) {
+      throw new AuthError("Chave sem acesso a este workspace (tenant).", 403);
+    }
+    return toTenantContext(pinned);
+  }
 
   if (memberships.length === 0) {
     throw new AuthError("Usuário sem nenhum workspace (tenant) ativo.", 403);
@@ -154,7 +166,9 @@ export async function requireTenant(): Promise<{
   tenant: TenantContext;
 }> {
   const user = await requireAuth();
-  const tenant = await resolveTenantContext(user.id);
+  const tenant = await resolveTenantContext(user.id, {
+    pinnedTenantId: user.apiKeyTenantId,
+  });
   return { user, tenant };
 }
 
@@ -176,7 +190,9 @@ export async function requireTenantPermission(
   scopeCtx: ScopeContext;
 }> {
   const { user, scope } = await requirePermission(resource, action);
-  const tenant = await resolveTenantContext(user.id);
+  const tenant = await resolveTenantContext(user.id, {
+    pinnedTenantId: user.apiKeyTenantId,
+  });
   const scopeCtx: ScopeContext = {
     userId: user.id,
     departmentPeerIds:

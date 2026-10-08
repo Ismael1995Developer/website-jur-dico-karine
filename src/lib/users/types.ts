@@ -1,5 +1,6 @@
 export interface UserListItemDTO {
   id: number;
+  kind: "HUMAN" | "AI";
   name: string;
   email: string;
   jobRoleId: number | null;
@@ -24,6 +25,7 @@ export interface PendingItemsSummary {
 
 export interface UserDetailDTO {
   id: number;
+  kind: "HUMAN" | "AI";
   name: string;
   email: string;
   phone: string | null;

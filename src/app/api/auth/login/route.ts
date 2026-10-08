@@ -56,7 +56,14 @@ export async function POST(req: NextRequest) {
     // verdade que `getCurrentUser()` (auth.ts) já usa: `status`, não o
     // booleano legado. INVITED precisa logar para cair no fluxo obrigatório
     // de troca de senha (BUG-009); só INACTIVE/SUSPENDED bloqueiam aqui.
-    if (!user || user.status === "INACTIVE" || user.status === "SUSPENDED") {
+    // Agente de IA não tem senha e nunca entra pelo login (acessa a API com
+    // chave própria) — recusado antes de comparar, com a mesma resposta.
+    if (
+      !user ||
+      user.kind === "AI" ||
+      user.status === "INACTIVE" ||
+      user.status === "SUSPENDED"
+    ) {
       return NextResponse.json(
         { error: "E-mail ou senha incorretos." },
         { status: 401 },

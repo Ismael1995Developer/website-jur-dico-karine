@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth";
+import { requireSessionAuth } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 
@@ -19,7 +19,7 @@ const userSelect = {
 /** GET /api/painel/perfil — dados do usuário logado. */
 export async function GET() {
   try {
-    const auth = await requireAuth();
+    const auth = await requireSessionAuth();
     const user = await prisma.user.findUnique({
       where: { id: auth.id },
       select: userSelect,
@@ -46,7 +46,7 @@ const updateProfileSchema = z.object({
 /** PATCH /api/painel/perfil — atualiza nome/bio/avatar do próprio usuário. */
 export async function PATCH(req: NextRequest) {
   try {
-    const auth = await requireAuth();
+    const auth = await requireSessionAuth();
     const body = await req.json();
 
     const parsed = updateProfileSchema.safeParse(body);

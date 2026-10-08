@@ -72,6 +72,7 @@ model Tenant {
   dataExportBatches    DataExportBatch[]
   marketingInvestments MarketingInvestment[]
   marketingAdAccounts  MarketingAdAccount[]
+  userApiKeys          UserApiKey[]
 
   @@index([status])
 }
@@ -115,6 +116,32 @@ model TenantMembership {
 
   @@unique([tenantId, userId])
   @@index([userId, active])
+}
+
+/// Chave de acesso à API de um agente de IA (`User.kind = AI`). Só o SHA-256
+/// da chave (`keyHash`) e o começo visível (`prefix`, ex.: `lpk_1a2b3c4d`)
+/// ficam gravados — o segredo aparece uma única vez, na geração. A chave vale
+/// só no tenant em que foi gerada. Revogar é definitivo; a linha fica para
+/// auditoria. Ver src/lib/api-keys/.
+model UserApiKey {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId   Int
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name    String
+  prefix  String
+  keyHash String @unique
+
+  expiresAt   DateTime?
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  revokedById Int?
+  createdById Int?
+  createdAt   DateTime  @default(now())
+
+  @@index([tenantId, userId])
 }
 
 /// Autores/administradores do blog. Cadastro é restrito (somente admin convida).
@@ -174,6 +201,13 @@ model User {
   /// migrada automaticamente para cá).
   oabNumber String?
   oabState  String? // UF da seccional (ex.: RS)
+
+  /// HUMAN | AI — pessoa ou agente de IA, definido na criação e nunca trocado
+  /// depois. IA não tem senha nem entra pelo login: acessa a API com chave
+  /// própria (`UserApiKey`), com as permissões do cargo dela e nunca nada de
+  /// administração (ver docs/agentes-ia-api.md).
+  kind    String       @default("HUMAN")
+  apiKeys UserApiKey[]
 
   // LegisPro — Fase 1.1: vínculo com tenant(s) via membership (nunca FK direta)
   tenantMemberships TenantMembership[]
