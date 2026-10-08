@@ -330,6 +330,29 @@ export async function listEntries(
   filters: EntryListFilters,
   tenantId: string,
 ): Promise<EntryListResult> {
+  const [entryPage, summary] = await Promise.all([
+    listEntryPage(filters, tenantId),
+    computeSummary(tenantId, filters.clientId, filters.from, filters.to),
+  ]);
+
+  const groupIds = [
+    ...new Set(
+      entryPage.entries
+        .map((r) => r.installmentGroupId)
+        .filter((id): id is string => id != null),
+    ),
+  ];
+  const groupSummaries = await installmentGroupSummaries(groupIds, tenantId);
+
+  return { ...entryPage, summary, groupSummaries };
+}
+
+/** Só a página de lançamentos (sem resumo nem agrupamento por título): mesma
+ * ordenação estável, filtros e cursor de `listEntries`. */
+export async function listEntryPage(
+  filters: EntryListFilters,
+  tenantId: string,
+): Promise<Omit<EntryListResult, "summary" | "groupSummaries">> {
   const page = Math.max(1, filters.page ?? 1);
   const pageSize = Math.min(
     MAX_PAGE_SIZE,
@@ -374,7 +397,7 @@ export async function listEntries(
     : where;
 
   const now = new Date();
-  const [total, rows, summary] = await Promise.all([
+  const [total, rows] = await Promise.all([
     prisma.financialEntry.count({ where }),
     prisma.financialEntry.findMany({
       where: pageWhere,
@@ -384,30 +407,18 @@ export async function listEntries(
       take: pageSize + 1,
       include: relInclude,
     }),
-    computeSummary(tenantId, filters.clientId, filters.from, filters.to),
   ]);
   const hasMore = rows.length > pageSize;
   const pageRows = hasMore ? rows.slice(0, pageSize) : rows;
   const last = pageRows[pageRows.length - 1];
   const nextCursor = hasMore && last ? encodeCursor(last, sort, order) : null;
 
-  const groupIds = [
-    ...new Set(
-      pageRows
-        .map((r) => r.installmentGroupId)
-        .filter((id): id is string => id != null),
-    ),
-  ];
-  const groupSummaries = await installmentGroupSummaries(groupIds, tenantId);
-
   return {
     total,
     page: cursor ? 1 : page,
     pageSize,
     nextCursor,
-    summary,
     entries: pageRows.map((r) => toEntryDTO(r, now)),
-    groupSummaries,
   };
 }
 

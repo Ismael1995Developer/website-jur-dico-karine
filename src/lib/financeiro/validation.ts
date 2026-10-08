@@ -280,7 +280,32 @@ export const listEntriesQuerySchema = z
         message: "Use `cursor` ou `page`, não os dois.",
       });
     }
+    refinePeriod(value, ctx);
   });
+
+function refinePeriod(
+  value: { from?: string; to?: string },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.from && value.to && value.from > value.to) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["to"],
+      message: "`to` não pode ser anterior a `from`.",
+    });
+  }
+}
+
+/** `GET /financeiro/resumo` — os cards da tela, com o mesmo recorte de
+ * período (por vencimento) e cliente opcional. */
+export const financeSummaryQuerySchema = z
+  .object({
+    from: optDateKey,
+    to: optDateKey,
+    clientId: optId,
+  })
+  .strict()
+  .superRefine(refinePeriod);
 
 export type EntryCreateInput = z.infer<typeof createEntrySchema>;
 export type EntryUpdateInput = z.infer<typeof updateEntrySchema>;

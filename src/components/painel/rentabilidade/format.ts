@@ -19,3 +19,13 @@ export function formatMultiplierOrNA(value: number | null): string {
 export function formatCountOrNA(value: number | null): string {
   return value === null ? SEM_DADOS : String(value);
 }
+
+/** Mensagem de erro da API (`{ error }`), ou `fallback`. */
+export async function apiErrorMessage(
+  res: Response,
+  fallback: string,
+): Promise<string> {
+  const body: unknown = await res.json().catch(() => null);
+  const error = (body as { error?: unknown } | null)?.error;
+  return typeof error === "string" && error ? error : fallback;
+}

@@ -221,6 +221,9 @@ docs/*
 # referência de produto, não nota de trabalho — versionada
 !docs/legispro/
 !docs/legispro/*
+# Contratos OpenAPI das integrações (GPT do ChatGPT) — versionados
+!docs/openapi/
+!docs/openapi/*
 
 #scripts
 scripts/*

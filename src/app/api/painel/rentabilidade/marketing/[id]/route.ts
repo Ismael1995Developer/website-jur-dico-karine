@@ -12,12 +12,10 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
+/** Exige Marketing & Aquisição › Editar. */
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
-    const { user, tenant } = await requireTenantPermission(
-      "profitability",
-      "VIEW",
-    );
+    const { user, tenant } = await requireTenantPermission("marketing", "EDIT");
     const id = parsePositiveId((await params).id, "Investimento");
     const parsed = updateMarketingInvestmentSchema.safeParse(await req.json());
     if (!parsed.success) {
@@ -38,12 +36,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
 }
 
+/** Marketing & Aquisição não tem a caixa Excluir na matriz: excluir um
+ * investimento exige Editar. */
 export async function DELETE(req: NextRequest, { params }: Params) {
   try {
-    const { user, tenant } = await requireTenantPermission(
-      "profitability",
-      "VIEW",
-    );
+    const { user, tenant } = await requireTenantPermission("marketing", "EDIT");
     const id = parsePositiveId((await params).id, "Investimento");
     await deleteMarketingInvestment(id, tenant.tenantId, user.id);
     return NextResponse.json({ ok: true });

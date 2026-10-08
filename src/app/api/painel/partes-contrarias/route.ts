@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/lib/auth";
+import { requireAuthOrAgentPermission } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import {
   listAdverseParties,
@@ -10,10 +10,11 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET /api/painel/partes-contrarias?q=... — busca partes para reaproveitar. */
+/** GET /api/painel/partes-contrarias?q=... — busca partes para reaproveitar.
+ * Agente de IA precisa de Processos › Ver. */
 export async function GET(req: NextRequest) {
   try {
-    await requireAuth();
+    await requireAuthOrAgentPermission(["processes", "VIEW"]);
     const q = new URL(req.url).searchParams.get("q") ?? undefined;
     const parties = await listAdverseParties(q);
     return NextResponse.json({ parties });
@@ -22,10 +23,14 @@ export async function GET(req: NextRequest) {
   }
 }
 
-/** POST /api/painel/partes-contrarias — cadastra uma nova parte reutilizável. */
+/** POST /api/painel/partes-contrarias — cadastra uma nova parte reutilizável.
+ * Agente de IA precisa de Processos › Criar ou Editar. */
 export async function POST(req: NextRequest) {
   try {
-    await requireAuth();
+    await requireAuthOrAgentPermission(
+      ["processes", "CREATE"],
+      ["processes", "EDIT"],
+    );
     const parsed = createAdversePartySchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json(

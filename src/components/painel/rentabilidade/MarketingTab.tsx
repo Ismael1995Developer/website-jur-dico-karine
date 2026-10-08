@@ -12,6 +12,7 @@ import {
 } from "@/lib/marketing/channels";
 import type { ChannelPerformanceRow } from "@/lib/rentabilidade/types";
 import {
+  apiErrorMessage,
   formatBRLOrNA,
   formatMultiplierOrNA,
   formatPercentOrNA,
@@ -107,6 +108,7 @@ export default function MarketingTab({ query }: { query: string }) {
       method: "DELETE",
     });
     if (res.ok) await load();
+    else alert(await apiErrorMessage(res, "Não foi possível excluir."));
   }
 
   async function handleExport() {
@@ -116,7 +118,7 @@ export default function MarketingTab({ query }: { query: string }) {
         `/api/painel/rentabilidade/exportar/marketing?${query}`,
       );
       if (!res.ok) {
-        alert("Não foi possível exportar.");
+        alert(await apiErrorMessage(res, "Não foi possível exportar."));
         return;
       }
       const blob = await res.blob();
