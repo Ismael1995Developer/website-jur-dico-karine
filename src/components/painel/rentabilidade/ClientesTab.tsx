@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { formatBRL } from "@/lib/financeiro/labels";
 import { marketingChannelLabel } from "@/lib/marketing/channels";
 import type { ClientProfitabilityRow } from "@/lib/rentabilidade/types";
-import { SEM_DADOS, formatBRLOrNA } from "./format";
+import { SEM_DADOS, apiErrorMessage, formatBRLOrNA } from "./format";
 import ClienteDrillDown from "./ClienteDrillDown";
 import { formatDateBR } from "@/lib/datas";
 
@@ -37,7 +37,7 @@ export default function ClientesTab({ query }: { query: string }) {
         `/api/painel/rentabilidade/exportar/clientes?${query}`,
       );
       if (!res.ok) {
-        alert("Não foi possível exportar.");
+        alert(await apiErrorMessage(res, "Não foi possível exportar."));
         return;
       }
       const blob = await res.blob();

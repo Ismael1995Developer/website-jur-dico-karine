@@ -1,8 +1,22 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import {
+  REQUEST_METHOD_HEADER,
+  REQUEST_PATH_HEADER,
+} from "@/lib/api-keys/request-headers";
+
+function nextResponse(request: NextRequest): NextResponse {
+  if (!request.nextUrl.pathname.startsWith("/api/painel/")) {
+    return NextResponse.next();
+  }
+  const headers = new Headers(request.headers);
+  headers.set(REQUEST_METHOD_HEADER, request.method);
+  headers.set(REQUEST_PATH_HEADER, request.nextUrl.pathname);
+  return NextResponse.next({ request: { headers } });
+}
 
 export function middleware(request: NextRequest) {
-  const response = NextResponse.next();
+  const response = nextResponse(request);
 
   // Headers de segurança
   response.headers.set("X-DNS-Prefetch-Control", "on");

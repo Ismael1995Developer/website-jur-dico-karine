@@ -7,7 +7,7 @@ import { formatBRL } from "@/lib/financeiro/labels";
 import { formatCnj } from "@/lib/processos/cnj";
 import { AREA_LABELS, PROCESS_STATUS_LABELS } from "@/lib/processos/labels";
 import type { ProcessProfitabilityRow } from "@/lib/rentabilidade/types";
-import { formatPercentOrNA } from "./format";
+import { apiErrorMessage, formatPercentOrNA } from "./format";
 import ProcessoDrillDown from "./ProcessoDrillDown";
 
 export default function ProcessosTab({ query }: { query: string }) {
@@ -37,7 +37,7 @@ export default function ProcessosTab({ query }: { query: string }) {
         `/api/painel/rentabilidade/exportar/processos?${query}`,
       );
       if (!res.ok) {
-        alert("Não foi possível exportar.");
+        alert(await apiErrorMessage(res, "Não foi possível exportar."));
         return;
       }
       const blob = await res.blob();

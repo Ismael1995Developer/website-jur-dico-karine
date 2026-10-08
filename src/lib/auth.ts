@@ -10,6 +10,11 @@ import {
   resolveApiKey,
   touchApiKeyLastUsed,
 } from "@/lib/api-keys/resolve";
+import { logApiKeyAccess } from "@/lib/api-keys/access-log";
+import {
+  REQUEST_METHOD_HEADER,
+  REQUEST_PATH_HEADER,
+} from "@/lib/api-keys/request-headers";
 import {
   getEffectivePermissions,
   countActiveUsersManagers,
@@ -191,10 +196,24 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
  * `requireAuth`), sem dizer o motivo.
  */
 async function getApiKeyUser(): Promise<CurrentUser | null> {
-  const principal = await resolveApiKey(
-    await readRequestHeader("authorization"),
-  );
-  if (!principal) return null;
+  const authorization = await readRequestHeader("authorization");
+  const principal = await resolveApiKey(authorization);
+  const request = {
+    method: await readRequestHeader(REQUEST_METHOD_HEADER),
+    path: await readRequestHeader(REQUEST_PATH_HEADER),
+  };
+  if (!principal) {
+    if (/^Bearer\s+lpk_/i.test(authorization?.trim() ?? "")) {
+      logApiKeyAccess("API_KEY_REJECTED", request);
+    }
+    return null;
+  }
+  const who = {
+    keyId: principal.keyId,
+    userId: principal.userId,
+    tenantId: principal.tenantId,
+    ...request,
+  };
 
   if (
     isRateLimited(
@@ -203,6 +222,7 @@ async function getApiKeyUser(): Promise<CurrentUser | null> {
       API_KEY_RATE_LIMIT.max,
     )
   ) {
+    logApiKeyAccess("API_KEY_RATE_LIMITED", who);
     throw new AuthError(
       "Limite de requisições desta chave atingido. Tente novamente em instantes.",
       429,
@@ -210,8 +230,12 @@ async function getApiKeyUser(): Promise<CurrentUser | null> {
   }
 
   const user = await loadUserRow(principal.userId);
-  if (!user || user.kind !== "AI" || user.status !== "ACTIVE") return null;
+  if (!user || user.kind !== "AI" || user.status !== "ACTIVE") {
+    logApiKeyAccess("API_KEY_REJECTED", request);
+    return null;
+  }
 
+  logApiKeyAccess("API_KEY_ACCESS", who);
   await touchApiKeyLastUsed(principal.keyId);
   return toCurrentUser(user, "api-key", principal.tenantId);
 }
@@ -378,6 +402,28 @@ export async function requirePermission(
     );
   }
   return { user, scope: grant.scope };
+}
+
+/**
+ * Rotas de apoio (seletores e buscas auxiliares) abertas a qualquer pessoa
+ * autenticada. Agente de IA só passa com ao menos uma das permissões
+ * indicadas na matriz dele: uma chave liberada só para o Financeiro não lê
+ * partes contrárias, publicações ou a lista de usuários.
+ */
+export async function requireAuthOrAgentPermission(
+  ...grants: Array<[resource: string, action: PermissionAction]>
+): Promise<CurrentUser> {
+  const user = await requireAuth();
+  if (user.kind !== "AI") return user;
+  const permissions = await getEffectivePermissions(user.id);
+  if (grants.some(([resource, action]) => can(permissions, resource, action)))
+    return user;
+  throw new AuthError(
+    `Acesso negado: sem permissão para ${grants
+      .map(([resource, action]) => `${resource}:${action.toLowerCase()}`)
+      .join(" ou ")}`,
+    403,
+  );
 }
 
 /**

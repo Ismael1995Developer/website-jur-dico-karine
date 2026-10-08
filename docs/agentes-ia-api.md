@@ -50,8 +50,9 @@ curl -X POST https://karinepaulinoadvocacia.com.br/api/painel/financeiro \
 
 | Módulo | Rotas | Permissão |
 | --- | --- | --- |
-| Financeiro | `/financeiro`, `/financeiro/[id]`, `/financeiro/recorrencias/*`, `/financeiro/visao-geral` | Financeiro |
-| Rentabilidade | `/rentabilidade/*` | Rentabilidade |
+| Financeiro | `/financeiro`, `/financeiro/[id]`, `/financeiro/recorrencias/*`, `/financeiro/visao-geral`, `/financeiro/lancamentos`, `/financeiro/resumo` | Financeiro |
+| Rentabilidade | `/rentabilidade/*` (leitura); `/rentabilidade/exportar/*` | Rentabilidade › Ver; › Exportar |
+| Marketing & Aquisição | `POST /rentabilidade/marketing`; `PATCH`/`DELETE /rentabilidade/marketing/[id]` | Marketing › Criar; › Editar (excluir também pede Editar) |
 | Clientes | `/clientes`, `/clientes/[id]`, `/clientes/converter` | Clientes |
 | Processos | `/processos`, `/processos/[id]/{prazos,audiencias,honorarios,parceiros,sucumbencia,protocolar}` | Processos, Prazos, Audiências |
 | Acordos | `/acordos`, `/acordos/[id]/*` | Acordos |
@@ -65,9 +66,48 @@ curl -X POST https://karinepaulinoadvocacia.com.br/api/painel/financeiro \
 | Agendamentos | `/agendamentos/[id]` | Agendamentos |
 | Dashboard | `/dashboard`, `/dashboard/executivo` | Dashboard |
 | Advogados parceiros | `/advogados-parceiros` | Advogados parceiros |
-| Apoio | `/usuarios/basico`, `/advogados`, `/partes-contrarias`, `/publicacoes`, `/tags`, `GET /config/opcoes` | qualquer agente (`/tags` exige cargo) |
+| Apoio | `/usuarios/basico` | Agenda › Ver |
+| Apoio | `/advogados` | Processos › Ver ou Audiências › Ver |
+| Apoio | `GET /partes-contrarias`, `/publicacoes` | Processos › Ver |
+| Apoio | `POST /partes-contrarias` | Processos › Criar ou Editar |
+| Apoio | `GET /config/opcoes` | qualquer agente |
+| Apoio | `/tags`, `/upload` | agente com cargo (não use cargo no agente do ChatGPT) |
 
-Todas as rotas acima ficam sob `/api/painel`.
+Todas as rotas acima ficam sob `/api/painel`. Nas rotas de apoio, pessoas
+continuam passando só por estarem logadas; a exigência de módulo vale para
+agente de IA.
+
+### Matriz de permissões × API
+
+O que a chave pode fazer é exatamente o que está marcado na matriz do agente
+(Configurações → Usuários → Editar agente de IA). Não existe flag nem escopo
+fora dessa tela.
+
+| Caixa | Libera |
+| --- | --- |
+| Ver | `GET` do módulo |
+| Criar | `POST` |
+| Editar | `PATCH` (inclui baixa, reabrir e cancelar com motivo) |
+| Excluir | `DELETE` |
+| Exportar | Só Rentabilidade (`/rentabilidade/exportar/*`). No Financeiro a caixa não tem efeito hoje; exportação em massa (`/dados/*`) é sempre só de pessoas. |
+| Aprovar | Sem efeito hoje no Financeiro (nenhuma rota usa). |
+
+Sem a caixa, a rota responde **403**. Administração (usuários, cargos,
+departamentos, configurações, auditoria, importação/exportação em massa)
+nunca vale para agente, mesmo marcada.
+
+**Escopo no Financeiro.** Lançamento não tem responsável, então o escopo
+(Próprios, Departamento, Todos) **não recorta** o Financeiro: com Financeiro
+› Ver, o agente vê todos os lançamentos do escritório. Marque "Todos" para
+deixar isso explícito. Em Clientes e Acordos o escopo recorta (veja abaixo).
+
+**Pró-labore e folha.** Não há permissão própria na matriz: quem tem
+Financeiro › Ver (pessoa ou agente) vê lançamentos de pró-labore e
+salários. Uma permissão separada para isso fica para uma próxima etapa.
+
+**Cargo.** O cargo soma as permissões do template às caixas marcadas, e
+qualquer cargo libera `/tags` e `/upload`. Para um agente de escopo
+fechado (ex.: ChatGPT), deixe **sem cargo** e marque só as caixas.
 
 ### Financeiro e acordos — contrato de escrita
 
@@ -214,7 +254,13 @@ ocorrências são geradas até 12 meses à frente.
 | 401 | Chave ausente, errada, revogada, expirada, agente desativado/suspenso, ou vínculo com o escritório desativado. A resposta nunca diz qual. |
 | 403 | O cargo/permissões do agente não liberam aquela ação, ou a rota é de administração. Em acordos e clientes, também quando o escopo do agente (Próprios/Departamento) não alcança o responsável do registro — veja abaixo. Parceiro no acordo exige também Processos › Editar. |
 | 409 | `CONFIRMATION_REQUIRED` (reenvie com `confirm`) ou conflito de estado (ex.: parcela já paga). |
-| 429 | Mais de 300 requisições por minuto com a mesma chave. Espere e tente de novo. |
+| 429 | Mais de 300 requisições por minuto com a mesma chave. Espere e tente de novo. O limite é por instância do servidor. |
+
+**Log de acesso.** Cada chamada por chave gera uma linha JSON no log do
+servidor: `API_KEY_ACCESS` (aceita), `API_KEY_REJECTED` (chave inválida,
+revogada, expirada ou agente inativo) ou `API_KEY_RATE_LIMITED`, com id da
+chave, agente, escritório, método e caminho. Nunca a chave, o header
+`Authorization` ou a query string.
 
 **403 em só alguns acordos.** A leitura de um acordo compara o escopo de
 `Acordos › Ver` do agente com o **responsável** do acordo. Com escopo
@@ -252,3 +298,75 @@ Mesmo que o cargo ou a matriz concedam:
   coluna "último uso" mostra se a chave antiga ainda estava em uso.
 - **Pausar o agente inteiro:** mude o status dele para Suspenso ou Inativo —
   todas as chaves param de funcionar até reativar.
+
+## 6. ChatGPT (GPT personalizado com Actions), só leitura do Financeiro
+
+Contrato: `docs/openapi/chatgpt-financeiro.yaml` (OpenAPI 3.1), com duas
+operações de leitura:
+
+| Operação | Rota | Para quê |
+| --- | --- | --- |
+| `obterResumoFinanceiro` | `GET /financeiro/resumo?from=&to=&clientId=` | Cards: recebido, a receber, pago, a pagar, saldo; e do período (por vencimento): bruto, parceiros, previsto, recebido, a receber, atrasado, despesas, despesas pagas, saldo |
+| `listarLancamentosFinanceiros` | `GET /financeiro/lancamentos` | Lista paginada (mesmos filtros de `GET /financeiro`), só com id, tipo, descrição, categoria, valor, valor pago, saldo, vencimento, pagamento, status, cancelado, parcela e nome do cliente |
+
+As duas pedem Financeiro › Ver, as mesmas da tela. Ficam fora da resposta
+enxuta: observações, motivo de cancelamento, número do processo, forma de
+pagamento e ids internos. A descrição vai como foi digitada. A mesma
+chave ainda consegue chamar `GET /financeiro` completo (mesma permissão):
+a resposta enxuta reduz o que é exposto, não restringe o acesso.
+
+### Passo a passo
+
+1. **Agente.** Configurações → Usuários → Novo usuário → Agente de IA,
+   nome "ChatGPT", **sem cargo**. Na matriz, marque só **Financeiro › Ver**,
+   escopo **Todos**. Nada mais. Com isso, qualquer `POST`/`PATCH`/`DELETE`
+   e qualquer outro módulo respondem 403.
+2. **Chave.** No mesmo agente, seção Chaves de API: nome "ChatGPT —
+   financeiro", validade de 90 dias (rotação). Copie a chave na hora e cole
+   direto no passo 4 — não guarde em arquivo, e-mail ou chat.
+3. **Teste antes do GPT** (de um terminal seu, com a chave em variável):
+
+   ```bash
+   curl -s "https://karinepaulinoadvocacia.com.br/api/painel/financeiro/resumo?from=2026-10-01&to=2026-10-31" \
+     -H "Authorization: Bearer $KARINE_CHATGPT_KEY"
+   # esperado: 200 com {"summary":{...}}
+   curl -s -o /dev/null -w "%{http_code}\n" -X POST \
+     "https://karinepaulinoadvocacia.com.br/api/painel/financeiro" \
+     -H "Authorization: Bearer $KARINE_CHATGPT_KEY" -H "Content-Type: application/json" -d '{}'
+   # esperado: 403
+   ```
+
+4. **GPT.** No editor de GPTs do ChatGPT (Criar → Configurar → Ações →
+   nova ação). Cole o conteúdo de `chatgpt-financeiro.yaml` no
+   esquema. Em **Autenticação**, escolha **API Key** e, no tipo, **Bearer**;
+   cole a chave. A documentação da OpenAI confirma a opção "API Key" (a
+   chave fica guardada criptografada pela OpenAI); o subtipo Bearer é o que
+   aparece no editor — confira na tela ao configurar.
+5. **Visibilidade: "Só eu".** Com API Key, a chave é a mesma para quem usar
+   o GPT. Não compartilhe por link nem publique na loja.
+6. **Instruções do GPT** (sugestão): "Você consulta o financeiro do
+   escritório Karine Paulino Advocacia pelas ações obterResumoFinanceiro e
+   listarLancamentosFinanceiros. Valores em reais; datas AAAA-MM-DD. Para
+   totais, use obterResumoFinanceiro. Para listas, use
+   listarLancamentosFinanceiros com includeCanceled=false e siga o
+   nextCursor até null. Não invente valores: responda só com o que as ações
+   devolverem."
+7. **Validar.** Use o botão Testar de cada ação, depois pergunte: "Quanto
+   recebemos em outubro de 2026?", "Quais despesas estão vencidas?",
+   "Liste as receitas parciais", "Qual o saldo do mês?", "Crie uma
+   despesa" (deve falhar com 403). Confira os números contra a tela do
+   Financeiro.
+
+### Limites e cuidados
+
+- **Só HTTPS.** A OpenAI exige TLS 1.2+ na porta 443 com certificado
+  público válido.
+- **Tamanho e tempo.** Resposta abaixo de 100.000 caracteres e 45 s. A lista
+  enxuta com `pageSize=100` fica bem abaixo disso.
+- **429.** O ChatGPT recua sozinho ao receber 429 (limite de 300/min por
+  chave).
+- **Conversa enviada.** O ChatGPT pode mandar trechos da conversa como
+  parâmetros. As rotas recusam parâmetro desconhecido (400).
+- **Rotação.** Gere a chave nova, troque no GPT e revogue a antiga.
+  Vazou? Revogue na hora. O log (`API_KEY_ACCESS`/`API_KEY_REJECTED`) mostra
+  o uso.
