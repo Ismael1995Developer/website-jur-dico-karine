@@ -118,6 +118,7 @@ e quem cancelou em `canceledById`. Reabrir (`{"canceled":false}`) restaura.
 | `page` ou `cursor` | página numérica, ou o `nextCursor` da resposta anterior (não combine os dois) | página 1 |
 | `includeCanceled` | `true`, `false` | `true` |
 | `status` | `pago`, `parcial`, `vencido`, `pendente`, `cancelado`, `aberto` | — |
+| `clientPending` | `true` (só receitas com cliente a vincular), `false` | — |
 
 Toda ordenação desempata por `id`, então nenhuma linha se repete ou some
 entre páginas. Para varrer tudo, prefira `cursor`.
@@ -141,7 +142,43 @@ incluída). O padrão fica no cadastro do advogado (`defaultPercentage`,
 `defaultIncludeSuccumbency` em `/advogados-parceiros`) e é usado quando o
 vínculo ao processo é criado sem `percentage`. O vínculo continua editável:
 `PATCH /processos/[id]/parceiros/[partnerId]` com `percentage` e/ou
-`includeSuccumbency`. Não é campo do acordo.
+`includeSuccumbency`.
+
+**Parceiro direto no acordo** (`POST /acordos` e `PATCH /acordos/[id]`):
+
+```json
+{"partners":[{"lawyerId":4},{"lawyerId":7,"percentage":50,"includeSuccumbency":true}]}
+```
+
+O parceiro é gravado no **vínculo do processo** do acordo, então vale para
+todos os acordos daquele processo. Por isso exige que o acordo tenha
+processo (400 sem ele) e que o agente tenha, além de Acordos › Criar/Editar,
+**Processos › Editar** (403 sem ela). Advogado ainda não vinculado ao
+processo entra com o padrão do cadastro (Juliano 40, demais 50, sucumbência
+incluída). Advogado já vinculado tem só os campos enviados alterados.
+Vínculo de valor fixo não é alterado por aqui (409). A soma dos percentuais
+não pode passar de 100%. Não lance o repasse como despesa avulsa: use a
+rota de repasses da parcela.
+
+**Receita sem cliente identificado** (`POST /financeiro`): receita exige
+`clientId`. Se o cliente ainda não é conhecido, envie
+`"clientPending":true` no lugar. Ela fica como "cliente a vincular"
+(`clientPending: true` na resposta), pode ser baixada normalmente e é
+listada com `GET /financeiro?clientPending=true`. Para vincular depois:
+`PATCH /financeiro/[id]` com `{"clientId":<id>}`. Nunca use um cliente
+genérico para isso.
+
+**Antes de criar um cliente, busque:** `GET /clientes?q=<nome, CPF, CNPJ,
+e-mail ou telefone>`. A lista só mostra os clientes que o escopo de
+Clientes › Ver do agente alcança (veja abaixo).
+
+**Cliente criado por engano.** O agente pode excluir
+(`DELETE /clientes/[id]`) ou arquivar (`PATCH /clientes/[id]` com
+exatamente `{"isActive":false}`) um cliente **que ele mesmo criou** e que
+não tem nenhum vínculo (processo, lançamento, acordo, ação, documento,
+atendimento ou caso), mesmo sem permissão de Excluir/Editar clientes.
+Qualquer outro caso segue as permissões normais. Com vínculo, mova os
+vínculos antes.
 
 **Honorário acima do valor da parcela** exige `feeOverrideReason` (mínimo
 10 caracteres), gravado na parcela e no log de auditoria.
@@ -157,7 +194,7 @@ ocorrências são geradas até 12 meses à frente.
 | --- | --- |
 | 400 | Corpo/parâmetro inválido ou campo não reconhecido (a mensagem nomeia o campo). |
 | 401 | Chave ausente, errada, revogada, expirada, agente desativado/suspenso, ou vínculo com o escritório desativado. A resposta nunca diz qual. |
-| 403 | O cargo/permissões do agente não liberam aquela ação, ou a rota é de administração. Em acordos, também quando o escopo do agente (Próprios/Departamento) não alcança o responsável daquele acordo — veja abaixo. |
+| 403 | O cargo/permissões do agente não liberam aquela ação, ou a rota é de administração. Em acordos e clientes, também quando o escopo do agente (Próprios/Departamento) não alcança o responsável do registro — veja abaixo. Parceiro no acordo exige também Processos › Editar. |
 | 409 | `CONFIRMATION_REQUIRED` (reenvie com `confirm`) ou conflito de estado (ex.: parcela já paga). |
 | 429 | Mais de 300 requisições por minuto com a mesma chave. Espere e tente de novo. |
 
@@ -168,6 +205,12 @@ negado. Para o agente ler todos os acordos do escritório, defina
 **Acordos › Ver = Todos** na matriz dele, sem mexer em Editar/Criar/Excluir.
 O diagnóstico e o ajuste revisado estão em
 `prisma/data-fixes/financeiro/acesso-agente-acordos.ts`.
+
+**Lista de clientes vazia / 403 em cliente.** É a mesma regra, com o
+responsável do cliente. Cliente criado pelo agente nasce sem responsável,
+então com escopo Próprios/Departamento ele nem enxerga o que criou. Para
+buscar antes de criar, defina **Clientes › Ver = Todos** (só leitura). O
+mesmo script faz isso com `--conceder=clients`.
 
 ## 4. O que o agente nunca faz
 

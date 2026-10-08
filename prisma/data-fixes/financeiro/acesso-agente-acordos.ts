@@ -17,9 +17,15 @@
  *   npx tsx prisma/data-fixes/financeiro/acesso-agente-acordos.ts --tenant=<id>
  *     [--clientes="Rossoni,Fernanda,Maria Gabriela,Joel,Maicon,Ryan,Indara"]
  *
- * Aplicar — concede SÓ leitura (`agreements:VIEW`, escopo ALL) ao agente,
- * por override individual. Escrita (EDIT/CREATE/DELETE) não é tocada:
- *   ... --apply --agentes=<userIds>
+ * Item 14 — clientes: a mesma regra vale para `clients:VIEW` contra
+ * `Client.responsibleLawyerId`. Cliente criado pelo agente nasce sem
+ * responsável, então fora do escopo ALL a lista volta vazia e o detalhe dá
+ * 403. O diagnóstico mostra também `clients:*`.
+ *
+ * Aplicar — concede SÓ leitura (VIEW, escopo ALL) ao agente, por override
+ * individual. Escrita (EDIT/CREATE/DELETE) não é tocada:
+ *   ... --apply --agentes=<userIds> [--conceder=agreements,clients]
+ * (`--conceder` padrão: agreements.)
  */
 
 import { computeEffectivePermissions } from "@/lib/permissions/engine";
@@ -28,6 +34,13 @@ import type { PermissionScope } from "@/lib/permissions/catalog";
 import { dataFixAudit, prisma, requireIds, runScript } from "./_shared";
 
 const SCRIPT = "acesso-agente-acordos";
+const GRANTABLE = ["agreements", "clients"] as const;
+const REASONS: Record<(typeof GRANTABLE)[number], string> = {
+  agreements:
+    "Item 11: leitura de todos os acordos do tenant pela chave de agente",
+  clients:
+    "Item 14: leitura e busca de todos os clientes do tenant pela chave de agente (evitar duplicata)",
+};
 const DEFAULT_CLIENTS = [
   "Rossoni",
   "Fernanda",
@@ -67,7 +80,7 @@ async function departmentPeers(userId: number): Promise<number[]> {
   return peers.map((peer) => peer.id);
 }
 
-runScript("Acesso da chave de agente aos acordos", async (args) => {
+runScript("Acesso da chave de agente a acordos e clientes", async (args) => {
   if (!args.tenantId)
     throw new Error("Informe --tenant=<id> (o tenant da chave).");
   const tenantId = args.tenantId;
@@ -164,10 +177,24 @@ runScript("Acesso da chave de agente aos acordos", async (args) => {
     console.log(
       `  cargo: ${agent.jobRole ? `${agent.jobRole.name}${agent.jobRole.isActive ? "" : " (INATIVO)"}` : "nenhum"}`,
     );
-    for (const action of ["VIEW", "EDIT", "CREATE", "DELETE"]) {
-      const grant = effective.get(`agreements:${action}`);
+    for (const resource of GRANTABLE) {
+      for (const action of ["VIEW", "EDIT", "CREATE", "DELETE"]) {
+        const grant = effective.get(`${resource}:${action}`);
+        console.log(
+          `  ${resource}:${action} → ${grant ? `${grant.scope}${grant.isOverride ? " (override)" : " (cargo)"}` : "negado"}`,
+        );
+      }
+    }
+    const clientsView = effective.get("clients:VIEW");
+    if (clientsView?.scope !== "ALL") {
+      const created = await prisma.client.count({
+        where: { tenantId, createdById: agent.id },
+      });
+      const createdWithoutOwner = await prisma.client.count({
+        where: { tenantId, createdById: agent.id, responsibleLawyerId: null },
+      });
       console.log(
-        `  agreements:${action} → ${grant ? `${grant.scope}${grant.isOverride ? " (override)" : " (cargo)"}` : "negado"}`,
+        `  clientes criados pelo agente: ${created} (${createdWithoutOwner} sem responsável — invisíveis com escopo ${clientsView?.scope ?? "negado"})`,
       );
     }
     if (!view) {
@@ -195,50 +222,67 @@ runScript("Acesso da chave de agente aos acordos", async (args) => {
   }
 
   if (!args.apply) return;
-  const permission = await prisma.permission.findUnique({
-    where: { resource_action: { resource: "agreements", action: "VIEW" } },
-    select: { id: true },
-  });
-  if (!permission)
-    throw new Error(
-      "Permissão agreements:VIEW não existe no catálogo do banco.",
-    );
+  const resources = (args.get("conceder") ?? "agreements")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  for (const resource of resources) {
+    if (!GRANTABLE.includes(resource as (typeof GRANTABLE)[number]))
+      throw new Error(
+        `--conceder aceita só ${GRANTABLE.join(", ")} (recebido: ${resource}).`,
+      );
+  }
+  const agentIds = requireIds(args, "agentes");
 
-  for (const userId of requireIds(args, "agentes")) {
-    const agent = agents.find((item) => item.id === userId);
-    if (!agent)
-      throw new Error(`Usuário ${userId} não é agente com chave neste tenant.`);
-    const existing = agent.permissionOverrides.find(
-      (override) =>
-        override.permission.resource === "agreements" &&
-        override.permission.action === "VIEW",
-    );
-    await prisma.$transaction(async (tx) => {
-      await tx.userPermissionOverride.upsert({
-        where: { userId_permissionId: { userId, permissionId: permission.id } },
-        create: {
-          userId,
-          permissionId: permission.id,
-          effect: "ALLOW",
-          scope: "ALL",
-          reason:
-            "Item 11: leitura de todos os acordos do tenant pela chave de agente",
-        },
-        update: { effect: "ALLOW", scope: "ALL" },
-      });
-      await dataFixAudit(tx, {
-        tenantId,
-        entityType: "UserPermissionOverride",
-        entityId: `${userId}:agreements:VIEW`,
-        script: SCRIPT,
-        before: existing
-          ? { effect: existing.effect, scope: existing.scope }
-          : { override: null },
-        after: { effect: "ALLOW", scope: "ALL" },
-      });
+  for (const resource of resources) {
+    const permission = await prisma.permission.findUnique({
+      where: { resource_action: { resource, action: "VIEW" } },
+      select: { id: true },
     });
-    console.log(
-      `OK: agente ${userId} lê todos os acordos do tenant (escrita inalterada).`,
-    );
+    if (!permission)
+      throw new Error(
+        `Permissão ${resource}:VIEW não existe no catálogo do banco.`,
+      );
+
+    for (const userId of agentIds) {
+      const agent = agents.find((item) => item.id === userId);
+      if (!agent)
+        throw new Error(
+          `Usuário ${userId} não é agente com chave neste tenant.`,
+        );
+      const existing = agent.permissionOverrides.find(
+        (override) =>
+          override.permission.resource === resource &&
+          override.permission.action === "VIEW",
+      );
+      await prisma.$transaction(async (tx) => {
+        await tx.userPermissionOverride.upsert({
+          where: {
+            userId_permissionId: { userId, permissionId: permission.id },
+          },
+          create: {
+            userId,
+            permissionId: permission.id,
+            effect: "ALLOW",
+            scope: "ALL",
+            reason: REASONS[resource as (typeof GRANTABLE)[number]],
+          },
+          update: { effect: "ALLOW", scope: "ALL" },
+        });
+        await dataFixAudit(tx, {
+          tenantId,
+          entityType: "UserPermissionOverride",
+          entityId: `${userId}:${resource}:VIEW`,
+          script: SCRIPT,
+          before: existing
+            ? { effect: existing.effect, scope: existing.scope }
+            : { override: null },
+          after: { effect: "ALLOW", scope: "ALL" },
+        });
+      });
+      console.log(
+        `OK: agente ${userId} lê ${resource} de todo o tenant (escrita inalterada).`,
+      );
+    }
   }
 });
