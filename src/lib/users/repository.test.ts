@@ -116,6 +116,7 @@ describe("resetUserPassword / revokeUserSessions — BUG-022 (update + audit at�
   beforeEach(() => vi.clearAllMocks());
 
   it("resetUserPassword: update e audit na mesma transação", async () => {
+    user.findUnique.mockResolvedValueOnce({ kind: "HUMAN" });
     user.update.mockResolvedValueOnce({});
     await resetUserPassword(5, 10);
 
@@ -130,6 +131,7 @@ describe("resetUserPassword / revokeUserSessions — BUG-022 (update + audit at�
   });
 
   it("revokeUserSessions: update e audit na mesma transação", async () => {
+    user.findUnique.mockResolvedValueOnce({ kind: "HUMAN" });
     user.update.mockResolvedValueOnce({});
     await revokeUserSessions(5, 10);
 
@@ -138,6 +140,18 @@ describe("resetUserPassword / revokeUserSessions — BUG-022 (update + audit at�
       expect.objectContaining({ action: "SESSIONS_REVOKED", entityId: 5 }),
       { user, role, post, leadNote, caseAssignment, legalAction },
     );
+  });
+
+  it("agente de IA não tem senha nem sessão: reset e revogação recusados sem gravar nada", async () => {
+    user.findUnique
+      .mockResolvedValueOnce({ kind: "AI" })
+      .mockResolvedValueOnce({ kind: "AI" });
+
+    await expect(resetUserPassword(5, 10)).rejects.toThrow(/chaves de API/);
+    await expect(revokeUserSessions(5, 10)).rejects.toThrow(/chaves de API/);
+    expect($transaction).not.toHaveBeenCalled();
+    expect(user.update).not.toHaveBeenCalled();
+    expect(recordAudit).not.toHaveBeenCalled();
   });
 });
 

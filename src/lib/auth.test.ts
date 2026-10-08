@@ -18,6 +18,9 @@ vi.mock("@/lib/prisma", () => ({ prisma: { user: userMock } }));
 const cookieStoreMock = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
 vi.mock("next/headers", () => ({
   cookies: vi.fn().mockResolvedValue(cookieStoreMock),
+  // Sem Authorization: o caminho por chave de API (auth.api-key.test.ts)
+  // nunca entra nestes testes de sessão.
+  headers: vi.fn().mockResolvedValue(new Headers()),
 }));
 
 const {

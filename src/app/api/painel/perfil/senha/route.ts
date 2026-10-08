@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAuth, setSessionCookie } from "@/lib/auth";
+import { requireSessionAuth, setSessionCookie } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import { changeOwnPassword } from "@/lib/users/repository";
 
@@ -20,7 +20,7 @@ const changePasswordSchema = z.object({
  */
 export async function POST(req: NextRequest) {
   try {
-    const user = await requireAuth();
+    const user = await requireSessionAuth();
     const body = await req.json();
 
     const parsed = changePasswordSchema.safeParse(body);

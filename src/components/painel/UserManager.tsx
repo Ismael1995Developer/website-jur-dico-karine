@@ -16,6 +16,7 @@ import {
   Check,
   AlertTriangle,
   Search,
+  Bot,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/Select";
@@ -33,6 +34,9 @@ import type {
 import type { RoleDTO, RoleSummaryDTO } from "@/lib/roles/types";
 import type { DepartmentDTO } from "@/lib/departments/types";
 import { formatDateTimeBR } from "@/lib/datas";
+import { AI_BLOCKED_RESOURCES } from "@/lib/permissions/catalog";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import AgentApiKeysPanel from "@/components/painel/usuarios/AgentApiKeysPanel";
 
 const inputCls =
   "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent";
@@ -275,6 +279,14 @@ export default function UserManager({ currentUserId }: UserManagerProps) {
                           você
                         </span>
                       )}
+                      {u.kind === "AI" && (
+                        <span
+                          title="Agente de IA — acessa só pela API, com chave própria"
+                          className="inline-flex items-center gap-0.5 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] text-violet-700"
+                        >
+                          <Bot className="h-3 w-3" /> IA
+                        </span>
+                      )}
                       {u.status !== "ACTIVE" && (
                         <span
                           className={`rounded-full px-1.5 py-0.5 text-[10px] ${STATUS_PILL[u.status] ?? "bg-gray-200 text-gray-600"}`}
@@ -359,6 +371,7 @@ export default function UserManager({ currentUserId }: UserManagerProps) {
 
       {editingId !== null && (
         <UserDrawer
+          key={editingId}
           userId={editingId === "new" ? null : editingId}
           currentUserId={currentUserId}
           roles={roles}
@@ -368,6 +381,11 @@ export default function UserManager({ currentUserId }: UserManagerProps) {
           onSaved={() => {
             setEditingId(null);
             loadUsers();
+          }}
+          onAgentCreated={(id) => {
+            // Agente recém-criado abre na edição: é lá que se gera a chave.
+            loadUsers();
+            setEditingId(id);
           }}
         />
       )}
@@ -527,6 +545,7 @@ function UserDrawer({
   basicUsers,
   onClose,
   onSaved,
+  onAgentCreated,
 }: {
   userId: number | null;
   currentUserId: number;
@@ -535,9 +554,13 @@ function UserDrawer({
   basicUsers: BasicUser[];
   onClose: () => void;
   onSaved: () => void;
+  onAgentCreated: (userId: number) => void;
 }) {
   const isNew = userId === null;
   const isSelf = userId === currentUserId;
+  // Pessoa ou agente de IA: escolhido só na criação (nunca muda depois).
+  const [kind, setKind] = useState<"HUMAN" | "AI">("HUMAN");
+  const isAi = kind === "AI";
   const [loading, setLoading] = useState(!isNew);
   const [detail, setDetail] = useState<UserDetailDTO | null>(null);
 
@@ -578,6 +601,7 @@ function UserDrawer({
         if (!d) return;
         const u = d.user;
         setDetail(u);
+        setKind(u.kind);
         setName(u.name);
         setEmail(u.email);
         setPhone(u.phone ?? "");
@@ -613,6 +637,24 @@ function UserDrawer({
     }
   }
 
+  function handleKindChange(next: "HUMAN" | "AI") {
+    setKind(next);
+    if (next === "AI") {
+      // IA não tem senha, convite nem agenda de atendimento, e nunca é
+      // Administrador (o servidor recusa — aqui só evita o erro).
+      setStatus("ACTIVE");
+      setBookable(false);
+      setPassword("");
+      const role = roles.find((r) => r.id.toString() === jobRoleId);
+      if (role?.name === "Administrador") {
+        setJobRoleId("");
+        setGrants({});
+      }
+    } else {
+      setStatus("INVITED");
+    }
+  }
+
   function toggleAdditionalDept(id: number) {
     setAdditionalDepartmentIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
@@ -633,11 +675,12 @@ function UserDrawer({
         : undefined,
       additionalDepartmentIds,
       managerId: managerId ? Number(managerId) : undefined,
-      bookable,
+      bookable: isAi ? false : bookable,
       adminNotes: adminNotes || undefined,
       status,
-      password: password || undefined,
+      password: isAi ? undefined : password || undefined,
       permissions: grantMapToDesiredUserGrants(grants),
+      ...(isNew ? { kind } : {}),
     };
     try {
       const res = await fetch(
@@ -651,6 +694,10 @@ function UserDrawer({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || "Não foi possível salvar o usuário.");
+        return;
+      }
+      if (isNew && isAi && data.userId) {
+        onAgentCreated(data.userId);
         return;
       }
       if (isNew && data.tempPassword) {
@@ -722,9 +769,18 @@ function UserDrawer({
         <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
           <div>
             <h2 className="text-lg font-bold text-gray-900">
-              {isNew ? "Novo usuário" : "Editar usuário"}
+              {isNew
+                ? "Novo usuário"
+                : isAi
+                  ? "Editar agente de IA"
+                  : "Editar usuário"}
             </h2>
-            {detail && (
+            {detail && isAi && (
+              <p className="text-xs text-gray-400">
+                Acessa só pela API, com chave própria
+              </p>
+            )}
+            {detail && !isAi && (
               <p className="text-xs text-gray-400">
                 {detail.lastLoginAt
                   ? `Último acesso: ${formatDateTimeBR(detail.lastLoginAt)}`
@@ -768,6 +824,35 @@ function UserDrawer({
               {error && (
                 <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                   {error}
+                </div>
+              )}
+
+              {isNew && (
+                <SegmentedControl
+                  ariaLabel="Tipo de conta"
+                  value={kind}
+                  onChange={handleKindChange}
+                  options={[
+                    { value: "HUMAN", label: "Pessoa" },
+                    {
+                      value: "AI",
+                      label: "Agente de IA",
+                      icon: <Bot className="h-4 w-4" />,
+                    },
+                  ]}
+                />
+              )}
+              {isAi && (
+                <div className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-900">
+                  <p className="font-medium">Agente de IA</p>
+                  <p className="mt-0.5">
+                    Não tem senha nem entra pelo login: acessa a API com chave
+                    própria{isNew ? ", gerada aqui depois de salvar" : ""}.
+                    Opera os módulos que o cargo e as permissões abaixo
+                    liberarem. Administração (usuários, cargos, departamentos,
+                    configurações, importação/exportação em massa) fica sempre
+                    de fora.
+                  </p>
                 </div>
               )}
 
@@ -818,12 +903,14 @@ function UserDrawer({
                     disabled={isSelf}
                     placeholder="Nenhum (sem permissões)"
                   >
-                    {roles.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                        {!r.isActive ? " (inativo)" : ""}
-                      </option>
-                    ))}
+                    {roles
+                      .filter((r) => !isAi || r.name !== "Administrador")
+                      .map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name}
+                          {!r.isActive ? " (inativo)" : ""}
+                        </option>
+                      ))}
                   </Select>
                   {isSelf && (
                     <p className="mt-1 text-xs text-gray-400">
@@ -908,7 +995,9 @@ function UserDrawer({
                     disabled={isSelf}
                     placeholder=""
                   >
-                    {STATUS_OPTIONS.map((o) => (
+                    {STATUS_OPTIONS.filter(
+                      (o) => !isAi || o.value !== "INVITED",
+                    ).map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}
                       </option>
@@ -920,37 +1009,43 @@ function UserDrawer({
                     </p>
                   )}
                 </div>
-                <div className="flex items-end pb-2">
-                  <label className="flex items-start gap-2 text-sm text-gray-700">
-                    <input
-                      type="checkbox"
-                      checked={bookable}
-                      onChange={(e) => setBookable(e.target.checked)}
-                      className="mt-0.5 rounded"
-                    />
-                    Disponível para agendamento (seleção de advogados)
-                  </label>
-                </div>
+                {!isAi && (
+                  <div className="flex items-end pb-2">
+                    <label className="flex items-start gap-2 text-sm text-gray-700">
+                      <input
+                        type="checkbox"
+                        checked={bookable}
+                        onChange={(e) => setBookable(e.target.checked)}
+                        className="mt-0.5 rounded"
+                      />
+                      Disponível para agendamento (seleção de advogados)
+                    </label>
+                  </div>
+                )}
               </div>
 
-              <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">
-                  {isNew ? "Senha" : "Nova senha"}{" "}
-                  <span className="font-normal text-gray-400">(opcional)</span>
-                </label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  minLength={8}
-                  placeholder={
-                    isNew
-                      ? "Deixe em branco para gerar uma temporária"
-                      : "Deixe em branco para manter a atual"
-                  }
-                  className={inputCls}
-                />
-              </div>
+              {!isAi && (
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">
+                    {isNew ? "Senha" : "Nova senha"}{" "}
+                    <span className="font-normal text-gray-400">
+                      (opcional)
+                    </span>
+                  </label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    minLength={8}
+                    placeholder={
+                      isNew
+                        ? "Deixe em branco para gerar uma temporária"
+                        : "Deixe em branco para manter a atual"
+                    }
+                    className={inputCls}
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
@@ -983,38 +1078,53 @@ function UserDrawer({
                     </button>
                   )}
                 </div>
-                <PermissionMatrix grants={grants} onChange={setGrants} />
+                <PermissionMatrix
+                  grants={grants}
+                  onChange={setGrants}
+                  excludeResources={isAi ? AI_BLOCKED_RESOURCES : undefined}
+                />
               </div>
+
+              {!isNew && detail && isAi && userId && (
+                <AgentApiKeysPanel
+                  userId={userId}
+                  agentActive={detail.status === "ACTIVE"}
+                />
+              )}
 
               {!isNew && detail && (
                 <div className="space-y-3 border-t border-gray-100 pt-4">
                   <h3 className="text-sm font-semibold text-gray-900">
-                    Segurança e pendências
+                    {isAi ? "Pendências" : "Segurança e pendências"}
                   </h3>
                   {resetPasswordReveal && (
                     <TempPasswordPanel password={resetPasswordReveal} />
                   )}
                   <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      leftIcon={<KeyRound className="h-4 w-4" />}
-                      loading={resetting}
-                      onClick={handleResetPassword}
-                    >
-                      Redefinir senha
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      leftIcon={<ShieldOff className="h-4 w-4" />}
-                      loading={revoking}
-                      onClick={handleRevokeSessions}
-                    >
-                      Revogar sessões
-                    </Button>
+                    {!isAi && (
+                      <>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          leftIcon={<KeyRound className="h-4 w-4" />}
+                          loading={resetting}
+                          onClick={handleResetPassword}
+                        >
+                          Redefinir senha
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          leftIcon={<ShieldOff className="h-4 w-4" />}
+                          loading={revoking}
+                          onClick={handleRevokeSessions}
+                        >
+                          Revogar sessões
+                        </Button>
+                      </>
+                    )}
                     {pendingTotal > 0 && (
                       <Button
                         type="button"

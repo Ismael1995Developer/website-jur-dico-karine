@@ -18,6 +18,11 @@ export const USER_STATUSES = [
   "INVITED",
 ] as const;
 
+/** Pessoa ou agente de IA — escolhido na criação e nunca trocado depois
+ * (por isso só existe no schema de criação). */
+export const USER_KINDS = ["HUMAN", "AI"] as const;
+export type UserKind = (typeof USER_KINDS)[number];
+
 const desiredGrantSchema = z.object({
   resource: z.string().min(1),
   action: z.enum(PERMISSION_ACTIONS),
@@ -26,6 +31,7 @@ const desiredGrantSchema = z.object({
 });
 
 export const createUserSchema = z.object({
+  kind: z.enum(USER_KINDS).default("HUMAN"),
   name: z.string().trim().min(2, "Informe o nome").max(120),
   email: z.string().trim().email("E-mail inválido"),
   phone: optStr(30),

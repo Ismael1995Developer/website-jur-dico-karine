@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth, AuthError } from "@/lib/auth";
+import { requireSessionAuth, AuthError } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { setActiveTenantCookie } from "@/lib/tenant/context";
 import { handleApiError } from "@/lib/api";
@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: NextRequest) {
   try {
-    const user = await requireAuth();
+    const user = await requireSessionAuth();
     const body = await req.json().catch(() => ({}));
     const requestedTenantId =
       typeof body.tenantId === "string" ? body.tenantId : null;

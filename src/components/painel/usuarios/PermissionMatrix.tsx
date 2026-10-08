@@ -169,22 +169,34 @@ interface PermissionMatrixProps {
   grants: GrantMap;
   onChange: (next: GrantMap) => void;
   disabled?: boolean;
+  /** Recursos que nem aparecem (ex.: administração para agente de IA). */
+  excludeResources?: readonly string[];
 }
 
 export default function PermissionMatrix({
   grants,
   onChange,
   disabled = false,
+  excludeResources,
 }: PermissionMatrixProps) {
+  const catalog = useMemo(
+    () =>
+      excludeResources
+        ? RESOURCE_CATALOG.filter(
+            (def) => !excludeResources.includes(def.resource),
+          )
+        : RESOURCE_CATALOG,
+    [excludeResources],
+  );
   const groups = useMemo(() => {
     const map = new Map<string, ResourceDefinition[]>();
-    for (const def of RESOURCE_CATALOG) {
+    for (const def of catalog) {
       const list = map.get(def.group) ?? [];
       list.push(def);
       map.set(def.group, list);
     }
     return Array.from(map.entries());
-  }, []);
+  }, [catalog]);
 
   const grantedCountOf = (defs: ResourceDefinition[]) =>
     defs.reduce(
@@ -196,8 +208,8 @@ export default function PermissionMatrix({
   const totalActionsOf = (defs: ResourceDefinition[]) =>
     defs.reduce((sum, def) => sum + def.actions.length, 0);
 
-  const allGrantedCount = grantedCountOf(RESOURCE_CATALOG);
-  const allActionsCount = totalActionsOf(RESOURCE_CATALOG);
+  const allGrantedCount = grantedCountOf(catalog);
+  const allActionsCount = totalActionsOf(catalog);
   const allGranted = allGrantedCount === allActionsCount;
   const someGranted = allGrantedCount > 0 && !allGranted;
 
@@ -211,9 +223,7 @@ export default function PermissionMatrix({
             if (el) el.indeterminate = someGranted;
           }}
           disabled={disabled}
-          onChange={() =>
-            onChange(withToggledResources(grants, RESOURCE_CATALOG))
-          }
+          onChange={() => onChange(withToggledResources(grants, catalog))}
           className="rounded"
         />
         Selecionar todas as permissões

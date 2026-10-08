@@ -10,7 +10,11 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { hashPassword, verifyPassword } from "@/lib/auth";
 import { getEffectivePermissions } from "@/lib/permissions/repository";
-import { RESOURCE_CATALOG, permissionKey } from "@/lib/permissions/catalog";
+import {
+  RESOURCE_CATALOG,
+  isAiBlockedResource,
+  permissionKey,
+} from "@/lib/permissions/catalog";
 import { resolvePermissionIds } from "@/lib/permissions/resolve";
 import { TERMINAL_ACTION_STAGE_KEYS } from "@/lib/acoes/constants";
 import type { CreateUserInput, UpdateUserInput } from "./validation";
@@ -44,8 +48,50 @@ function generateTempPassword(): string {
   return crypto.randomBytes(9).toString("base64url"); // 12 chars, url-safe
 }
 
+/* ---------- Agente de IA (User.kind = AI) ---------- */
+// Decisão do proprietário, 2026-10-07: a IA opera os módulos que o cargo
+// dela liberar, pela API e com chave própria (src/lib/api-keys/), mas não
+// tem senha, não entra pelo login e nunca administra o sistema.
+
+/** Regras comuns a criar e editar um agente de IA. */
+function assertAiAccountRules(
+  input: { password?: string },
+  jobRoleName: string | null,
+): void {
+  if (input.password) {
+    throw new UserRepositoryError(
+      "Agente de IA não tem senha — o acesso dele é por chave de API.",
+      400,
+    );
+  }
+  if (jobRoleName === "Administrador") {
+    throw new UserRepositoryError(
+      "Agente de IA não pode ter o cargo Administrador. Use um cargo com as permissões dos módulos que ele vai operar.",
+      400,
+    );
+  }
+}
+
+/** IA não tem primeiro login para trocar senha: "convidado" vira ativo. */
+function aiStatus<S extends string>(status: S): S | "ACTIVE" {
+  return status === "INVITED" ? "ACTIVE" : status;
+}
+
+/** Tira da matriz desejada os recursos de administração — nunca viram
+ * override de um agente de IA (`AI_BLOCKED_RESOURCES`). */
+function withoutAiBlockedGrants<T extends { resource: string }>(
+  permissions: T[],
+): T[] {
+  return permissions.filter((p) => !isAiBlockedResource(p.resource));
+}
+
+function toKind(kind: string): "HUMAN" | "AI" {
+  return kind === "AI" ? "AI" : "HUMAN";
+}
+
 const listSelect = {
   id: true,
+  kind: true,
   name: true,
   email: true,
   status: true,
@@ -63,6 +109,7 @@ type ListRow = Prisma.UserGetPayload<{ select: typeof listSelect }>;
 function toListDTO(row: ListRow): UserListItemDTO {
   return {
     id: row.id,
+    kind: toKind(row.kind),
     name: row.name,
     email: row.email,
     jobRoleId: row.jobRole?.id ?? null,
@@ -119,6 +166,7 @@ export async function getUserDetail(id: number): Promise<UserDetailDTO | null> {
     where: { id },
     select: {
       id: true,
+      kind: true,
       name: true,
       email: true,
       phone: true,
@@ -160,6 +208,7 @@ export async function getUserDetail(id: number): Promise<UserDetailDTO | null> {
 
   return {
     id: user.id,
+    kind: toKind(user.kind),
     name: user.name,
     email: user.email,
     phone: user.phone,
@@ -276,10 +325,24 @@ async function syncUserPermissionOverrides(
   }
 }
 
+/**
+ * `options.tenantId`: obrigatório para agente de IA — ele nasce vinculado
+ * (TenantMembership) ao tenant de quem o criou, porque a chave de API dele
+ * só vale dentro desse tenant.
+ */
 export async function createUser(
   input: CreateUserInput,
   actorId: number,
+  options: { tenantId?: string } = {},
 ): Promise<{ userId: number; tempPassword: string | null }> {
+  const isAi = input.kind === "AI";
+  if (isAi && !options.tenantId) {
+    throw new UserRepositoryError(
+      "Não foi possível identificar o workspace (tenant) do agente de IA.",
+      400,
+    );
+  }
+
   const exists = await prisma.user.findUnique({
     where: { email: input.email.toLowerCase() },
   });
@@ -289,10 +352,19 @@ export async function createUser(
   const jobRole = input.jobRoleId
     ? await prisma.role.findUnique({ where: { id: input.jobRoleId } })
     : null;
-  const legacyRole = deriveLegacyRole(jobRole?.name ?? null);
+  if (isAi) assertAiAccountRules(input, jobRole?.name ?? null);
+  const legacyRole = isAi ? "AUTHOR" : deriveLegacyRole(jobRole?.name ?? null);
+  const status = isAi ? aiStatus(input.status) : input.status;
+  const permissions = isAi
+    ? withoutAiBlockedGrants(input.permissions)
+    : input.permissions;
 
-  const usesTempPassword = !input.password;
-  const rawPassword = input.password || generateTempPassword();
+  // IA: hash de um segredo aleatório descartado — ninguém conhece a "senha"
+  // (e o login recusa a conta antes de comparar).
+  const usesTempPassword = !isAi && !input.password;
+  const rawPassword = isAi
+    ? crypto.randomBytes(32).toString("base64url")
+    : input.password || generateTempPassword();
   if (rawPassword.length < 8) {
     throw new UserRepositoryError(
       "A senha deve ter ao menos 8 caracteres.",
@@ -301,30 +373,39 @@ export async function createUser(
   }
   const passwordHash = await hashPassword(rawPassword);
 
-  const bookable =
-    input.bookable !== undefined
+  const bookable = isAi
+    ? false
+    : input.bookable !== undefined
       ? input.bookable
       : jobRole?.name === "Advogado";
 
   const userId = await prisma.$transaction(async (tx) => {
     const user = await tx.user.create({
       data: {
+        kind: input.kind,
         name: input.name,
         email: input.email.toLowerCase(),
         phone: input.phone ?? null,
         passwordHash,
         role: legacyRole,
-        active: input.status === "ACTIVE",
-        status: input.status,
+        active: status === "ACTIVE",
+        status,
         roleId: input.jobRoleId ?? null,
         primaryDepartmentId: input.primaryDepartmentId ?? null,
         managerId: input.managerId ?? null,
         bookable,
         adminNotes: input.adminNotes ?? null,
-        mustChangePassword: usesTempPassword || input.status === "INVITED",
+        mustChangePassword:
+          !isAi && (usesTempPassword || input.status === "INVITED"),
       },
       select: { id: true },
     });
+
+    if (isAi) {
+      await tx.tenantMembership.create({
+        data: { tenantId: options.tenantId!, userId: user.id, role: "member" },
+      });
+    }
 
     if (input.additionalDepartmentIds.length > 0) {
       await tx.userDepartment.createMany({
@@ -338,7 +419,7 @@ export async function createUser(
     await syncUserPermissionOverrides(
       user.id,
       input.jobRoleId ?? null,
-      input.permissions,
+      permissions,
       actorId,
       tx,
     );
@@ -347,10 +428,12 @@ export async function createUser(
     await recordAudit(
       {
         actorId,
+        tenantId: options.tenantId ?? null,
         action: "USER_CREATED",
         entityType: "User",
         entityId: user.id,
         changes: {
+          kind: input.kind,
           name: input.name,
           email: input.email,
           jobRoleId: input.jobRoleId ?? null,
@@ -401,9 +484,22 @@ export async function updateUser(
       400,
     );
   }
-  const legacyRole = deriveLegacyRole(jobRole?.name ?? null);
+  // Tipo da conta nunca muda (não está no schema de edição): vale o do banco.
+  const isAi = existing.kind === "AI";
+  if (isAi) assertAiAccountRules(input, jobRole?.name ?? null);
+  const legacyRole = isAi ? "AUTHOR" : deriveLegacyRole(jobRole?.name ?? null);
+  input = isAi
+    ? {
+        ...input,
+        status: aiStatus(input.status),
+        bookable: false,
+        permissions: withoutAiBlockedGrants(input.permissions),
+      }
+    : input;
 
+  // Agente de IA nunca é gestor de usuários efetivo (AI_BLOCKED_RESOURCES).
   const wasActiveManager =
+    !isAi &&
     existing.status === "ACTIVE" &&
     (await prisma.role.findFirst({
       where: {
@@ -514,10 +610,27 @@ export async function updateUser(
   });
 }
 
+/** Senha e sessões são de pessoa: para agente de IA, o equivalente é gerar
+ * ou revogar as chaves de API dele. */
+async function assertHumanAccount(id: number): Promise<void> {
+  const target = await prisma.user.findUnique({
+    where: { id },
+    select: { kind: true },
+  });
+  if (!target) throw new UserRepositoryError("Usuário não encontrado.", 404);
+  if (target.kind === "AI") {
+    throw new UserRepositoryError(
+      "Agente de IA não tem senha nem sessão — gerencie as chaves de API dele.",
+      400,
+    );
+  }
+}
+
 export async function resetUserPassword(
   id: number,
   actorId: number,
 ): Promise<string> {
+  await assertHumanAccount(id);
   const tempPassword = generateTempPassword();
   const passwordHash = await hashPassword(tempPassword);
   // BUG-022: update + audit na mesma transação.
@@ -594,6 +707,7 @@ export async function revokeUserSessions(
   id: number,
   actorId: number,
 ): Promise<void> {
+  await assertHumanAccount(id);
   // BUG-022: update + audit na mesma transação.
   await prisma.$transaction(async (tx) => {
     await tx.user.update({
