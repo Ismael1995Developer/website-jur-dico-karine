@@ -224,6 +224,9 @@ docs/*
 # Contratos OpenAPI das integrações (GPT do ChatGPT) — versionados
 !docs/openapi/
 !docs/openapi/*
+# API dos agentes de IA (contrato e referência de endpoints) — versionada
+!docs/agentes-ia-api.md
+!docs/agentes-ia-endpoints.md
 
 #scripts
 scripts/*

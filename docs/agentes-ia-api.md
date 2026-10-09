@@ -2,7 +2,8 @@
 
 Como um agente de IA (Claude, n8n, um script) opera o sistema em nome próprio.
 Decisão do proprietário de 2026-10-07. Código em `src/lib/api-keys/`,
-autenticação em `src/lib/auth.ts` (`requireAuth`).
+autenticação em `src/lib/auth.ts` (`requireAuth`). Referência rápida de
+URLs e endpoints: [`agentes-ia-endpoints.md`](./agentes-ia-endpoints.md).
 
 ## 1. Criar o agente e a chave
 
