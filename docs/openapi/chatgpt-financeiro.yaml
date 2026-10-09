@@ -16,8 +16,9 @@ paths:
       operationId: obterResumoFinanceiro
       summary: Cards do financeiro (recebido, a receber, pago, a pagar, saldo)
       description: >-
-        Totais da carteira inteira e, com from/to, do período por data de
-        vencimento. Cancelados nunca entram. Use para saldo, recebido, a
+        Totais da carteira inteira e, com from/to, do período pelo mês de
+        competência (sem competência, pelo vencimento). Cancelados nunca
+        entram. Use para saldo, recebido, a
         receber, pago, a pagar e atrasado.
       x-openai-isConsequential: false
       parameters:
@@ -40,6 +41,7 @@ paths:
                   aReceber: 18450.0
                   recebido: 52300.0
                   aPagar: 7200.0
+                  aPagarRepasses: 1200.0
                   pago: 21480.5
                   saldo: 30819.5
                   periodo:
@@ -53,6 +55,8 @@ paths:
                     atrasado: 1000.0
                     despesas: 6500.0
                     despesasPagas: 5200.0
+                    despesasAPagar: 1300.0
+                    despesasFuturas: 0.0
                     saldo: 2800.0
                     from: "2026-10-01"
                     to: "2026-10-31"
@@ -267,6 +271,12 @@ components:
         dueDate:
           type: string
           format: date
+        competenceMonth:
+          type: [string, "null"]
+          pattern: "^\\d{2}-\\d{4}$"
+          description: >-
+            Mês de competência (MM-AAAA), a que o lançamento se refere. null =
+            o mês do vencimento.
         paidAt:
           type: [string, "null"]
           format: date
@@ -301,8 +311,10 @@ components:
     PeriodoFinanceiro:
       type: object
       description: >-
-        Recorte do período por data de vencimento. previsto = recebido +
-        aReceber + atrasado. Receitas líquidas da parte dos parceiros.
+        Recorte do período pelo mês de competência (sem competência, pela data
+        de vencimento). previsto = recebido + aReceber + atrasado. Receitas
+        líquidas da parte dos parceiros. despesas = despesasPagas +
+        despesasAPagar.
       properties:
         bruto:
           type: number
@@ -328,12 +340,23 @@ components:
           description: Vencido e não recebido.
         despesas:
           type: number
-          description: Despesas com vencimento no período (sem repasse a parceiro).
+          description: >-
+            Despesas da competência do período (sem repasse a parceiro). Sem
+            from/to, só as recorrências dentro do horizonte.
         despesasPagas:
           type: number
+          description: Parte paga das despesas (inclui o pago de parcial).
+        despesasAPagar:
+          type: number
+          description: Saldo em aberto das despesas (inclui o saldo de parcial).
+        despesasFuturas:
+          type: number
+          description: >-
+            Recorrências já lançadas além do horizonte (mês atual + 2), em
+            aberto. Não entram em despesas nem em aPagar. 0 com from/to.
         saldo:
           type: number
-          description: recebido - despesasPagas (por vencimento, não é caixa por data de pagamento).
+          description: recebido - despesasPagas (por competência, não é caixa por data de pagamento).
         from:
           type: [string, "null"]
         to:
@@ -354,9 +377,12 @@ components:
             Despesas em aberto, com saldo de parcial e repasses a parceiros
             ainda não pagos. Despesa recorrente só conta até o fim do segundo
             mês à frente.
+        aPagarRepasses:
+          type: number
+          description: Parte de aPagar que é repasse a advogado parceiro.
         pago:
           type: number
-          description: Despesas pagas, sem repasse a parceiro.
+          description: Despesas pagas (parcial conta o valor pago), sem repasse a parceiro.
         saldo:
           type: number
           description: recebido - pago.

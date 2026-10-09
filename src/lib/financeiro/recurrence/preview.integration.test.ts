@@ -39,7 +39,8 @@ import { createFinancialRecurrence } from "./repository";
 import type { RecurrenceFrequency } from "./schedule";
 
 // Casos escritos com o horizonte M+2 — fixado aqui e nas chamadas ao
-// repositório (`horizonMonths`); o padrão M+12 é coberto em schedule.test.ts.
+// repositório (`horizonMonths`); o padrão configurável é coberto em
+// schedule.test.ts.
 const LEGACY_HORIZON = 2;
 const previewRecurrenceCreation = (
   input: RecurrencePreviewInput,

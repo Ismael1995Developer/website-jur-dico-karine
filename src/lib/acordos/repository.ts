@@ -13,6 +13,7 @@ import {
   paidFraction,
 } from "@/lib/financeiro/office-revenue";
 import {
+  computeEntryStatus,
   isPartialPayment,
   remainingAmount,
 } from "@/lib/financeiro/entry-status";
@@ -191,6 +192,13 @@ function toInstallmentDTO(
       entry.paidAt,
       entry.canceledAt,
       undefined,
+      entry,
+    ),
+    financeStatus: computeEntryStatus(
+      entry.dueDate,
+      entry.paidAt,
+      new Date(),
+      entry.canceledAt,
       entry,
     ),
     createdAt: row.createdAt.toISOString(),

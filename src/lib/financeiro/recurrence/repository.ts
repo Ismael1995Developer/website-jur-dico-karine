@@ -32,6 +32,7 @@ import { dateOnlyKey, saoPauloDateKey, toDateOnlyInstant } from "@/lib/datas";
 import { runInTransaction, type DbClient } from "@/lib/db-transaction";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import { computeEntryStatus } from "../entry-status";
+import { recurrenceCompetence } from "../competence";
 import { FinanceError } from "../finance-repository";
 import {
   RECURRENCE_CANCEL_REASON,
@@ -70,7 +71,7 @@ import {
 } from "./validation";
 
 type Tx = Prisma.TransactionClient;
-/** `horizonMonths`: horizonte de geração (padrão M+12). */
+/** `horizonMonths`: horizonte de geração (padrão: `../horizon`). */
 type Options = { now?: Date; horizonMonths?: number };
 
 /** Postgres em Docker (Windows) passa do timeout padrão de 5 s com folga. */
@@ -178,6 +179,10 @@ function occurrenceData(
     paymentMethod: rule.paymentMethod,
     notes: rule.notes,
     dueDate: toDateOnlyInstant(occurrence.dueDate),
+    competenceMonth: recurrenceCompetence(
+      occurrence.dueDate,
+      rule.competenceOffsetMonths,
+    ),
     clientId: null,
     processId: null,
     installmentNumber: 1,
@@ -208,8 +213,21 @@ async function materialize(
     horizonMonths,
   );
   if (occurrences.length === 0) return 0;
+  // ON CONFLICT DO NOTHING consome um id da sequência por linha repetida
+  // (lacunas como 297–299); por isso os períodos existentes saem antes. O
+  // skipDuplicates fica como garantia.
+  const existing = await tx.financialEntry.findMany({
+    where: {
+      recurrenceId: rule.id,
+      recurrencePeriod: { in: occurrences.map((item) => item.period) },
+    },
+    select: { recurrencePeriod: true },
+  });
+  const taken = new Set(existing.map((row) => row.recurrencePeriod));
+  const missing = occurrences.filter((item) => !taken.has(item.period));
+  if (missing.length === 0) return 0;
   const { count } = await tx.financialEntry.createMany({
-    data: occurrences.map((occurrence) => occurrenceData(rule, occurrence)),
+    data: missing.map((occurrence) => occurrenceData(rule, occurrence)),
     skipDuplicates: true,
   });
   if (count > 0) {
@@ -320,6 +338,7 @@ function toDTO(
     startDate: keyOf(rule.startDate),
     endDate: rule.endDate ? keyOf(rule.endDate) : null,
     dueDay: rule.dueDay,
+    competenceOffsetMonths: rule.competenceOffsetMonths,
     generateFrom: keyOf(rule.generateFrom),
     status: rule.status as RecurrenceStatus,
     pausedAt: rule.pausedAt?.toISOString() ?? null,
@@ -390,6 +409,7 @@ function ruleSummary(rule: FinancialRecurrence): Prisma.InputJsonObject {
     startDate: keyOf(rule.startDate),
     endDate: rule.endDate ? keyOf(rule.endDate) : null,
     dueDay: rule.dueDay,
+    competenceOffsetMonths: rule.competenceOffsetMonths,
   };
 }
 
@@ -472,6 +492,7 @@ export async function createFinancialRecurrence(
           generateFrom: toDateOnlyInstant(
             generationStart(data.startDate, todayKey),
           ),
+          competenceOffsetMonths: data.competenceOffsetMonths ?? 0,
           status: "ATIVA",
           createdById: input.actorId,
         },
@@ -605,9 +626,18 @@ export async function updateFinancialRecurrence(
       };
 
       const currentPeriod = recurrencePeriodOf(frequency, todayKey);
+      const fromMonth = patch.fromPeriod;
+      if (fromMonth && fromMonth < todayKey.slice(0, 7)) {
+        throw new FinanceError(RECURRENCE_MESSAGES.fromPeriodPast);
+      }
       const includeCurrent = patch.applyTo === "current_and_future";
+      // "Esta e as próximas": em aberto com vencimento do mês escolhido em
+      // diante; o resto da regra de elegibilidade é a mesma.
       const eligible = rows.filter((row) =>
-        isEligibleFuture(row, currentPeriod, includeCurrent),
+        fromMonth
+          ? isEligibleFuture(row, currentPeriod, true) &&
+            keyOf(row.dueDate).slice(0, 7) >= fromMonth
+          : isEligibleFuture(row, currentPeriod, includeCurrent),
       );
       const eligibleIds = eligible.map((row) => row.id);
       const propagated: Record<string, number> = {};
@@ -675,6 +705,35 @@ export async function updateFinancialRecurrence(
           }
         }
       }
+      if (
+        patch.competenceOffsetMonths !== undefined &&
+        patch.competenceOffsetMonths !== rule.competenceOffsetMonths
+      ) {
+        const offset = patch.competenceOffsetMonths;
+        changes.competenceOffsetMonths = {
+          from: rule.competenceOffsetMonths,
+          to: offset,
+        };
+        let count = 0;
+        for (const row of eligible) {
+          const dueKey = keyOf(row.dueDate);
+          // Competência editada à mão no lançamento: preserva.
+          const derived = recurrenceCompetence(
+            dueKey,
+            rule.competenceOffsetMonths,
+          );
+          const result = await tx.financialEntry.updateMany({
+            where: {
+              id: row.id,
+              competenceMonth: derived,
+              ...eligibleRowWhere,
+            },
+            data: { competenceMonth: recurrenceCompetence(dueKey, offset) },
+          });
+          count += result.count;
+        }
+        propagated.competenceOffsetMonths = count;
+      }
       if (structural) {
         changes.schedule = {
           from: { ...before },
@@ -694,6 +753,9 @@ export async function updateFinancialRecurrence(
             ? { paymentMethod: patch.paymentMethod ?? null }
             : {}),
           ...(patch.notes !== undefined ? { notes: patch.notes ?? null } : {}),
+          ...(patch.competenceOffsetMonths !== undefined
+            ? { competenceOffsetMonths: patch.competenceOffsetMonths }
+            : {}),
           frequency,
           interval,
           startDate: toDateOnlyInstant(startDate),
@@ -721,7 +783,9 @@ export async function updateFinancialRecurrence(
           entityId: rule.id,
           changes: {
             changes,
-            applyTo: patch.applyTo ?? "future",
+            applyTo: fromMonth
+              ? `from:${fromMonth}`
+              : (patch.applyTo ?? "future"),
             propagated,
             generated,
           } as Prisma.InputJsonObject,

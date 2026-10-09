@@ -42,10 +42,10 @@ export async function POST(req: NextRequest, { params }: Params) {
       );
     }
 
-    const parsed = installmentPartnerPayoutSchema.safeParse(
-      await req.json().catch(() => undefined),
-    );
-    if (!parsed.success) return invalidInputResponse(parsed.error);
+    const body = await req.json().catch(() => undefined);
+    const parsed = installmentPartnerPayoutSchema.safeParse(body);
+    if (!parsed.success)
+      return invalidInputResponse(parsed.error, undefined, { input: body });
     const payout = await createInstallmentPartnerPayout({
       agreementId,
       installmentId,

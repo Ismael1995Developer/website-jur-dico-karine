@@ -149,11 +149,33 @@ describe("parceiros no POST/PATCH de acordo (item 13)", () => {
 
   it("edição: campo desconhecido dentro do parceiro é apontado pelo caminho", () => {
     const parsed = updateAgreementSchema.safeParse({
+      partners: [{ lawyerId: 4, papel: "parceiro" }],
+    });
+    expect(unknownFields(parsed.error!)).toEqual(["partners.0.papel"]);
+  });
+
+  it("item 21: aceita participationType percentual; fixo é recusado com orientação", () => {
+    for (const participationType of [
+      "percentual_contratual",
+      "percentual_sucumbencia",
+      "percentual_ambos",
+    ]) {
+      const parsed = updateAgreementSchema.safeParse({
+        partners: [{ lawyerId: 4, participationType }],
+      });
+      expect(parsed.success).toBe(true);
+      expect(parsed.data?.partners?.[0].participationType).toBe(
+        participationType,
+      );
+    }
+    const fixo = updateAgreementSchema.safeParse({
       partners: [{ lawyerId: 4, participationType: "fixo" }],
     });
-    expect(unknownFields(parsed.error!)).toEqual([
-      "partners.0.participationType",
-    ]);
+    expect(fixo.success).toBe(false);
+    expect(fixo.error!.issues[0]).toMatchObject({
+      path: ["partners", 0, "participationType"],
+    });
+    expect(fixo.error!.issues[0].message).toMatch(/aba Parceiros do processo/);
   });
 });
 

@@ -20,10 +20,16 @@ import {
   type RecurrenceFrequency,
   type RecurrenceSchedule,
 } from "./schedule";
+import {
+  DEFAULT_RECURRENCE_HORIZON_MONTHS,
+  parseRecurrenceHorizon,
+} from "../horizon";
 
-// Os casos de calendário abaixo foram escritos com o horizonte M+2; a regra
-// de calendário não depende do horizonte, então eles o fixam em 2. O padrão
-// de produção (M+12) tem testes próprios no fim do arquivo.
+const plannedWithHorizon = plannedWith;
+
+// Os casos de calendário abaixo fixam o horizonte em M+2 (a regra de
+// calendário não depende dele). O padrão configurável e o máximo (12) têm
+// testes próprios no fim do arquivo.
 const LEGACY_HORIZON = 2;
 const materializationHorizon = (today: string) =>
   horizonWith(today, LEGACY_HORIZON);
@@ -512,11 +518,45 @@ describe("F3.1 — nenhum vencimento antes da data de início", () => {
   });
 });
 
-describe("horizonte padrão M+12 (item 8)", () => {
-  it("padrão de produção é 12 meses", () => {
-    expect(RECURRENCE_HORIZON_MONTHS).toBe(12);
-    expect(horizonWith("2026-10-08")).toBe("2027-10-31");
-    expect(horizonWith("2026-12-31")).toBe("2027-12-31");
+describe("horizonte configurável (item 17)", () => {
+  it("padrão de produção é M+2 (3 meses, contando o atual)", () => {
+    expect(RECURRENCE_HORIZON_MONTHS).toBe(DEFAULT_RECURRENCE_HORIZON_MONTHS);
+    expect(DEFAULT_RECURRENCE_HORIZON_MONTHS).toBe(2);
+    expect(horizonWith("2026-10-08")).toBe("2026-12-31");
+    expect(horizonWith("2026-12-31")).toBe("2027-02-28");
+  });
+
+  it("variável de ambiente aceita 0–12; vazio ou inválido cai no padrão", () => {
+    expect(parseRecurrenceHorizon("3")).toBe(3);
+    expect(parseRecurrenceHorizon("0")).toBe(0);
+    expect(parseRecurrenceHorizon("12")).toBe(12);
+    expect(parseRecurrenceHorizon(undefined)).toBe(2);
+    expect(parseRecurrenceHorizon("")).toBe(2);
+    expect(parseRecurrenceHorizon("13")).toBe(2);
+    expect(parseRecurrenceHorizon("-1")).toBe(2);
+    expect(parseRecurrenceHorizon("2.5")).toBe(2);
+    expect(parseRecurrenceHorizon("abc")).toBe(2);
+  });
+
+  it("com M+2, uma sync em 08/10 lança só out–dez (nunca 2027)", () => {
+    const s = schedule("MONTHLY", "2026-01-05");
+    const periods = plannedWith(s, "2026-10-08", "2026-10-08").map(
+      (o) => o.period,
+    );
+    expect(periods).toEqual(["2026-10", "2026-11", "2026-12"]);
+  });
+});
+
+describe("horizonte de 12 meses (configuração máxima)", () => {
+  const plannedWith = (
+    s: RecurrenceSchedule,
+    generateFrom: string,
+    today: string,
+  ) => plannedWithHorizon(s, generateFrom, today, 12);
+
+  it("fim do horizonte = fim do mês atual + 12", () => {
+    expect(horizonWith("2026-10-08", 12)).toBe("2027-10-31");
+    expect(horizonWith("2026-12-31", 12)).toBe("2027-12-31");
   });
 
   it("pró-labore mensal: 13 meses seguidos, sem lacuna nem período repetido, valor fixo por regra", () => {

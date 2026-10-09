@@ -68,10 +68,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       );
     }
 
-    const parsed = updateAgreementSchema.safeParse(
-      await req.json().catch(() => undefined),
-    );
-    if (!parsed.success) return invalidInputResponse(parsed.error);
+    const body = await req.json().catch(() => undefined);
+    const parsed = updateAgreementSchema.safeParse(body);
+    if (!parsed.success)
+      return invalidInputResponse(parsed.error, undefined, { input: body });
     // Parceiro é gravado no vínculo do processo: mesma permissão da aba
     // Parceiros do processo.
     if (parsed.data.partners?.length) {

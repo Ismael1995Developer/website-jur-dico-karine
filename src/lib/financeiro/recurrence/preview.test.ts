@@ -18,7 +18,7 @@ import {
 } from "./schedule";
 
 // Casos escritos com o horizonte M+2 (a regra de calendário não depende
-// dele); o padrão M+12 é coberto em schedule.test.ts.
+// dele); o padrão configurável é coberto em schedule.test.ts.
 const LEGACY_HORIZON = 2;
 const previewRecurrenceCreation = (
   input: RecurrencePreviewInput,

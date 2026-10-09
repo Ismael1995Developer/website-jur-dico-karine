@@ -196,6 +196,48 @@ describe("updateRecurrenceSchema", () => {
       updateRecurrenceSchema.safeParse({ applyTo: "future" }).success,
     ).toBe(false);
   });
+
+  it("item 18: fromPeriod MM-AAAA (ou MM/AAAA) vira AAAA-MM", () => {
+    expect(
+      updateRecurrenceSchema.parse({ amount: 71, fromPeriod: "11-2026" }),
+    ).toEqual({ amount: 71, fromPeriod: "2026-11" });
+    expect(
+      updateRecurrenceSchema.parse({ amount: 71, fromPeriod: "01/2027" }),
+    ).toEqual({ amount: 71, fromPeriod: "2027-01" });
+  });
+
+  it("item 18: fromPeriod em formato errado, sozinho ou com applyTo é recusado", () => {
+    const wrong = updateRecurrenceSchema.safeParse({
+      amount: 71,
+      fromPeriod: "2026-11",
+    });
+    expect(wrong.success).toBe(false);
+    expect(wrong.error!.issues[0].message).toBe(
+      "Mês inválido (use MM-AAAA, ex.: 11-2026)",
+    );
+    expect(
+      updateRecurrenceSchema.safeParse({ fromPeriod: "11-2026" }).success,
+    ).toBe(false);
+    expect(
+      updateRecurrenceSchema.safeParse({
+        amount: 71,
+        applyTo: "future",
+        fromPeriod: "11-2026",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("item 20: competenceOffsetMonths entre -12 e 0", () => {
+    expect(
+      updateRecurrenceSchema.parse({ competenceOffsetMonths: -1 }),
+    ).toEqual({ competenceOffsetMonths: -1 });
+    expect(
+      updateRecurrenceSchema.safeParse({ competenceOffsetMonths: 1 }).success,
+    ).toBe(false);
+    expect(
+      updateRecurrenceSchema.safeParse({ competenceOffsetMonths: -13 }).success,
+    ).toBe(false);
+  });
 });
 
 describe("validateIntervalFor", () => {

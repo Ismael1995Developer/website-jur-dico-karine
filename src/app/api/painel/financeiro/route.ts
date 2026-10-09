@@ -7,6 +7,7 @@ import {
 } from "@/lib/financeiro/finance-repository";
 import {
   createEntrySchema,
+  FINANCE_FIELD_HINTS,
   listEntriesQuerySchema,
 } from "@/lib/financeiro/validation";
 
@@ -53,7 +54,11 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => undefined);
 
     const parsed = createEntrySchema.safeParse(body);
-    if (!parsed.success) return invalidInputResponse(parsed.error);
+    if (!parsed.success)
+      return invalidInputResponse(parsed.error, undefined, {
+        input: body,
+        hints: FINANCE_FIELD_HINTS,
+      });
 
     const entries = await createEntries(parsed.data, tenant.tenantId, user.id);
     return NextResponse.json({ entries }, { status: 201 });

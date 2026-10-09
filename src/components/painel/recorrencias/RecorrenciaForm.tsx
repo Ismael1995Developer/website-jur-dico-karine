@@ -60,6 +60,8 @@ type Props =
       mode: "edit";
       recurrence: RecurrenceDetailDTO;
       todayKey?: string;
+      /** "MM-AAAA": abre em "esta e as próximas" a partir deste mês. */
+      initialFromPeriod?: string;
     };
 
 /**
@@ -95,7 +97,12 @@ export default function RecorrenciaForm(props: Props) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [applyToCurrent, setApplyToCurrent] = useState(false);
+  const initialFromPeriod =
+    props.mode === "edit" ? (props.initialFromPeriod ?? "") : "";
+  const [editScope, setEditScope] = useState<
+    "future" | "current_and_future" | "from"
+  >(initialFromPeriod ? "from" : "future");
+  const [fromPeriod, setFromPeriod] = useState(initialFromPeriod);
   const { categoryOptions, paymentOptions } = useFinanceOptions("despesa");
 
   // Frequência/intervalo/início: só enquanto a regra não gerou lançamento
@@ -170,7 +177,7 @@ export default function RecorrenciaForm(props: Props) {
             original,
             structuralEditable,
             undefined,
-            applyToCurrent ? "current_and_future" : "future",
+            editScope === "from" ? { fromPeriod } : editScope,
           )
         : await submitRecurrenceCreate(values);
       if (!result.ok) {
@@ -447,6 +454,25 @@ export default function RecorrenciaForm(props: Props) {
           </div>
         )}
 
+        <div>
+          <Label htmlFor={id("competenceOffsetMonths")}>Competência</Label>
+          <select
+            id={id("competenceOffsetMonths")}
+            value={values.competenceOffsetMonths}
+            onChange={(e) => set("competenceOffsetMonths")(e.target.value)}
+            className={inputClass}
+          >
+            <option value="0">Mesmo mês do vencimento</option>
+            <option value="-1">
+              Mês anterior ao vencimento (ex.: pró-labore)
+            </option>
+          </select>
+          <FieldError
+            id={id("competenceOffsetMonths-erro")}
+            message={errors.competenceOffsetMonths}
+          />
+        </div>
+
         {isEdit ? (
           original?.endDate && (
             <p className="text-sm text-gray-700">
@@ -494,22 +520,46 @@ export default function RecorrenciaForm(props: Props) {
       )}
 
       {isEdit && original && original.counts.total > 0 && (
-        <label className="flex items-start gap-2 text-sm text-gray-700">
-          <input
-            type="checkbox"
-            checked={applyToCurrent}
-            onChange={(e) => setApplyToCurrent(e.target.checked)}
-            className="mt-0.5 rounded"
-          />
-          <span>
-            Aplicar também ao lançamento do mês atual, se ainda estiver em
-            aberto
-            <span className="block text-xs text-gray-500">
-              Por padrão, a alteração vale só para os meses seguintes. Meses
-              pagos e passados nunca mudam.
-            </span>
-          </span>
-        </label>
+        <fieldset className="space-y-2 text-sm text-gray-700">
+          <legend className="font-medium text-gray-900">
+            Aplicar a alteração a
+          </legend>
+          {(
+            [
+              ["future", "Só os meses seguintes (padrão)"],
+              [
+                "current_and_future",
+                "Também o lançamento do mês atual, se ainda estiver em aberto",
+              ],
+              ["from", "Esta e as próximas, a partir do mês"],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value} className="flex items-start gap-2">
+              <input
+                type="radio"
+                name={id("editScope")}
+                checked={editScope === value}
+                onChange={() => setEditScope(value)}
+                className="mt-0.5"
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+          {editScope === "from" && (
+            <input
+              aria-label="Mês inicial (MM-AAAA)"
+              value={fromPeriod}
+              onChange={(e) => setFromPeriod(e.target.value)}
+              placeholder="MM-AAAA, ex.: 11-2026"
+              inputMode="numeric"
+              className={`${inputClass} max-w-[180px]`}
+            />
+          )}
+          <p className="text-xs text-gray-500">
+            Meses pagos, passados ou com valor alterado à mão no lançamento
+            nunca mudam. Os próximos lançamentos gerados já usam a regra nova.
+          </p>
+        </fieldset>
       )}
 
       {submitError && (

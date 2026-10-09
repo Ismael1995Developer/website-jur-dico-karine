@@ -5,10 +5,12 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 const {
+  futureRecurrenceWhere,
   fullyPaidWhere,
   openBalanceWhere,
   partiallyPaidWhere,
   payablePortfolioWhere,
+  recurrenceHorizonLimit,
 } = await import("./payment-where");
 
 /** Itens 4 e 8 — condições de consulta do parcial e da carteira "a pagar". */
@@ -38,15 +40,24 @@ describe("condições de pagamento (item 4)", () => {
   });
 });
 
-describe("carteira 'a pagar' com horizonte de 12 meses (item 8)", () => {
-  it("ocorrência de recorrência só conta até o fim de M+2; avulsa sempre conta", () => {
-    const where = payablePortfolioWhere(new Date("2026-10-08T15:00:00.000Z"));
+describe("carteira 'a pagar' com o horizonte único (itens 8 e 16)", () => {
+  const now = new Date("2026-10-08T15:00:00.000Z");
+
+  it("a pagar = saldo em aberto, menos a recorrência sem baixa além de M+2", () => {
+    const where = payablePortfolioWhere(now);
     const [open, window] = (where.AND as object[]) ?? [];
     expect(open).toEqual(openBalanceWhere());
-    const or = (window as { OR: Record<string, unknown>[] }).OR;
-    expect(or[0]).toEqual({ recurrenceId: null });
-    const limit = (or[1].dueDate as { lt: Date }).lt;
+    expect(window).toEqual({ NOT: futureRecurrenceWhere(now) });
+  });
+
+  it("futuro = recorrência sem baixa com vencimento depois do fim de M+2", () => {
+    const future = futureRecurrenceWhere(now);
+    expect(future).toMatchObject({ recurrenceId: { not: null }, paidAt: null });
+    const limit = (future.dueDate as { gte: Date }).gte;
     // Primeiro dia depois do fim de dezembro/2026 (M+2 a partir de outubro).
     expect(limit.toISOString().slice(0, 10)).toBe("2027-01-01");
+    expect(recurrenceHorizonLimit(now, 3).toISOString().slice(0, 10)).toBe(
+      "2027-02-01",
+    );
   });
 });

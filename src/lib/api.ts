@@ -24,20 +24,63 @@ export function unknownFields(error: ZodError): string[] {
   );
 }
 
+function valueAt(input: unknown, path: PropertyKey[]): unknown {
+  let current = input;
+  for (const key of path) {
+    if (current == null || typeof current !== "object") return undefined;
+    current = (current as Record<PropertyKey, unknown>)[key];
+  }
+  return current;
+}
+
+/** Campos obrigatórios que não vieram no corpo (`input`): erro de tipo num
+ * caminho cujo valor enviado é ausente/nulo. */
+export function missingFields(error: ZodError, input: unknown): string[] {
+  return error.issues
+    .filter(
+      (issue) =>
+        issue.code === "invalid_type" && valueAt(input, issue.path) == null,
+    )
+    .map((issue) => issue.path.join("."));
+}
+
 /** 400 padrão para corpo/query inválido. Campo desconhecido ganha mensagem
  * própria — antes ele era descartado em silêncio e a API respondia 200 sem
- * mudar nada. */
+ * mudar nada.
+ *
+ * - `fields`: cada problema com o caminho e a mensagem (ex.:
+ *   `partners.0.lawyerId`);
+ * - `missingFields` (com `options.input`): os obrigatórios que faltaram;
+ * - `options.hints`: orientação para um campo desconhecido conhecido (ex.:
+ *   "use a rota de repasse"). */
 export function invalidInputResponse(
   error: ZodError,
   fallback = "Dados inválidos.",
+  options: { input?: unknown; hints?: Record<string, string> } = {},
 ): NextResponse {
   const unknown = unknownFields(error);
+  const missing =
+    options.input !== undefined ? missingFields(error, options.input) : [];
+  const hints = unknown.flatMap((field) => {
+    const hint = options.hints?.[field.split(".").at(-1) ?? field];
+    return hint ? [hint] : [];
+  });
   const message =
     unknown.length > 0
       ? `Campo${unknown.length > 1 ? "s" : ""} não reconhecido${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}.`
-      : fallback;
+      : missing.length > 0
+        ? `Campo${missing.length > 1 ? "s" : ""} obrigatório${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}.`
+        : fallback;
+  const fields = error.issues
+    .filter((issue) => issue.code !== "unrecognized_keys")
+    .map((issue) => ({ field: issue.path.join("."), message: issue.message }));
   return NextResponse.json(
-    { error: message, issues: error.issues },
+    {
+      error: [message, ...new Set(hints)].join(" "),
+      fields,
+      ...(missing.length > 0 ? { missingFields: missing } : {}),
+      issues: error.issues,
+    },
     { status: 400 },
   );
 }

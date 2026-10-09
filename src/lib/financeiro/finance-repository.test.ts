@@ -78,12 +78,14 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
           agreementInstallment: null,
         },
       ]) // periodo — receitas
-      .mockResolvedValueOnce([]); // periodo — despesas
+      .mockResolvedValueOnce([]) // periodo — despesas
+      .mockResolvedValueOnce([]); // periodo — recorrências além do horizonte
 
     await expect(computeSummary(TENANT)).resolves.toEqual({
       aReceber: 200,
       recebido: 500,
       aPagar: 0,
+      aPagarRepasses: 0,
       pago: 0,
       saldo: 500,
       periodo: {
@@ -97,6 +99,8 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
         atrasado: 0,
         despesas: 0,
         despesasPagas: 0,
+        despesasAPagar: 0,
+        despesasFuturas: 0,
         saldo: 500,
         from: null,
         to: null,
@@ -146,12 +150,14 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
           },
         },
       ]) // periodo — receitas
-      .mockResolvedValueOnce([]); // periodo — despesas
+      .mockResolvedValueOnce([]) // periodo — despesas
+      .mockResolvedValueOnce([]); // periodo — recorrências além do horizonte
 
     await expect(computeSummary(TENANT)).resolves.toEqual({
       aReceber: 10_000,
       recebido: 9_000,
       aPagar: 0,
+      aPagarRepasses: 0,
       pago: 0,
       saldo: 9_000,
       periodo: {
@@ -165,6 +171,8 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
         atrasado: 0,
         despesas: 0,
         despesasPagas: 0,
+        despesasAPagar: 0,
+        despesasFuturas: 0,
         saldo: 9_000,
         from: null,
         to: null,
@@ -201,7 +209,8 @@ describe("computeSummary — receita real do escritório (Financeiro geral e fic
       .mockResolvedValueOnce([]) // despesasPagas
       .mockResolvedValueOnce([]) // despesasAbertas
       .mockResolvedValueOnce([withPartner]) // periodo — receitas
-      .mockResolvedValueOnce([]); // periodo — despesas
+      .mockResolvedValueOnce([]) // periodo — despesas
+      .mockResolvedValueOnce([]); // periodo — recorrências além do horizonte
 
     const summary = await computeSummary(TENANT);
     expect(summary.recebido).toBe(250);

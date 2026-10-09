@@ -259,6 +259,7 @@ describe("toLeanEntry — só o necessário para a análise", () => {
       remainingAmount: 600.25,
       dueDate: "2026-10-10",
       paidAt: "2026-10-08",
+      competenceMonth: null,
       status: "parcial",
       canceled: false,
       clientName: "Maria Exemplo",
