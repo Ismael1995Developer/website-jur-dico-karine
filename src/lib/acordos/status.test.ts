@@ -10,7 +10,7 @@ import {
 const NOW = new Date("2026-08-04T15:00:00-03:00");
 
 describe("item 24 — status da parcela (acordo) × financeStatus (Financeiro)", () => {
-  // Convenção de gravação dos acordos: meio-dia de São Paulo (15:00Z).
+  // Gravação atual dos acordos: meio-dia de São Paulo (15:00Z).
   const due = (iso: string) => new Date(`${iso}T15:00:00.000Z`);
   const amounts = (amount: number, paidAmount: number | null) => ({
     amount,
@@ -67,12 +67,18 @@ describe("item 24 — status da parcela (acordo) × financeStatus (Financeiro)",
       financeStatus,
     ) => {
       const money = amounts(1000, paidAmount);
-      expect(
-        computeAgreementStatus(dueDate, paidAt, canceledAt, NOW, money),
-      ).toBe(status);
-      expect(computeEntryStatus(dueDate, paidAt, NOW, canceledAt, money)).toBe(
-        financeStatus,
+      // Também com o vencimento legado gravado à meia-noite UTC.
+      const legacy = new Date(
+        `${dueDate.toISOString().slice(0, 10)}T00:00:00.000Z`,
       );
+      for (const stored of [dueDate, legacy]) {
+        expect(
+          computeAgreementStatus(stored, paidAt, canceledAt, NOW, money),
+        ).toBe(status);
+        expect(computeEntryStatus(stored, paidAt, NOW, canceledAt, money)).toBe(
+          financeStatus,
+        );
+      }
     },
   );
 });
@@ -103,6 +109,43 @@ describe("computeAgreementStatus", () => {
         NOW,
       ),
     ).toBe("atrasado");
+  });
+
+  it.each([
+    ["legado 00:00Z (meia-noite UTC)", "T00:00:00.000Z"],
+    ["03:00Z (meia-noite de SP)", "T03:00:00.000Z"],
+    ["15:00Z (meio-dia de SP)", "T15:00:00.000Z"],
+  ])("vencimento gravado em %s: lê o dia gravado", (_label, time) => {
+    const at = (key: string) => new Date(`${key}${time}`);
+    expect(computeAgreementStatus(at("2026-08-05"), null, null, NOW)).toBe(
+      "previsto",
+    );
+    expect(computeAgreementStatus(at("2026-08-04"), null, null, NOW)).toBe(
+      "pendente",
+    );
+    expect(computeAgreementStatus(at("2026-08-03"), null, null, NOW)).toBe(
+      "atrasado",
+    );
+  });
+
+  it("vence hoje às 23:30 de SP (já amanhã em UTC): continua pendente", () => {
+    const lateNight = new Date("2026-08-04T23:30:00-03:00");
+    expect(
+      computeAgreementStatus(
+        new Date("2026-08-04T00:00:00.000Z"),
+        null,
+        null,
+        lateNight,
+      ),
+    ).toBe("pendente");
+    expect(
+      computeAgreementStatus(
+        new Date("2026-08-05T00:00:00.000Z"),
+        null,
+        null,
+        lateNight,
+      ),
+    ).toBe("previsto");
   });
 
   it("prioriza cancelamento e pagamento", () => {

@@ -68,12 +68,15 @@ runScript("Retiradas fora de pró-labore (item 19)", async (args) => {
 
   if (!args.apply) return;
   const ids = requireIds(args, "ids");
+  const outside = ids.filter(
+    (id) => !candidates.some((item) => item.id === id),
+  );
+  if (outside.length > 0)
+    throw new Error(
+      `Fora da lista do dry-run: ${outside.join(", ")} — nada gravado.`,
+    );
   for (const id of ids) {
-    const entry = candidates.find((item) => item.id === id);
-    if (!entry)
-      throw new Error(
-        `Lançamento ${id} não está na lista do dry-run — nada gravado.`,
-      );
+    const entry = candidates.find((item) => item.id === id)!;
     await prisma.$transaction(async (tx) => {
       const { count } = await tx.financialEntry.updateMany({
         where: { id, tenantId: entry.tenantId, category: entry.category },

@@ -1,3 +1,4 @@
+import { dateOnlyKey, saoPauloDateKey } from "@/lib/datas";
 import { isPartialPayment } from "@/lib/financeiro/entry-status";
 
 export const AGREEMENT_STATUSES = [
@@ -10,19 +11,6 @@ export const AGREEMENT_STATUSES = [
 ] as const;
 
 export type AgreementStatus = (typeof AGREEMENT_STATUSES)[number];
-
-function dateKey(date: Date): string {
-  // eslint-disable-next-line no-restricted-syntax -- técnico: chave YYYY-MM-DD do dia em São Paulo para o status da parcela, não é data exibida.
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const get = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-  return `${get("year")}-${get("month")}-${get("day")}`;
-}
 
 type Money = number | { toString(): string } | null;
 
@@ -43,8 +31,10 @@ export function computeAgreementStatus(
       : "pago";
   }
 
-  const due = dateKey(dueDate);
-  const today = dateKey(now);
+  // Vencimento é date-only (dia gravado, inclusive o legado 00:00Z); "hoje"
+  // é o dia civil de São Paulo — a mesma leitura de `computeEntryStatus`.
+  const due = dateOnlyKey(dueDate) ?? "";
+  const today = saoPauloDateKey(now);
   if (due < today) return "atrasado";
   if (due === today) return "pendente";
   return "previsto";
