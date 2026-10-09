@@ -39,6 +39,7 @@ import {
   endOfMonthDateKey,
   isoWeekKey,
 } from "@/lib/datas";
+import { RECURRENCE_HORIZON_MONTHS } from "../horizon";
 
 export const RECURRENCE_FREQUENCIES = ["MONTHLY", "WEEKLY", "YEARLY"] as const;
 export type RecurrenceFrequency = (typeof RECURRENCE_FREQUENCIES)[number];
@@ -50,10 +51,10 @@ export const MAX_RECURRENCE_INTERVAL: Record<RecurrenceFrequency, number> = {
   YEARLY: 10,
 };
 
-/** Horizonte de materialização: até o fim do mês atual + 12 (M+12), sempre
- * limitado ao `endDate` da regra. A carteira "a pagar" continua olhando só
- * até M+2 (`payablePortfolioWhere`). */
-export const RECURRENCE_HORIZON_MONTHS = 12;
+/** Horizonte de materialização: até o fim do mês atual + n (M+n, ver
+ * `../horizon`), sempre limitado ao `endDate` da regra. É o mesmo horizonte
+ * da carteira "a pagar" e do resumo sem período. */
+export { RECURRENCE_HORIZON_MONTHS };
 
 export interface RecurrenceSchedule {
   frequency: RecurrenceFrequency;
@@ -194,7 +195,7 @@ function indexNear(schedule: RecurrenceSchedule, fromDate: string): number {
  * Ocorrências a materializar numa janela:
  * - vencimento >= `startDate` (a regra não existia antes do início);
  * - período >= período de `fromDate` (sem retroativo — ver `generateFrom`);
- * - vencimento <= `untilDate` (horizonte M+12) e <= `endDate` da regra.
+ * - vencimento <= `untilDate` (horizonte M+n) e <= `endDate` da regra.
  */
 export function occurrencesInWindow(
   schedule: RecurrenceSchedule,
@@ -219,8 +220,8 @@ export function occurrencesInWindow(
   return result;
 }
 
-/** Último dia do horizonte de materialização: fim do mês de hoje + 12.
- * Hoje em setembro/2026 → 2027-09-30. */
+/** Último dia do horizonte de materialização: fim do mês de hoje + n.
+ * Hoje em setembro/2026 com M+2 → 2026-11-30. */
 export function materializationHorizon(
   todayKey: string,
   horizonMonths: number = RECURRENCE_HORIZON_MONTHS,
@@ -232,7 +233,7 @@ export function materializationHorizon(
 
 /**
  * O que uma sincronização materializa HOJE: períodos >= o de `generateFrom`
- * (sem retroativo) até o fim de M+12. Fonte única — usada pelo repositório
+ * (sem retroativo) até o fim de M+n. Fonte única — usada pelo repositório
  * (criação, reativação, sync) e pela prévia da tela, que por isso mostra
  * exatamente o que será criado.
  */

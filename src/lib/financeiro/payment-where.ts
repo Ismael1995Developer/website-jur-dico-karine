@@ -18,6 +18,7 @@ import {
   saoPauloDateKey,
   startOfDateOnlyDay,
 } from "@/lib/datas";
+import { RECURRENCE_HORIZON_MONTHS } from "./horizon";
 
 const amountField = () => prisma.financialEntry.fields.amount;
 
@@ -63,34 +64,42 @@ export async function sumOpenBalance(
   );
 }
 
-/** Meses à frente (além do atual) em que ocorrência de recorrência entra na
- * carteira "a pagar". As recorrências são lançadas com 12 meses de
- * antecedência; na carteira continuam valendo só até M+2, como antes. */
-export const PAYABLE_RECURRENCE_MONTHS = 2;
+/** Primeiro instante DEPOIS do horizonte único das recorrências (fim de M+n,
+ * ver `./horizon`). */
+export function recurrenceHorizonLimit(
+  now: Date = new Date(),
+  horizonMonths: number = RECURRENCE_HORIZON_MONTHS,
+): Date {
+  const limitKey = endOfMonthDateKey(
+    addMonthsToDateKey(`${saoPauloDateKey(now).slice(0, 7)}-01`, horizonMonths),
+  );
+  return startOfDateOnlyDay(addDaysToDateKey(limitKey, 1));
+}
+
+/** Ocorrência de recorrência já lançada ALÉM do horizonte e ainda sem baixa
+ * — é o "futuro": fica fora do "a pagar" e das despesas do resumo sem
+ * período (aparece em `despesasFuturas`). Com baixa (mesmo parcial), já é
+ * dinheiro que saiu e conta normalmente. */
+export function futureRecurrenceWhere(
+  now: Date = new Date(),
+): Prisma.FinancialEntryWhereInput {
+  return {
+    recurrenceId: { not: null },
+    paidAt: null,
+    dueDate: { gte: recurrenceHorizonLimit(now) },
+  };
+}
+
+/** Tudo, menos o "futuro" das recorrências. */
+export function withinRecurrenceHorizonWhere(
+  now: Date = new Date(),
+): Prisma.FinancialEntryWhereInput {
+  return { NOT: futureRecurrenceWhere(now) };
+}
 
 /** Despesa em aberto que compõe a carteira "a pagar". */
 export function payablePortfolioWhere(
   now: Date = new Date(),
 ): Prisma.FinancialEntryWhereInput {
-  const limitKey = endOfMonthDateKey(
-    addMonthsToDateKey(
-      `${saoPauloDateKey(now).slice(0, 7)}-01`,
-      PAYABLE_RECURRENCE_MONTHS,
-    ),
-  );
-  return {
-    AND: [
-      openBalanceWhere(),
-      {
-        OR: [
-          { recurrenceId: null },
-          {
-            dueDate: {
-              lt: startOfDateOnlyDay(addDaysToDateKey(limitKey, 1)),
-            },
-          },
-        ],
-      },
-    ],
-  };
+  return { AND: [openBalanceWhere(), withinRecurrenceHorizonWhere(now)] };
 }

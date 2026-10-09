@@ -7,10 +7,13 @@ export const dynamic = "force-dynamic";
 
 export default async function EditarRecorrenciaPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ de?: string }>;
 }) {
   const { id } = await params;
+  const { de } = await searchParams;
   const numId = Number(id);
   if (!Number.isInteger(numId) || numId <= 0) notFound();
 
@@ -30,5 +33,10 @@ export default async function EditarRecorrenciaPage({
       </div>
     );
   }
-  return <RecorrenciaEdit recurrenceId={numId} />;
+  return (
+    <RecorrenciaEdit
+      recurrenceId={numId}
+      fromPeriod={typeof de === "string" ? de : undefined}
+    />
+  );
 }

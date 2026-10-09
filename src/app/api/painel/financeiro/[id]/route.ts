@@ -11,7 +11,10 @@ import {
   deleteEntry,
   deleteTitle,
 } from "@/lib/financeiro/finance-repository";
-import { updateEntrySchema } from "@/lib/financeiro/validation";
+import {
+  FINANCE_FIELD_HINTS,
+  updateEntrySchema,
+} from "@/lib/financeiro/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,7 +52,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const body = await req.json().catch(() => undefined);
 
     const parsed = updateEntrySchema.safeParse(body);
-    if (!parsed.success) return invalidInputResponse(parsed.error);
+    if (!parsed.success)
+      return invalidInputResponse(parsed.error, undefined, {
+        input: body,
+        hints: FINANCE_FIELD_HINTS,
+      });
 
     const entry = await updateEntry(
       parsePositiveId(id, "Lançamento"),

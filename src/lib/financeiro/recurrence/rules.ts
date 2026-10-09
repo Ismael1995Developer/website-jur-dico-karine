@@ -35,6 +35,8 @@ export const RECURRENCE_MESSAGES = {
     "Recorrência semanal vence na própria data da série — não há dia de vencimento para alterar.",
   occurrenceDelete:
     'Este lançamento foi gerado por uma despesa recorrente e não pode ser excluído (a sincronização o recriaria). Use "Cancelar" para pular este período.',
+  fromPeriodPast:
+    '"Esta e as próximas" vale a partir do mês atual — meses anteriores não mudam.',
 } as const;
 
 /** Mensagem do bloqueio, ou `null` se a ação é permitida no estado atual. */

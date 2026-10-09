@@ -69,7 +69,10 @@ export interface EntryDTO
     | "paidAmount"
     | "canceledPaidAt"
     | "canceledPaidAmount"
+    | "competenceMonth"
   > {
+  /** Mês de competência "MM-AAAA" — `null` = mês do vencimento. */
+  competenceMonth: string | null;
   amount: number;
   paidAmount: number | null;
   dueDate: string;
@@ -141,9 +144,18 @@ export interface FinancePeriodSummary {
   aReceber: number;
   /** Vencida sem recebimento. */
   atrasado: number;
-  /** Despesas com vencimento no período (exclui repasse a parceiro). */
+  /** Despesas do período pela COMPETÊNCIA (sem competência = mês do
+   * vencimento), valor cheio — exclui repasse a parceiro. Sem período,
+   * recorrência só até o fim do horizonte único (as de depois estão em
+   * `despesasFuturas`). Sempre `despesas = despesasPagas + despesasAPagar`. */
   despesas: number;
+  /** O que já foi pago dessas despesas (no parcial, só a parte paga). */
   despesasPagas: number;
+  /** Saldo em aberto dessas despesas (no parcial, o que falta). */
+  despesasAPagar: number;
+  /** Só sem período: ocorrências de recorrência já lançadas ALÉM do
+   * horizonte (valor cheio em aberto). Não entram em `despesas`. */
+  despesasFuturas: number;
   /** recebido - despesasPagas. */
   saldo: number;
   /** Eco do período aplicado (YYYY-MM-DD) — null = carteira inteira. */
@@ -155,7 +167,13 @@ export interface FinanceSummary {
   /** Carteira inteira (sem recorte de período) — "o que falta receber". */
   aReceber: number;
   recebido: number;
+  /** Saldo em aberto das despesas até o horizonte único, inclusive
+   * repasses a parceiro em aberto (`aPagarRepasses`). Sem filtro de
+   * período: `aPagar - aPagarRepasses = periodo.despesasAPagar`. */
   aPagar: number;
+  /** Parte do `aPagar` que é repasse a parceiro (não é despesa do
+   * escritório — já sai da receita). */
+  aPagarRepasses: number;
   pago: number;
   saldo: number;
   /** Os mesmos números recortados pelo período selecionado. */

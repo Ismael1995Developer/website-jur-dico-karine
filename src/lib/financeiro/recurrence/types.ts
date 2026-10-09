@@ -29,6 +29,8 @@ export interface RecurrenceDTO {
   startDate: string;
   endDate: string | null;
   dueDay: number | null;
+  /** Competência = mês do vencimento + offset (0 a -12). */
+  competenceOffsetMonths: number;
   generateFrom: string;
   status: RecurrenceStatus;
   /** Instantes ISO. */

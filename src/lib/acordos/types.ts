@@ -1,3 +1,4 @@
+import type { EntryStatus } from "@/lib/financeiro/entry-status";
 import type { AgreementAggregateStatus, AgreementStatus } from "./status";
 
 export interface AgreementInstallmentDTO {
@@ -44,7 +45,12 @@ export interface AgreementInstallmentDTO {
   /** Baixa preservada no cancelamento (soft cancel). */
   canceledPaidAt: string | null;
   canceledPaidAmount: number | null;
+  /** Status da tela de Acordos: previsto (vence depois de hoje), pendente
+   * (vence hoje), atrasado, parcial, pago, cancelado. */
   status: AgreementStatus;
+  /** O MESMO lançamento no vocabulário do Financeiro: pendente (previsto
+   * ou pendente acima), vencido (= atrasado), parcial, pago, cancelado. */
+  financeStatus: EntryStatus;
   createdAt: string;
   updatedAt: string;
 }

@@ -6,7 +6,8 @@
  * no header `x-cron-secret` (== CRON_SECRET). Se CRON_SECRET não estiver
  * configurado, a rota fica desativada (503).
  *
- * Gera, por escritório, só os lançamentos que faltam até o fim de M+12.
+ * Gera, por escritório, só os lançamentos que faltam até o fim do horizonte
+ * único (M+2 por padrão, ver `@/lib/financeiro/horizon`).
  * Idempotente: chamadas repetidas não duplicam — 1 execução por dia basta.
  *
  * Escritório com falha não impede os demais, mas a execução responde 500

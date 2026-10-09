@@ -18,6 +18,7 @@ import {
 } from "./entry-status";
 import { generateInstallments } from "./installments";
 import {
+  expensePaidAmount,
   nonPartnerPayoutExpenseWhere,
   officeNetRevenueOpenAmount,
   officeNetRevenuePaidAmount,
@@ -26,12 +27,15 @@ import {
   openFraction,
   paidFraction,
   partnerShareAmount,
+  PERCENTAGE_PARTICIPATION_TYPES,
 } from "./office-revenue";
 import {
   fullyPaidWhere,
+  futureRecurrenceWhere,
   openBalanceWhere,
   partiallyPaidWhere,
   payablePortfolioWhere,
+  withinRecurrenceHorizonWhere,
 } from "./payment-where";
 import {
   cursorWhere,
@@ -69,6 +73,11 @@ import type {
 } from "./types";
 import type { EntryCreateInput, EntryUpdateInput } from "./validation";
 import { RECURRENCE_MESSAGES } from "./recurrence/rules";
+import {
+  competenceMonthValue,
+  competencePeriodWhere,
+  formatCompetenceMonth,
+} from "./competence";
 
 const PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
@@ -101,10 +110,12 @@ function toEntryDTO(e: EntryWithRels, now = new Date()): EntryDTO {
     paidAmount,
     canceledPaidAt,
     canceledPaidAmount,
+    competenceMonth,
     ...rest
   } = e;
   return {
     ...rest,
+    competenceMonth: formatCompetenceMonth(competenceMonth),
     amount: decimalToNumber(amount),
     paidAmount: decimalToNumberOrNull(paidAmount),
     dueDate: dueDate.toISOString(),
@@ -156,11 +167,25 @@ function statusWhere(status?: string): Prisma.FinancialEntryWhereInput {
   return {};
 }
 
+const expenseAmountsSelect = {
+  amount: true,
+  paidAt: true,
+  paidAmount: true,
+} satisfies Prisma.FinancialEntrySelect;
+
+const isPercentagePayout = (entry: {
+  partnerLawyer: { participationType: string } | null;
+}) =>
+  (PERCENTAGE_PARTICIPATION_TYPES as readonly string[]).includes(
+    entry.partnerLawyer?.participationType ?? "",
+  );
+
 export async function computeSummary(
   tenantId: string,
   clientId?: number,
   from?: string,
   to?: string,
+  now: Date = new Date(),
 ): Promise<FinanceSummary> {
   const base: Prisma.FinancialEntryWhereInput = {
     tenantId,
@@ -203,10 +228,13 @@ export async function computeSummary(
       select: { amount: true, paidAmount: true },
     }),
     prisma.financialEntry.findMany({
-      where: { ...base, type: "despesa", ...payablePortfolioWhere() },
-      select: { amount: true, paidAt: true, paidAmount: true },
+      where: { ...base, type: "despesa", ...payablePortfolioWhere(now) },
+      select: {
+        ...expenseAmountsSelect,
+        partnerLawyer: { select: { participationType: true } },
+      },
     }),
-    computePeriodSummary(base, from, to),
+    computePeriodSummary(base, from, to, now),
   ]);
   const recebido = receitasPagas.reduce(
     (sum, entry) => sum + officeNetRevenuePaidAmount(entry),
@@ -216,48 +244,57 @@ export async function computeSummary(
     (sum, entry) => sum + officeNetRevenueOpenAmount(entry),
     0,
   );
-  const aPagar = despesasAbertas.reduce(
-    (sum, entry) => sum + remainingAmount(entry),
-    0,
-  );
+  let aPagar = 0;
+  let aPagarRepasses = 0;
+  for (const entry of despesasAbertas) {
+    const open = remainingAmount(entry);
+    aPagar += open;
+    if (isPercentagePayout(entry)) aPagarRepasses += open;
+  }
   const pago = despesasPagas.reduce(
-    (sum, entry) =>
-      sum +
-      (decimalToNumberOrNull(entry.paidAmount) ??
-        decimalToNumber(entry.amount)),
+    (sum, entry) => sum + expensePaidAmount(entry),
     0,
   );
-  return { aReceber, recebido, aPagar, pago, saldo: recebido - pago, periodo };
+  return {
+    aReceber,
+    recebido,
+    aPagar,
+    aPagarRepasses,
+    pago,
+    saldo: recebido - pago,
+    periodo,
+  };
 }
 
 /**
- * Recorte do período selecionado na tela, SEMPRE por data de VENCIMENTO
- * (competência da parcela), nunca por data de pagamento.
+ * Recorte do período selecionado na tela pela COMPETÊNCIA do lançamento
+ * (`competenceMonth`; sem ela, o mês do VENCIMENTO), nunca pela data de
+ * pagamento.
  *
  * É isso que faz uma parcela de acordo com vencimento em 10/10/2026 aparecer
- * em Outubro/2026 como valor previsto — antes, o resumo era só "carteira
- * inteira" (sem recorte nenhum) e o resto do painel só olhava pagamento,
- * então acordo futuro simplesmente não existia em nenhum indicador do mês.
+ * em Outubro/2026 como valor previsto, e o pró-labore de setembro pago em
+ * 05/10 contar em setembro.
  *
- * Invariante: `previsto = recebido + aReceber + atrasado`, porque os quatro
- * usam o mesmo eixo (vencimento no período). Mesma regra já usada nos
- * indicadores da tela de Acordos.
+ * Sem período (carteira inteira): recorrência só até o fim do horizonte
+ * único — o "futuro" já lançado vai para `despesasFuturas`, o mesmo corte do
+ * `aPagar`.
+ *
+ * Invariantes: `previsto = recebido + aReceber + atrasado` e
+ * `despesas = despesasPagas + despesasAPagar` (parcial: a parte paga em
+ * `despesasPagas`, o saldo em `despesasAPagar`).
  */
 async function computePeriodSummary(
   base: Prisma.FinancialEntryWhereInput,
   from?: string,
   to?: string,
+  now: Date = new Date(),
 ): Promise<FinancePeriodSummary> {
-  // Vencimento é date-only: faixa por DIA CIVIL (inclui o legado 00:00Z do
-  // dia 1º, que a faixa em meia-noite de SP jogava no mês anterior).
-  const range = dateOnlyRange(from, to);
-  const hasRange = Object.keys(range).length > 0;
-  const dueDate = hasRange ? range : undefined;
-  const overdueLimit = overdueDueDateLimit();
+  const period = competencePeriodWhere(from, to);
+  const overdueLimit = overdueDueDateLimit(now);
 
-  const [receitas, despesas] = await Promise.all([
+  const [receitas, despesas, futuras] = await Promise.all([
     prisma.financialEntry.findMany({
-      where: { ...base, type: "receita", ...(dueDate ? { dueDate } : {}) },
+      where: { ...base, type: "receita", ...(period ? { AND: [period] } : {}) },
       select: {
         amount: true,
         paidAmount: true,
@@ -270,11 +307,23 @@ async function computePeriodSummary(
       where: {
         ...base,
         type: "despesa",
-        ...(dueDate ? { dueDate } : {}),
-        ...nonPartnerPayoutExpenseWhere,
+        AND: [
+          nonPartnerPayoutExpenseWhere,
+          period ?? withinRecurrenceHorizonWhere(now),
+        ],
       },
-      select: { amount: true, paidAmount: true, paidAt: true },
+      select: expenseAmountsSelect,
     }),
+    period
+      ? Promise.resolve([])
+      : prisma.financialEntry.findMany({
+          where: {
+            ...base,
+            type: "despesa",
+            AND: [nonPartnerPayoutExpenseWhere, futureRecurrenceWhere(now)],
+          },
+          select: expenseAmountsSelect,
+        }),
   ]);
 
   const result: FinancePeriodSummary = {
@@ -288,6 +337,8 @@ async function computePeriodSummary(
     atrasado: 0,
     despesas: 0,
     despesasPagas: 0,
+    despesasAPagar: 0,
+    despesasFuturas: 0,
     saldo: 0,
     from: from ?? null,
     to: to ?? null,
@@ -316,11 +367,13 @@ async function computePeriodSummary(
   }
 
   for (const entry of despesas) {
-    const amount =
-      decimalToNumberOrNull(entry.paidAmount) ?? decimalToNumber(entry.amount);
-    result.despesas += amount;
-    if (entry.paidAt) result.despesasPagas += amount;
+    const paid = entry.paidAt ? expensePaidAmount(entry) : 0;
+    const open = remainingAmount(entry);
+    result.despesasPagas += paid;
+    result.despesasAPagar += open;
+    result.despesas += paid + open;
   }
+  for (const entry of futuras) result.despesasFuturas += remainingAmount(entry);
 
   result.saldo = result.recebido - result.despesasPagas;
   return result;
@@ -654,6 +707,9 @@ export async function createEntries(
     notes: input.notes ?? null,
     clientId: input.clientId ?? null,
     processId: input.processId ?? null,
+    competenceMonth: input.competenceMonth
+      ? competenceMonthValue(input.competenceMonth)
+      : null,
     tenantId,
     createdById: userId ?? null,
   };
@@ -789,6 +845,10 @@ export async function updateEntry(
     data.paymentMethod = input.paymentMethod ?? null;
   if (input.clientId !== undefined) data.clientId = input.clientId;
   if (input.processId !== undefined) data.processId = input.processId;
+  if (input.competenceMonth !== undefined)
+    data.competenceMonth = input.competenceMonth
+      ? competenceMonthValue(input.competenceMonth)
+      : null;
   // Cancelamento lógico: preserva a baixa original (ver soft-cancel.ts).
   if (input.canceled === true)
     Object.assign(

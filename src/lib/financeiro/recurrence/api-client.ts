@@ -236,7 +236,7 @@ export async function submitRecurrenceUpdate(
   original: RecurrenceDTO,
   structuralEditable: boolean,
   fetcher: Fetcher = defaultFetcher,
-  applyTo: RecurrenceApplyTo = "future",
+  applyTo: RecurrenceApplyTo | { fromPeriod: string } = "future",
 ): Promise<SubmitResult> {
   const validated = validateUpdate(values, original, structuralEditable);
   if (!validated.ok) {
@@ -246,9 +246,16 @@ export async function submitRecurrenceUpdate(
       fieldErrors: validated.errors,
     };
   }
+  // "MM-AAAA" vai como digitado — a API valida e converte.
+  const scope =
+    typeof applyTo === "object"
+      ? { fromPeriod: applyTo.fromPeriod.trim() }
+      : applyTo === "future"
+        ? {}
+        : { applyTo };
   const result = await updateRecurrence(
     original.id,
-    applyTo === "future" ? validated.data : { ...validated.data, applyTo },
+    { ...validated.data, ...scope },
     fetcher,
   );
   return result.ok

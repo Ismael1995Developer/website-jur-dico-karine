@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { isValidDateKey } from "@/lib/datas";
 import { optMethod, optStr, toMoney } from "../validation";
+import { parseCompetenceMonth } from "../competence";
 import {
   MAX_RECURRENCE_INTERVAL,
   RECURRENCE_FREQUENCIES,
@@ -29,6 +30,18 @@ const dateKey = (msg: string) =>
 
 const intField = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), schema);
+
+const COMPETENCE_OFFSET_RANGE =
+  "Competência: 0 (mesmo mês do vencimento) até -12 (meses antes)";
+/** Competência da ocorrência = mês do vencimento + offset (-1 = mês
+ * anterior, ex.: pró-labore pago no dia 5). */
+const competenceOffset = z
+  .number()
+  .int(COMPETENCE_OFFSET_RANGE)
+  .min(-12, COMPETENCE_OFFSET_RANGE)
+  .max(0, COMPETENCE_OFFSET_RANGE);
+
+const RECURRENCE_PERIOD_MESSAGE = "Mês inválido (use MM-AAAA, ex.: 11-2026)";
 
 const DUE_DAY_RANGE = "Dia de vencimento entre 1 e 31";
 const dueDayNumber = z
@@ -66,6 +79,8 @@ export const createRecurrenceSchema = z
     /** MONTHLY/YEARLY: omitido = dia da data de início. WEEKLY: não aceito.
      * `optional` DENTRO do preprocess: "" e null (campo vazio) também omitem. */
     dueDay: intField(dueDayNumber.optional()),
+    /** Omitido = 0 (competência no mês do vencimento). */
+    competenceOffsetMonths: intField(competenceOffset.optional()),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -111,16 +126,35 @@ export const updateRecurrenceSchema = z
     frequency: z.enum(RECURRENCE_FREQUENCIES),
     interval: intField(z.number().int().min(1, "Intervalo mínimo: 1")),
     startDate: dateKey("Informe a data de início"),
+    competenceOffsetMonths: intField(competenceOffset),
     /** Até onde a edição propaga: só meses futuros (padrão) ou também o
      * mês atual, se ainda em aberto. Pagos e passados nunca mudam. */
     applyTo: z.enum(RECURRENCE_APPLY_TO),
+    /** "Esta e as próximas" (item 18): propaga a partir deste mês
+     * ("MM-AAAA" → "AAAA-MM"), que não pode ser anterior ao mês atual. Não
+     * se combina com `applyTo`. */
+    fromPeriod: z.string().transform((value, ctx) => {
+      const key = parseCompetenceMonth(value);
+      if (!key) {
+        ctx.addIssue({ code: "custom", message: RECURRENCE_PERIOD_MESSAGE });
+        return z.NEVER;
+      }
+      return key.slice(0, 7);
+    }),
   })
   .partial()
   .strict()
   .refine(
-    (value) => Object.keys(value).some((key) => key !== "applyTo"),
+    (value) =>
+      Object.keys(value).some(
+        (key) => key !== "applyTo" && key !== "fromPeriod",
+      ),
     "Nada para alterar",
-  );
+  )
+  .refine((value) => !(value.applyTo && value.fromPeriod), {
+    path: ["fromPeriod"],
+    message: "Use `applyTo` ou `fromPeriod`, não os dois.",
+  });
 
 export type RecurrenceCreateInput = z.infer<typeof createRecurrenceSchema>;
 export type RecurrenceUpdateInput = z.infer<typeof updateRecurrenceSchema>;

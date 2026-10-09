@@ -146,10 +146,22 @@ const partnerPercentage = z.preprocess(
   z.number().min(0, "Mínimo 0%").max(100, "Máximo 100%"),
 );
 
-/** Parceiro no acordo: gravado no vínculo do PROCESSO do acordo. Sem
- * `percentage`/`includeSuccumbency`, valem os do vínculo existente ou, se o
- * advogado ainda não está no processo, o padrão do cadastro (40/50, com
- * sucumbência). */
+/** Tipos percentuais aceitos no acordo. `fixo` não é rateado por parcela —
+ * só pela aba Parceiros do processo. `percentual_ambos` equivale, no
+ * cálculo, a `percentual_contratual` com `includeSuccumbency: true`. */
+export const AGREEMENT_PARTICIPATION_TYPES = [
+  "percentual_contratual",
+  "percentual_sucumbencia",
+  "percentual_ambos",
+] as const;
+
+/** Parceiro no acordo: gravado no vínculo do PROCESSO do acordo (vale para
+ * todos os acordos do processo). Só CRIA ou ATUALIZA os advogados enviados —
+ * nunca remove quem não veio na lista (remoção: aba Parceiros do processo).
+ * Sem `percentage`/`includeSuccumbency`/`participationType`, valem os do
+ * vínculo existente ou, se o advogado ainda não está no processo, o padrão
+ * do cadastro (Juliano 40, demais 50, com sucumbência,
+ * `percentual_contratual`). */
 const agreementPartners = z
   .array(
     z
@@ -157,6 +169,12 @@ const agreementPartners = z
         lawyerId: requiredId("Selecione o advogado parceiro"),
         percentage: partnerPercentage.optional(),
         includeSuccumbency: z.boolean().optional(),
+        participationType: z
+          .enum(AGREEMENT_PARTICIPATION_TYPES, {
+            error:
+              "participationType: use percentual_contratual, percentual_sucumbencia ou percentual_ambos (fixo só pela aba Parceiros do processo)",
+          })
+          .optional(),
       })
       .strict(),
   )

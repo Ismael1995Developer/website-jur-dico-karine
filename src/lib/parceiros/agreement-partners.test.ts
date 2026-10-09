@@ -121,9 +121,54 @@ describe("applyAgreementPartners — item 13", () => {
     expect(tx.processPartnerLawyer.create).not.toHaveBeenCalled();
     expect(tx.processPartnerLawyer.update).toHaveBeenCalledWith({
       where: { id: 20 },
-      data: { percentage: 30, includeSuccumbency: true },
+      data: {
+        percentage: 30,
+        includeSuccumbency: true,
+        participationType: "percentual_contratual",
+      },
       select: { id: true },
     });
+  });
+
+  it("item 21: participationType enviado troca o tipo do vínculo; omitido mantém", async () => {
+    const tx = makeTx([
+      {
+        id: 20,
+        lawyerId: 4,
+        participationType: "percentual_contratual",
+        percentage: new Prisma.Decimal(50),
+        includeSuccumbency: true,
+      },
+    ]);
+    await applyAgreementPartners(tx as never, {
+      ...base,
+      partners: [{ lawyerId: 4, participationType: "percentual_ambos" }],
+    });
+    expect(tx.processPartnerLawyer.update).toHaveBeenCalledWith({
+      where: { id: 20 },
+      data: {
+        percentage: 50,
+        includeSuccumbency: true,
+        participationType: "percentual_ambos",
+      },
+      select: { id: true },
+    });
+  });
+
+  it("item 21: advogado novo com participationType grava o tipo informado", async () => {
+    const tx = makeTx([]);
+    await applyAgreementPartners(tx as never, {
+      ...base,
+      partners: [{ lawyerId: 4, participationType: "percentual_ambos" }],
+    });
+    expect(tx.processPartnerLawyer.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          lawyerId: 4,
+          participationType: "percentual_ambos",
+        }),
+      }),
+    );
   });
 
   it("vínculo de valor fixo: 409, nada gravado", async () => {

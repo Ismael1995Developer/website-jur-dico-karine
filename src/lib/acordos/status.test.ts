@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { computeEntryStatus } from "@/lib/financeiro/entry-status";
 import {
   buildUniformInstallments,
   computeAgreementAggregateStatus,
@@ -7,6 +8,74 @@ import {
 } from "./status";
 
 const NOW = new Date("2026-08-04T15:00:00-03:00");
+
+describe("item 24 — status da parcela (acordo) × financeStatus (Financeiro)", () => {
+  // Convenção de gravação dos acordos: meio-dia de São Paulo (15:00Z).
+  const due = (iso: string) => new Date(`${iso}T15:00:00.000Z`);
+  const amounts = (amount: number, paidAmount: number | null) => ({
+    amount,
+    paidAmount,
+  });
+  it.each([
+    [
+      "vence amanhã",
+      due("2026-08-05"),
+      null,
+      null,
+      null,
+      "previsto",
+      "pendente",
+    ],
+    ["vence hoje", due("2026-08-04"), null, null, null, "pendente", "pendente"],
+    [
+      "venceu ontem",
+      due("2026-08-03"),
+      null,
+      null,
+      null,
+      "atrasado",
+      "vencido",
+    ],
+    [
+      "baixa parcial",
+      due("2026-08-03"),
+      due("2026-08-03"),
+      null,
+      400,
+      "parcial",
+      "parcial",
+    ],
+    ["paga", due("2026-08-03"), due("2026-08-03"), null, 1000, "pago", "pago"],
+    [
+      "cancelada",
+      due("2026-08-03"),
+      null,
+      due("2026-08-02"),
+      null,
+      "cancelado",
+      "cancelado",
+    ],
+  ] as const)(
+    "%s: %s → %s",
+    (
+      _label,
+      dueDate,
+      paidAt,
+      canceledAt,
+      paidAmount,
+      status,
+      financeStatus,
+    ) => {
+      const money = amounts(1000, paidAmount);
+      expect(
+        computeAgreementStatus(dueDate, paidAt, canceledAt, NOW, money),
+      ).toBe(status);
+      expect(computeEntryStatus(dueDate, paidAt, NOW, canceledAt, money)).toBe(
+        financeStatus,
+      );
+    },
+  );
+});
 
 describe("computeAgreementStatus", () => {
   it("deriva previsto, pendente e atrasado no fuso de São Paulo", () => {

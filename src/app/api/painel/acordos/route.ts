@@ -43,10 +43,10 @@ export async function POST(req: NextRequest) {
       "agreements",
       "CREATE",
     );
-    const parsed = createAgreementSchema.safeParse(
-      await req.json().catch(() => undefined),
-    );
-    if (!parsed.success) return invalidInputResponse(parsed.error);
+    const body = await req.json().catch(() => undefined);
+    const parsed = createAgreementSchema.safeParse(body);
+    if (!parsed.success)
+      return invalidInputResponse(parsed.error, undefined, { input: body });
     // Parceiro é gravado no vínculo do processo: mesma permissão da aba
     // Parceiros do processo.
     if (parsed.data.partners?.length) {

@@ -96,6 +96,7 @@ function detail(
     startDate: "2026-09-20",
     endDate: null,
     dueDay: 20,
+    competenceOffsetMonths: 0,
     generateFrom: "2026-09-20",
     status: "ATIVA",
     pausedAt: null,

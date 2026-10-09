@@ -33,6 +33,8 @@ export interface LeanFinanceEntry {
   dueDate: string;
   /** Dia civil (AAAA-MM-DD) da baixa; null em aberto. */
   paidAt: string | null;
+  /** Mês de competência "MM-AAAA"; null = mês do vencimento. */
+  competenceMonth: string | null;
   status: EntryStatus;
   canceled: boolean;
   clientName: string | null;
@@ -62,6 +64,7 @@ export function toLeanEntry(entry: EntryDTO): LeanFinanceEntry {
     remainingAmount: entry.remainingAmount,
     dueDate: dateOnlyKey(entry.dueDate) ?? entry.dueDate,
     paidAt: entry.paidAt ? (dateOnlyKey(entry.paidAt) ?? entry.paidAt) : null,
+    competenceMonth: entry.competenceMonth ?? null,
     status: entry.status,
     canceled: entry.canceledAt !== null,
     clientName: entry.clientName ?? null,

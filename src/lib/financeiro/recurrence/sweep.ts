@@ -4,7 +4,8 @@
  *
  * Varre os escritórios ATIVOS com ao menos uma regra ATIVA e roda, em cada
  * um, a MESMA `syncFinancialRecurrences` do botão "Sincronizar recorrências":
- * uma transação por escritório, só o que falta até o fim de M+12, idempotente
+ * uma transação por escritório, só o que falta até o fim do horizonte único
+ * (`../horizon`), idempotente
  * pela UNIQUE (recurrenceId, recurrencePeriod) — chamar de novo não duplica.
  *
  * Falha num escritório não impede os demais: conta `failed` e segue (a rota

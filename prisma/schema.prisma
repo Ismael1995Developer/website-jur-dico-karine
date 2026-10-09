@@ -1161,6 +1161,11 @@ model FinancialEntry {
   /// por isso a reativação reabre só o que a pausa cancelou.
   cancelSource     String?
 
+  /// Mês de competência (date-only, sempre dia 1), separado do vencimento e
+  /// do pagamento — ex.: pró-labore de setembro pago em 05/10. Nulo = mês do
+  /// vencimento (todo lançamento antigo). Usado no resumo do período.
+  competenceMonth DateTime? @db.Date
+
   createdById Int?
   createdBy   User?    @relation("FinancialEntryCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt   DateTime @default(now())
@@ -1177,6 +1182,7 @@ model FinancialEntry {
   @@index([partnerPayoutInstallmentId])
   @@index([tenantId])
   @@index([tenantId, dueDate, id])
+  @@index([tenantId, competenceMonth])
 }
 
 /// Regra de despesa recorrente do escritório (F2 — Gestão Financeira):
@@ -1215,6 +1221,9 @@ model FinancialRecurrence {
   /// Sem retroativo: a sincronização só materializa períodos >= o período
   /// desta data (date-only). Criação: max(startDate, hoje); reativação: hoje.
   generateFrom DateTime
+  /// Competência da ocorrência em relação ao mês do vencimento (-12..0,
+  /// CHECK): 0 = mesmo mês; -1 = mês anterior (pró-labore pago no dia 5).
+  competenceOffsetMonths Int @default(0)
 
   status          String    @default("ATIVA") // ATIVA | PAUSADA | ENCERRADA (CHECK)
   pausedAt        DateTime?

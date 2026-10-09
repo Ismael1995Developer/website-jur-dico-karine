@@ -25,6 +25,11 @@ export interface AgreementPartnerInput {
   lawyerId: number;
   percentage?: number;
   includeSuccumbency?: boolean;
+  /** Percentual (nunca `fixo`); omitido = o do vínculo ou o padrão. */
+  participationType?:
+    | "percentual_contratual"
+    | "percentual_sucumbencia"
+    | "percentual_ambos";
 }
 
 const NEW_LINK_TYPE = "percentual_contratual";
@@ -81,7 +86,7 @@ export async function applyAgreementPartners(
       return {
         lawyer,
         link,
-        participationType: link.participationType,
+        participationType: partner.participationType ?? link.participationType,
         percentage:
           partner.percentage ?? decimalToNumberOrNull(link.percentage),
         includeSuccumbency:
@@ -90,7 +95,10 @@ export async function applyAgreementPartners(
     }
     try {
       const resolved = resolvePartnerParticipation(
-        { participationType: NEW_LINK_TYPE, ...partner },
+        {
+          ...partner,
+          participationType: partner.participationType ?? NEW_LINK_TYPE,
+        },
         {
           defaultPercentage: decimalToNumberOrNull(lawyer.defaultPercentage),
           defaultIncludeSuccumbency: lawyer.defaultIncludeSuccumbency,
@@ -99,7 +107,7 @@ export async function applyAgreementPartners(
       return {
         lawyer,
         link: null,
-        participationType: NEW_LINK_TYPE,
+        participationType: partner.participationType ?? NEW_LINK_TYPE,
         ...resolved,
       };
     } catch (error) {
@@ -132,6 +140,7 @@ export async function applyAgreementPartners(
     const data = {
       percentage: item.percentage,
       includeSuccumbency: item.includeSuccumbency,
+      ...(item.link ? { participationType: item.participationType } : {}),
     };
     const saved = item.link
       ? await tx.processPartnerLawyer.update({
@@ -160,11 +169,16 @@ export async function applyAgreementPartners(
           agreementId: params.agreementId,
           before: item.link
             ? {
+                participationType: item.link.participationType,
                 percentage: decimalToNumberOrNull(item.link.percentage),
                 includeSuccumbency: item.link.includeSuccumbency,
               }
             : null,
-          after: { lawyerId: item.lawyer.id, ...data },
+          after: {
+            lawyerId: item.lawyer.id,
+            participationType: item.participationType,
+            ...data,
+          },
         } as Prisma.InputJsonValue,
       },
       tx,

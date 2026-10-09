@@ -49,7 +49,7 @@ import {
 
 const NOW = new Date("2026-09-15T15:00:00.000Z"); // 15/09/2026 12:00 em SP
 const at = (iso: string) => new Date(iso);
-// Casos escritos com o horizonte M+2; o padrão M+12 é coberto em
+// Casos escritos com o horizonte M+2; o padrão configurável é coberto em
 // schedule.test.ts.
 const LEGACY_HORIZON = 2;
 

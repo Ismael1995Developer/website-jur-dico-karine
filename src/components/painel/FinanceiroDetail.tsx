@@ -313,6 +313,17 @@ Motivo do cancelamento:`
                 >
                   Ver recorrência
                 </Link>
+                {entry.status !== "cancelado" && entry.status !== "pago" && (
+                  <>
+                    {" · "}
+                    <Link
+                      href={`/painel/financeiro/recorrencias/${entry.recurrenceId}/editar?de=${entry.dueDate.slice(5, 7)}-${entry.dueDate.slice(0, 4)}`}
+                      className="font-semibold underline"
+                    >
+                      Alterar esta e as próximas
+                    </Link>
+                  </>
+                )}
               </>
             )}
           </p>
@@ -393,6 +404,10 @@ Motivo do cancelamento:`
             }
           />
           <Item label="Vencimento" value={formatDateBR(entry.dueDate)} />
+          <Item
+            label="Competência"
+            value={entry.competenceMonth ?? "mês do vencimento"}
+          />
           <Item
             label="Pago em"
             value={entry.paidAt ? formatDateBR(entry.paidAt) : null}

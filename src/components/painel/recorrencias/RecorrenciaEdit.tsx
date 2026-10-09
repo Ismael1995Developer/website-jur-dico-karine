@@ -10,8 +10,11 @@ import RecorrenciaForm from "./RecorrenciaForm";
 /** Carrega a regra e abre o formulário de edição. */
 export default function RecorrenciaEdit({
   recurrenceId,
+  fromPeriod,
 }: {
   recurrenceId: number;
+  /** "MM-AAAA": abre já em "esta e as próximas" a partir deste mês. */
+  fromPeriod?: string;
 }) {
   const [recurrence, setRecurrence] = useState<RecurrenceDetailDTO | null>(
     null,
@@ -57,5 +60,11 @@ export default function RecorrenciaEdit({
       </div>
     );
   }
-  return <RecorrenciaForm mode="edit" recurrence={recurrence} />;
+  return (
+    <RecorrenciaForm
+      mode="edit"
+      recurrence={recurrence}
+      initialFromPeriod={fromPeriod}
+    />
+  );
 }

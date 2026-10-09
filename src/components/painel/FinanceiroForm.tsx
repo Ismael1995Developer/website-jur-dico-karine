@@ -27,6 +27,8 @@ interface FormValues {
   paymentMethod: string;
   notes: string;
   installmentCount: string;
+  /** "MM-AAAA"; vazio = mês do vencimento. */
+  competenceMonth: string;
 }
 
 const EMPTY: FormValues = {
@@ -38,6 +40,7 @@ const EMPTY: FormValues = {
   paymentMethod: "",
   notes: "",
   installmentCount: "",
+  competenceMonth: "",
 };
 
 interface ClientOption {
@@ -116,6 +119,7 @@ export default function FinanceiroForm({
             paymentMethod: entry.paymentMethod ?? "",
             notes: entry.notes ?? "",
             installmentCount: "",
+            competenceMonth: entry.competenceMonth ?? "",
           });
           if (entry.clientId && entry.clientName) {
             setClientId(entry.clientId);
@@ -213,6 +217,7 @@ export default function FinanceiroForm({
           notes: values.notes,
           clientId,
           processId: processId || null,
+          competenceMonth: values.competenceMonth.trim() || null,
         }
       : {
           ...values,
@@ -440,6 +445,18 @@ export default function FinanceiroForm({
                 className={inputClass}
               />
             )}
+          />
+        </Field>
+
+        <Field
+          label="Competência (MM-AAAA, opcional)"
+          error={errors.competenceMonth?.message}
+        >
+          <input
+            {...register("competenceMonth")}
+            inputMode="numeric"
+            className={inputClass}
+            placeholder="Ex.: 09-2026 — vazio = mês do vencimento"
           />
         </Field>
 

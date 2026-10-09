@@ -32,6 +32,8 @@ export interface RecurrenceFormValues {
   endDate: string;
   /** MONTHLY/YEARLY. Na criação, vazio = dia da data de início. */
   dueDay: string;
+  /** "0" = competência no mês do vencimento; "-1" = mês anterior. */
+  competenceOffsetMonths: string;
 }
 
 export type RecurrenceFieldErrors = Partial<
@@ -49,6 +51,7 @@ export const EMPTY_RECURRENCE_FORM: RecurrenceFormValues = {
   startDate: "",
   endDate: "",
   dueDay: "",
+  competenceOffsetMonths: "0",
 };
 
 /** Valor da regra no formato do campo de valor ("100,00"). */
@@ -71,6 +74,7 @@ export function formValuesFrom(
     startDate: recurrence.startDate,
     endDate: recurrence.endDate ?? "",
     dueDay: recurrence.dueDay ? String(recurrence.dueDay) : "",
+    competenceOffsetMonths: String(recurrence.competenceOffsetMonths ?? 0),
   };
 }
 
@@ -110,6 +114,10 @@ export function validateCreate(
     startDate: values.startDate,
     endDate: values.endDate || undefined,
     dueDay: createDueDayValue(values),
+    competenceOffsetMonths:
+      values.competenceOffsetMonths && values.competenceOffsetMonths !== "0"
+        ? values.competenceOffsetMonths
+        : undefined,
   });
   return parsed.success
     ? { ok: true, data: parsed.data }
@@ -173,6 +181,10 @@ export function buildUpdatePayload(
   if (original.frequency !== "WEEKLY" && values.frequency !== "WEEKLY") {
     const dueDay = values.dueDay ? Number(values.dueDay) : null;
     if (dueDay !== original.dueDay) payload.dueDay = values.dueDay;
+  }
+  const offset = Number(values.competenceOffsetMonths || 0);
+  if (offset !== (original.competenceOffsetMonths ?? 0)) {
+    payload.competenceOffsetMonths = offset;
   }
   if (structuralEditable) {
     if (values.frequency !== original.frequency) {

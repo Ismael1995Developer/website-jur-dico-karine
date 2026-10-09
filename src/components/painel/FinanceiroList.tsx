@@ -294,7 +294,8 @@ export default function FinanceiroList() {
                 Detalhamento por vencimento
               </span>
               <span className="block text-xs text-gray-500">
-                Indicadores pela data de vencimento · {periodLabel(period)}
+                Indicadores pela competência (ou vencimento) ·{" "}
+                {periodLabel(period)}
               </span>
             </span>
             <ChevronDown
@@ -365,6 +366,11 @@ export default function FinanceiroList() {
                 label="Despesas no período"
                 value={data.summary.periodo.despesas}
                 tone="red"
+                hint={`Pela competência (sem ela, pelo vencimento). Pagas ${formatBRL(data.summary.periodo.despesasPagas)} + a pagar ${formatBRL(data.summary.periodo.despesasAPagar)}.${
+                  data.summary.periodo.despesasFuturas > 0
+                    ? ` Recorrências já lançadas depois do horizonte: ${formatBRL(data.summary.periodo.despesasFuturas)} (fora deste total).`
+                    : ""
+                }`}
               />
               <SummaryCard
                 label="Saldo do período"
@@ -384,6 +390,7 @@ export default function FinanceiroList() {
                 label="A pagar (carteira total)"
                 value={data.summary.aPagar}
                 tone="red"
+                hint={`Saldo em aberto, com recorrências só até o horizonte. Inclui repasses a parceiros: ${formatBRL(data.summary.aPagarRepasses)}.`}
               />
             </div>
           </div>

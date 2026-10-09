@@ -181,6 +181,19 @@ valor pago, cancelar ou mudar valor/honorário de uma **parcela** que já tem
 repasse baixado dá **409** se o repasse ficar acima do devido: estorne
 (cancele) o repasse no Financeiro antes.
 
+A rota de repasses é o **único** jeito de criar repasse. `POST /financeiro`
+e `PATCH /financeiro/[id]` com `partnerPayoutInstallmentId`,
+`partnerLawyerId` ou `partnerId` respondem 400 com a orientação:
+
+```json
+{"error":"Campo não reconhecido: partnerPayoutInstallmentId. Repasse a parceiro é registrado na parcela do acordo: POST /api/painel/acordos/{id}/parcelas/{parcelaId}/repasses (botão \"Repasse\" na parcela).",
+ "fields":[{"field":"partnerPayoutInstallmentId","message":"…"}]}
+```
+
+Na parcela, `partnerPaidOut` soma os repasses baixados e `partnerShareDue`
+é o que ainda falta repassar. Nos cards, o repasse em aberto aparece
+separado em `aPagarRepasses` (já incluído em `aPagar`).
+
 **Status `parcial` nos acordos.** Parcela com baixa menor que o valor fica
 `parcial` (mesmo vencida), e o acordo com alguma parcela assim também
 (`GET /acordos?status=parcial`), nunca `quitado`. Atrasado tem prioridade.
@@ -198,8 +211,23 @@ vínculo ao processo é criado sem `percentage`. O vínculo continua editável:
 **Parceiro direto no acordo** (`POST /acordos` e `PATCH /acordos/[id]`):
 
 ```json
-{"partners":[{"lawyerId":4},{"lawyerId":7,"percentage":50,"includeSuccumbency":true}]}
+{"partners":[{"lawyerId":4},{"lawyerId":7,"percentage":50,"includeSuccumbency":true,
+  "participationType":"percentual_ambos"}]}
 ```
+
+| Campo | Obrigatório | Valores |
+| --- | --- | --- |
+| `lawyerId` | sim | id em `/advogados-parceiros` |
+| `percentage` | não (padrão do cadastro) | 0–100 |
+| `includeSuccumbency` | não (padrão do cadastro) | `true`/`false` |
+| `participationType` | não (vínculo novo: `percentual_contratual`) | `percentual_contratual`, `percentual_sucumbencia`, `percentual_ambos` |
+
+`percentual_ambos` equivale a `percentual_contratual` com
+`includeSuccumbency: true`. Valor fixo (`fixo`) só pela aba Parceiros do
+processo (400 aqui). A lista **não substitui** os parceiros: só inclui ou
+atualiza os enviados; para remover, use a aba Parceiros do processo.
+Faltou campo obrigatório: 400 com `missingFields`, por exemplo
+`{"error":"Campo obrigatório: partners.0.lawyerId.","missingFields":["partners.0.lawyerId"]}`.
 
 O parceiro é gravado no **vínculo do processo** do acordo, não no acordo.
 Por isso exige que o acordo tenha processo (400 sem `processId`, no corpo
@@ -243,8 +271,49 @@ normais.
 
 **Recorrência** (`PATCH /financeiro/recorrencias/[id]`): mudar valor/dia
 afeta só os meses futuros. Com `"applyTo":"current_and_future"` inclui o mês
-atual, se ainda estiver em aberto. Meses pagos ou passados nunca mudam. As
-ocorrências são geradas até 12 meses à frente.
+atual, se ainda estiver em aberto. "Esta e as próximas" a partir de um mês:
+`{"amount":71,"fromPeriod":"11-2026"}` (`MM-AAAA`; mês anterior ao atual dá
+400; não combine com `applyTo`). Meses pagos ou passados nunca mudam, e
+lançamento com valor personalizado à mão também não.
+
+As ocorrências são geradas até o fim de **M+2** (mês atual + 2). O
+horizonte é configurável por `NEXT_PUBLIC_FINANCE_RECURRENCE_HORIZON_MONTHS`
+(0–12, padrão 2). Reduzir o horizonte não apaga nada: o que já foi gerado
+além dele fica fora de "a pagar" e aparece em `despesasFuturas`. O gerador
+só insere período que falta, nunca apaga, cancela ou altera lançamento.
+
+**Competência** (mês a que a despesa/receita se refere, separado do
+pagamento). Campo `competenceMonth` em `MM-AAAA` (ou `MM/AAAA`) no `POST` e
+no `PATCH /financeiro[/id]`. `null` no PATCH limpa. Vazio = competência é o
+mês do vencimento. Na recorrência, `competenceOffsetMonths` (−12 a 0): `-1`
+lança cada ocorrência com a competência do mês anterior (ex.: pró-labore
+pago em 05/11 referente a outubro).
+
+**Resumo** (`GET /financeiro/resumo?from=&to=`). O período recorta pela
+competência (mês de `from` a mês de `to`); sem competência, pelo
+vencimento. Sem `from`/`to`, vale o horizonte da recorrência.
+
+| Campo | Significado |
+| --- | --- |
+| `pago` / `aPagar` | Despesas pagas / saldo em aberto (parcial: o pago vai para `pago`, o saldo para `aPagar`) |
+| `aPagarRepasses` | Parte de `aPagar` que é repasse a parceiro |
+| `periodo.despesas` | `despesasPagas + despesasAPagar` (sem repasse) |
+| `periodo.despesasAPagar` | Saldo em aberto das despesas do período |
+| `periodo.despesasFuturas` | Recorrências já geradas além do horizonte (só sem `from`/`to`) |
+
+**Status da parcela do acordo × Financeiro.** A parcela traz `status`
+(acordo) e `financeStatus` (o mesmo do lançamento no Financeiro):
+
+| `status` | `financeStatus` |
+| --- | --- |
+| `previsto` (vence depois de hoje) | `pendente` |
+| `pendente` (vence hoje) | `pendente` |
+| `atrasado` | `vencido` |
+| `parcial` | `parcial` |
+| `pago` | `pago` |
+| `cancelado` | `cancelado` |
+
+Para filtrar no `GET /financeiro`, use os valores de `financeStatus`.
 
 ## 3. Respostas de erro
 
@@ -265,17 +334,25 @@ chave, agente, escritório, método e caminho. Nunca a chave, o header
 **403 em só alguns acordos.** A leitura de um acordo compara o escopo de
 `Acordos › Ver` do agente com o **responsável** do acordo. Com escopo
 Próprios/Departamento, acordo sem responsável (ou de outro departamento) é
-negado. Para o agente ler todos os acordos do escritório, defina
-**Acordos › Ver = Todos** na matriz dele, sem mexer em Editar/Criar/Excluir.
-O diagnóstico e o ajuste revisado estão em
-`prisma/data-fixes/financeiro/acesso-agente-acordos.ts`.
+negado: agente sem departamento só alcança acordos dos quais ele mesmo é o
+responsável. Para o agente ler todos os acordos do escritório, defina
+**Acordos › Ver = Todos** na matriz dele.
+
+> **Atenção:** na matriz, o escopo é **um só por módulo**. Trocar para
+> "Todos" vale para todas as caixas marcadas na linha de Acordos. Se
+> Editar estiver marcada, o agente passa a editar qualquer acordo. Para só
+> ler todos, deixe Editar/Criar/Excluir desmarcadas nessa linha.
+
+O diagnóstico (só leitura) está em
+`prisma/data-fixes/financeiro/acesso-agente-acordos.ts` (sem `--conceder`).
 
 **Lista de clientes vazia / 403 em cliente.** É a mesma regra, com o
 responsável do cliente: com escopo Próprios/Departamento, o agente só vê
 clientes dos quais ele (ou o departamento) é responsável. Clientes antigos
 criados pelo agente nasceram sem responsável e ficam invisíveis para ele.
-Para buscar antes de criar, defina **Clientes › Ver = Todos** (só leitura).
-O mesmo script faz isso com `--conceder=clients`.
+Para buscar antes de criar, defina **Clientes › Ver = Todos** na matriz.
+Vale o mesmo aviso: com Clientes › Editar marcada, a edição também passa a
+valer para todos os clientes.
 
 ## 4. O que o agente nunca faz
 
@@ -306,7 +383,7 @@ operações de leitura:
 
 | Operação | Rota | Para quê |
 | --- | --- | --- |
-| `obterResumoFinanceiro` | `GET /financeiro/resumo?from=&to=&clientId=` | Cards: recebido, a receber, pago, a pagar, saldo; e do período (por vencimento): bruto, parceiros, previsto, recebido, a receber, atrasado, despesas, despesas pagas, saldo |
+| `obterResumoFinanceiro` | `GET /financeiro/resumo?from=&to=&clientId=` | Cards: recebido, a receber, pago, a pagar (e quanto é repasse), saldo; e do período (por competência): bruto, parceiros, previsto, recebido, a receber, atrasado, despesas, despesas pagas, a pagar e futuras, saldo |
 | `listarLancamentosFinanceiros` | `GET /financeiro/lancamentos` | Lista paginada (mesmos filtros de `GET /financeiro`), só com id, tipo, descrição, categoria, valor, valor pago, saldo, vencimento, pagamento, status, cancelado, parcela e nome do cliente |
 
 As duas pedem Financeiro › Ver, as mesmas da tela. Ficam fora da resposta

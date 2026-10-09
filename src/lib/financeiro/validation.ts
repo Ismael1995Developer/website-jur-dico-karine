@@ -14,6 +14,7 @@ import { parseMoneyInput } from "@/lib/money";
 import { dateOnlyKey } from "@/lib/datas";
 import { confirmField } from "./confirmations";
 import { futurePaymentError } from "./date-guards";
+import { COMPETENCE_FORMAT_MESSAGE, parseCompetenceMonth } from "./competence";
 
 const emptyToUndef = (v: unknown): unknown =>
   typeof v === "string" && v.trim() === "" ? undefined : v;
@@ -62,6 +63,33 @@ const CENT = 0.005;
 
 type IssueCtx = z.RefinementCtx;
 
+/** Mês de competência "MM-AAAA" (ou "MM/AAAA") → "AAAA-MM-01". */
+const competenceField = z.preprocess(
+  emptyToUndef,
+  z
+    .string()
+    .transform((value, ctx) => {
+      const key = parseCompetenceMonth(value);
+      if (!key) {
+        ctx.addIssue({ code: "custom", message: COMPETENCE_FORMAT_MESSAGE });
+        return z.NEVER;
+      }
+      return key;
+    })
+    .optional(),
+);
+
+const PARTNER_PAYOUT_HINT =
+  "Repasse a parceiro não é lançado pelo Financeiro: use POST /api/painel/acordos/{id}/parcelas/{parcelaId}/repasses (botão “Repasse” na parcela do acordo). Assim ele abate a parte do parceiro uma vez só e não conta como despesa do escritório.";
+
+/** Orientação no 400 quando chegam campos de repasse no POST/PATCH do
+ * Financeiro (item 15). */
+export const FINANCE_FIELD_HINTS: Record<string, string> = {
+  partnerPayoutInstallmentId: PARTNER_PAYOUT_HINT,
+  partnerLawyerId: PARTNER_PAYOUT_HINT,
+  partnerId: PARTNER_PAYOUT_HINT,
+};
+
 function refuseFuturePayment(paidAt: string | undefined, ctx: IssueCtx) {
   const error = futurePaymentError(paidAt);
   if (error) ctx.addIssue({ code: "custom", path: ["paidAt"], message: error });
@@ -100,6 +128,8 @@ export const createEntrySchema = z
       toMoney,
       z.number().positive("Informe o valor efetivamente pago").optional(),
     ),
+    /** "MM-AAAA". Omitido = mês do vencimento. */
+    competenceMonth: competenceField,
     confirm: confirmField,
   })
   .strict()
@@ -191,6 +221,8 @@ export const updateEntrySchema = z
     ),
     canceled: z.boolean().optional(),
     cancelReason: optStr(500),
+    /** "MM-AAAA"; `null` limpa (volta a valer o mês do vencimento). */
+    competenceMonth: z.union([z.null(), competenceField]),
     confirm: confirmField,
   })
   .strict()
