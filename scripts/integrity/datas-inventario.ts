@@ -8,6 +8,9 @@
  *   # modo de teste, sem banco, com dados fictícios
  *   npx tsx scripts/integrity/datas-inventario.ts --synthetic --out=./saida
  *
+ *   # Em produção use o usuário criado por criar-usuario-leitura.sql (só
+ *   # SELECT em Hearing, Deadline e Process; sessão sempre read-only).
+ *
  *   # banco real/de teste: a URL vem SÓ de INVENTARIO_DATABASE_URL (o
  *   # DATABASE_URL do .env é ignorado de propósito) e o alvo precisa ser
  *   # confirmado por extenso.
@@ -33,7 +36,10 @@ import {
   resumoMarkdown,
   type ItemInventario,
 } from "../../src/lib/integridade/datas-inventario";
-import { addDaysToDateKey, saoPauloDateTimeToInstant } from "../../src/lib/datas";
+import {
+  addDaysToDateKey,
+  saoPauloDateTimeToInstant,
+} from "../../src/lib/datas";
 
 function arg(nome: string): string | null {
   const prefixo = `--${nome}=`;
@@ -51,7 +57,10 @@ function dia(nome: string, fim = false): Date | undefined {
   const valor = arg(nome);
   if (!valor) return undefined;
   // Meia-noite de São Paulo; --to é exclusivo (vale o dia seguinte 00:00 SP).
-  return saoPauloDateTimeToInstant(fim ? addDaysToDateKey(valor, 1) : valor, "00:00");
+  return saoPauloDateTimeToInstant(
+    fim ? addDaysToDateKey(valor, 1) : valor,
+    "00:00",
+  );
 }
 
 async function main(): Promise<void> {
