@@ -68,3 +68,5 @@ A tag `buildcache` foi publicada com `mode=max`, que guarda as camadas do estág
 ## Correção do scanner (27/10/2026)
 
 A primeira versão do `scan-image.sh` excluía `lib`, `bin` e `usr` sem âncora na extração do `tar`, o que também pulava `app/src/lib`. O resultado "limpo" daquela versão não cobria esse diretório. Agora a extração pede só `app` (sem `app/node_modules`) e as exclusões de sistema são regex ancorado sobre a listagem completa; o script falha fechado se `app/server.js` ou `app/src/lib` não forem extraídos. Validado com imagens sintéticas: a limpa passa; a suja (assinatura em `/app/src/lib`, `.env` em `/root`) falha e mostra só os caminhos; `.pem` em `node_modules` e `usr/lib` continua fora do escopo. Não revalidado na imagem real da aplicação.
+
+- **Imagem real (27/10/2026):** construída de um checkout limpo da branch SEC-03 (só arquivos versionados, com o `.dockerignore` do repositório) e escaneada: nada suspeito. A primeira execução abortou de propósito (falha fechada): a imagem real não tem `app/src/lib` (o código está compilado em `app/.next/server`), então a checagem de sanidade passou a exigir `app/.next/server`. Nada foi publicado.
