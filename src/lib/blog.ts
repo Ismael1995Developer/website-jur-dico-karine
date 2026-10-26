@@ -18,6 +18,32 @@ export interface PublicPost {
 
 const FALLBACK_IMAGE = "/images/social-share-1200x630.webp";
 
+const OWN_HOSTS = new Set([
+  "karinepaulinoadvocacia.com.br",
+  "www.karinepaulinoadvocacia.com.br",
+]);
+
+/**
+ * Capa do post apta para `next/image`: só caminho local. O otimizador de
+ * imagens não aceita mais host remoto (SEC-01), então URL absoluta de
+ * terceiros viraria erro de renderização na página — cai no fallback. URL do
+ * próprio domínio é reduzida ao caminho.
+ */
+export function safeCoverImage(value: string | null | undefined): string {
+  const raw = value?.trim();
+  if (!raw) return FALLBACK_IMAGE;
+  if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
+  try {
+    const url = new URL(raw);
+    if (url.protocol === "https:" && OWN_HOSTS.has(url.hostname)) {
+      return `${url.pathname}${url.search}`;
+    }
+  } catch {
+    // não é URL: cai no fallback
+  }
+  return FALLBACK_IMAGE;
+}
+
 type PostWithAuthor = {
   slug: string;
   title: string;
@@ -52,7 +78,7 @@ function toPublicPost(post: PostWithAuthor): PublicPost {
     title: post.title,
     excerpt: post.excerpt,
     content: post.content,
-    image: post.coverImage || FALLBACK_IMAGE,
+    image: safeCoverImage(post.coverImage),
     category: post.category,
     tags: parseTags(post.tags),
     featured: post.featured,

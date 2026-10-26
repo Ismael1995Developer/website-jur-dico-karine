@@ -10,6 +10,7 @@ export default function DeveloperBanner() {
             alt="José Ismael - Desenvolvedor"
             width={32}
             height={32}
+            unoptimized
             className="rounded-full object-cover"
           />
           <span className="text-white text-sm font-medium">
