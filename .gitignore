@@ -153,7 +153,8 @@ tmp/
 temp/
 
 # Docker
-.dockerignore
+# .dockerignore É versionado (SEC-03): sem ele o CI monta o contexto de build
+# com tudo o que está no checkout.
 
 # PM2
 ecosystem.config.js

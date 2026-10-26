@@ -72,8 +72,12 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 # tem todas as deps + o Prisma Client gerado (`prisma generate` rodou lá).
 # Sobrescreve o node_modules enxuto do standalone (que é um subconjunto).
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
-# Schema, migrations e seed de posts (necessários para migrate deploy + init)
-COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
+# Só o que o runtime usa: schema + migrations (migrate deploy) e os JSON lidos
+# pelo init-db. Seeds .ts, data-fixes e utilitários de dev ficam de fora
+# (SEC-03: a imagem não leva scripts que não precisa).
+COPY --from=builder --chown=nextjs:nodejs /app/prisma/schema.prisma ./prisma/schema.prisma
+COPY --from=builder --chown=nextjs:nodejs /app/prisma/migrations ./prisma/migrations
+COPY --from=builder --chown=nextjs:nodejs /app/prisma/seed-posts.json /app/prisma/seed-document-templates.json /app/prisma/seed-system-options.json ./prisma/
 # Script de inicialização de dados (admin + posts)
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/init-db.js ./scripts/init-db.js
 # Entrypoint
