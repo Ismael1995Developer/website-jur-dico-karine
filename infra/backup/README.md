@@ -41,3 +41,4 @@ Enquanto for manual: manter os 3 últimos backups validados e um por mês, cifra
 
 - Validado (26/10/2026, banco **sintético** em Docker local, 36 migrations, cifra `gpg` assimétrica): backup, restauração, contagens iguais, falha correta com dump adulterado e com contagem divergente.
 - **Não validado:** produção real, o tempo de restauração com o volume real (o RTO medido na máquina de teste não vale para a produção), a cifra `age` (mesmo fluxo, `age -r` e `age -d -i`, ainda não exercitada) e o `pg_dump` contra a versão exata do Postgres da VPS.
+- Validado em 27/10/2026 (revisão): `pg_dump` que falha agora aborta e descarta o arquivo (sem `pipefail` em `sh`, antes sobrava um cifrado de entrada vazia); erro nas contagens interrompe (`ON_ERROR_STOP`).

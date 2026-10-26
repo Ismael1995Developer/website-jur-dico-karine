@@ -47,11 +47,20 @@ BASE="$OUT_DIR/karine_$TS"
 
 echo "[backup] contagens da origem (somente leitura)..."
 docker exec -i -e PGOPTIONS='-c default_transaction_read_only=on' "$PG_CONTAINER" \
-  psql -U "$PGUSER" -d "$PGDB" -At < "$HERE/counts.sql" > "$BASE.counts"
+  psql -v ON_ERROR_STOP=1 -U "$PGUSER" -d "$PGDB" -At < "$HERE/counts.sql" > "$BASE.counts"
 
 echo "[backup] pg_dump -> cifra ($CRYPTO)..."
 START="$(date +%s)"
-docker exec "$PG_CONTAINER" pg_dump -U "$PGUSER" -d "$PGDB" -Fc -Z6 | encrypt "$BASE.dump.enc"
+# sh não tem pipefail: sem isto, um pg_dump que falha deixaria um arquivo cifrado
+# "válido" de entrada vazia. O status do pg_dump vai para um arquivo.
+RC_FILE="$BASE.dump.rc"
+{ docker exec "$PG_CONTAINER" pg_dump -U "$PGUSER" -d "$PGDB" -Fc -Z6; echo $? > "$RC_FILE"; } | encrypt "$BASE.dump.enc"
+if [ "$(cat "$RC_FILE" 2>/dev/null || echo 1)" != "0" ]; then
+  echo "ERRO: pg_dump falhou; backup descartado." >&2
+  rm -f "$BASE.dump.enc" "$RC_FILE"
+  exit 1
+fi
+rm -f "$RC_FILE"
 END="$(date +%s)"
 [ -s "$BASE.dump.enc" ] || { echo "ERRO: arquivo cifrado vazio." >&2; rm -f "$BASE.dump.enc"; exit 1; }
 

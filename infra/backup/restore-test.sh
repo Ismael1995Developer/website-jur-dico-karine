@@ -67,7 +67,7 @@ END="$(date +%s)"
 SECS=$((END - START))
 
 echo "[restore] conferindo contagens..."
-docker exec -i "$CONTAINER" psql -U postgres -d restore -At < "$HERE/counts.sql" > "$DIR/$NAME.counts.restored"
+docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d restore -At < "$HERE/counts.sql" > "$DIR/$NAME.counts.restored"
 
 if [ ! -f "$DIR/$NAME.counts" ]; then
   echo "AVISO: $NAME.counts (origem) ausente — comparação impossível." >&2
