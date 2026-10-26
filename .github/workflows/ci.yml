@@ -1,18 +1,12 @@
-name: CI - Build, Format, Typecheck, Lint & Deploy manual
+name: CI - Build, Format, Typecheck & Lint
 
-# Workflow único. A qualidade roda em todo push na main e em todo PR.
-# O deploy NUNCA é automático: só por "Run workflow" na main com deploy=true,
-# e só depois de a qualidade passar.
+# Qualidade: roda em todo push na main e em todo PR. O deploy fica em
+# deploy.yml (manual, separado).
 on:
   push:
     branches: ["main"]
   pull_request:
   workflow_dispatch:
-    inputs:
-      deploy:
-        description: "Publicar a imagem no Docker Hub (o Watchtower da VPS faz o redeploy). Só vale na branch main."
-        type: boolean
-        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -52,51 +46,3 @@ jobs:
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: 1
-
-  # Publicação da imagem. ⚠️ Não há passo de SSH: a rede da Hostinger descarta
-  # conexões de datacenters, então o deploy é PUXADO pela VPS (Watchtower
-  # detecta a nova :latest e recria o container em ~2 min).
-  # Ver docs/infra/DEPLOY-CICD.md.
-  build-and-push:
-    needs: ci
-    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout código
-        uses: actions/checkout@v4
-
-      - name: Setup Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login no Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Extrair SHA do commit
-        id: commit
-        run: |
-          echo "short_sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
-          echo "full_sha=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
-
-      - name: Build e push da imagem Docker
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          tags: |
-            ismaelcodedev/website-juridico-karine:latest
-            ismaelcodedev/website-juridico-karine:sha-${{ steps.commit.outputs.short_sha }}
-          build-args: |
-            NEXT_PUBLIC_SITE_URL=${{ secrets.NEXT_PUBLIC_SITE_URL || 'https://karinepaulinoadvocacia.com.br' }}
-            NEXT_PUBLIC_API_URL=${{ secrets.NEXT_PUBLIC_API_URL || 'https://api.karinepaulinoadvocacia.com.br' }}
-          cache-from: type=registry,ref=ismaelcodedev/website-juridico-karine:buildcache
-          cache-to: type=registry,ref=ismaelcodedev/website-juridico-karine:buildcache,mode=max
-
-      - name: Resumo
-        run: |
-          echo "✅ Imagem publicada no Docker Hub (:latest e :sha-${{ steps.commit.outputs.short_sha }})."
-          echo "⏳ O Watchtower na VPS fará o redeploy automático em até ~2 min."

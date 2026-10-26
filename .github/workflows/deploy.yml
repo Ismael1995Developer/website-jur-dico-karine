@@ -1,0 +1,79 @@
+name: CD - Build Docker & Deploy to VPS
+
+# Deploy SEMPRE manual e isolado do CI: "Run workflow" na branch main.
+# ⚠️ Não há passo de SSH: a rede da Hostinger descarta conexões de
+# datacenters, então o deploy é PUXADO pela VPS (o Watchtower detecta a nova
+# :latest no Docker Hub e recria o container em ~2 min). Ver
+# docs/infra/DEPLOY-CICD.md.
+# ⚠️ O boot do container roda `prisma migrate deploy`: confira as migrations
+# do commit antes de publicar.
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: "Digite DEPLOY para confirmar a publicação em produção"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: deploy-producao
+  cancel-in-progress: false
+
+jobs:
+  build-and-push:
+    if: github.ref == 'refs/heads/main' && inputs.confirmar == 'DEPLOY'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      # O CI roda em todo push na main; não publica commit que não passou.
+      - name: Exigir CI verde neste commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ok=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&status=success" --jq '.total_count')
+          if [ "$ok" -lt 1 ]; then
+            echo "❌ O CI não passou neste commit (${{ github.sha }}). Deploy cancelado."
+            exit 1
+          fi
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login no Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Extrair SHA do commit
+        id: commit
+        run: |
+          echo "short_sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+          echo "full_sha=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
+
+      - name: Build e push da imagem Docker
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ismaelcodedev/website-juridico-karine:latest
+            ismaelcodedev/website-juridico-karine:sha-${{ steps.commit.outputs.short_sha }}
+          build-args: |
+            NEXT_PUBLIC_SITE_URL=${{ secrets.NEXT_PUBLIC_SITE_URL || 'https://karinepaulinoadvocacia.com.br' }}
+            NEXT_PUBLIC_API_URL=${{ secrets.NEXT_PUBLIC_API_URL || 'https://api.karinepaulinoadvocacia.com.br' }}
+          cache-from: type=registry,ref=ismaelcodedev/website-juridico-karine:buildcache
+          cache-to: type=registry,ref=ismaelcodedev/website-juridico-karine:buildcache,mode=max
+
+      - name: Resumo
+        run: |
+          echo "✅ Imagem publicada no Docker Hub (:latest e :sha-${{ steps.commit.outputs.short_sha }})."
+          echo "⏳ O Watchtower na VPS fará o redeploy automático em até ~2 min."
