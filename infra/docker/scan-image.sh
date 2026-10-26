@@ -32,7 +32,7 @@ X="$TMP/x"; mkdir -p "$X"
 tar -xf "$TMP/fs.tar" -C "$X" --exclude='app/node_modules' app 2>/dev/null || true
 # Falha fechada: se a extração não trouxe a aplicação, o resultado não vale nada.
 [ -f "$X/app/server.js" ] || { echo "ERRO: extração incompleta (app/server.js ausente); scan inválido." >&2; exit 3; }
-[ -d "$X/app/src/lib" ] || { echo "ERRO: app/src/lib ausente da extração; scan inválido." >&2; exit 3; }
+[ -d "$X/app/.next/server" ] || { echo "ERRO: app/.next/server (código compilado) ausente da extração; scan inválido." >&2; exit 3; }
 
 echo "[scan] 1/4 arquivos sensíveis por nome (listagem completa da imagem)"
 # Fora do escopo, ancorado no início do caminho: dependências e sistema base.
