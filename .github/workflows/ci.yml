@@ -1,8 +1,25 @@
-name: CI - Build, Format, Typecheck & Lint
+name: CI - Build, Format, Typecheck, Lint & Deploy manual
 
+# Workflow único. A qualidade roda em todo push na main e em todo PR.
+# O deploy NUNCA é automático: só por "Run workflow" na main com deploy=true,
+# e só depois de a qualidade passar.
 on:
   push:
     branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Publicar a imagem no Docker Hub (o Watchtower da VPS faz o redeploy). Só vale na branch main."
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   ci:
@@ -10,48 +27,76 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      # 1️⃣ Checkout do código
       - name: Checkout código
         uses: actions/checkout@v4
 
-      # 2️⃣ Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
           cache: "npm"
 
-      # 3️⃣ Instalar dependências
       - name: Instalar dependências
         run: npm ci
 
-      # 4️⃣ Build da aplicação
+      - name: Verificar formatação (Prettier)
+        run: npm run format:check
+
+      - name: Verificar tipos (TypeScript)
+        run: npm run typecheck
+
+      - name: Executar ESLint
+        run: npm run lint
+
       - name: Build da aplicação
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: 1
 
-      # 5️⃣ Verificar formatação
-      - name: Verificar formatação (Prettier)
-        run: npm run format:check
-        continue-on-error: false
+  # Publicação da imagem. ⚠️ Não há passo de SSH: a rede da Hostinger descarta
+  # conexões de datacenters, então o deploy é PUXADO pela VPS (Watchtower
+  # detecta a nova :latest e recria o container em ~2 min).
+  # Ver docs/infra/DEPLOY-CICD.md.
+  build-and-push:
+    needs: ci
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
 
-      # 6️⃣ Verificar tipos (TypeScript)
-      - name: Verificar tipos (TypeScript)
-        run: npm run typecheck
-        continue-on-error: false
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
 
-      # 7️⃣ Lint
-      - name: Executar ESLint
-        id: lint
-        run: npm run lint
-        continue-on-error: true
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-      # 8️⃣ Tentar corrigir problemas de lint
-      - name: Tentar corrigir problemas de lint
-        if: steps.lint.outcome == 'failure'
+      - name: Login no Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Extrair SHA do commit
+        id: commit
         run: |
-          echo "⚠️ Lint falhou, tentando corrigir automaticamente..."
-          npm run lint:fix
-          echo "❌ Problemas de lint encontrados. Por favor, corrija manualmente e faça commit das correções."
-          exit 1
+          echo "short_sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+          echo "full_sha=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
+
+      - name: Build e push da imagem Docker
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ismaelcodedev/website-juridico-karine:latest
+            ismaelcodedev/website-juridico-karine:sha-${{ steps.commit.outputs.short_sha }}
+          build-args: |
+            NEXT_PUBLIC_SITE_URL=${{ secrets.NEXT_PUBLIC_SITE_URL || 'https://karinepaulinoadvocacia.com.br' }}
+            NEXT_PUBLIC_API_URL=${{ secrets.NEXT_PUBLIC_API_URL || 'https://api.karinepaulinoadvocacia.com.br' }}
+          cache-from: type=registry,ref=ismaelcodedev/website-juridico-karine:buildcache
+          cache-to: type=registry,ref=ismaelcodedev/website-juridico-karine:buildcache,mode=max
+
+      - name: Resumo
+        run: |
+          echo "✅ Imagem publicada no Docker Hub (:latest e :sha-${{ steps.commit.outputs.short_sha }})."
+          echo "⏳ O Watchtower na VPS fará o redeploy automático em até ~2 min."
