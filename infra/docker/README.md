@@ -18,7 +18,8 @@ sh infra/docker/scan-image.sh karine-local:scan
 
 ## O que mudou na imagem
 
-- `.dockerignore`: `.env*` (menos `.env.example`), chaves, dumps, `.github/`, `infra/` e os seeds/utilitários `.ts` de `prisma/` ficam fora do contexto de build.
+- `.dockerignore` **passa a ser versionado**. Estava no `.gitignore` e nunca foi para o Git, então o CI montava o contexto de build com todo o checkout (o estágio `builder` e o cache `buildcache` públicos levavam isso). A proteção real da imagem final é a lista explícita de `COPY` do Dockerfile; o `.dockerignore` é a segunda camada.
+- `.dockerignore` (conteúdo): `.env*` (menos `.env.example`), chaves, dumps, `.github/`, `infra/` e os seeds/utilitários `.ts` de `prisma/` ficam fora do contexto de build.
 - `Dockerfile`: o estágio final copia só `prisma/schema.prisma`, `prisma/migrations` e os três `seed-*.json` que o `init-db.js` lê. Antes copiava `prisma/` inteiro, com seeds de demonstração, o usuário MASTER local e as correções de dados do Financeiro.
 - `scripts/init-db.js` continua na imagem (cria o administrador e importa posts), mas não tem mais credencial literal: lê `BLOG_ADMIN_*` e `DEV_ADMIN_*` do ambiente.
 
@@ -55,3 +56,11 @@ A tag `buildcache` foi publicada com `mode=max`, que guarda as camadas do estág
 - Quem já baixou uma imagem exposta continua com ela. Excluir a tag não recolhe cópias em cache de terceiros nem em espelhos.
 - O que protege é a **rotação** da credencial (SEC-00), não o sigilo da imagem antiga.
 - Nova imagem sem credencial só passa a valer depois de um deploy, que continua bloqueado (OPS-01A + autorização).
+
+## Validação feita em 27/10/2026 (máquina local, Docker Desktop)
+
+- Build completo da imagem com as mudanças: OK (EXECUTADO). Nada foi enviado ao Docker Hub.
+- `scan-image.sh` na imagem nova: nada suspeito. Na mesma imagem com um `.env`, uma chave privada falsa, um seed `.ts` e `SMTP_PASS` embutidos de propósito: as 4 verificações falharam (EXECUTADO).
+- Boot da imagem contra Postgres descartável: 36 migrations aplicadas, servidor responde 200 (EXECUTADO). O contexto de build local usou este `.dockerignore`, que o CI passa a usar depois do merge.
+- **Achado fora do escopo (já existia):** `scripts/init-db.js` falha na etapa de opções do sistema (`findUnique` com a chave antiga `kind_value`; o schema agora é `tenantId_kind_value`). O erro é engolido por `|| true` no entrypoint, então a importação dos posts não roda. Não afeta um banco já populado; afeta um banco novo. Não foi alterado aqui.
+- Na máquina Windows, `docker-entrypoint.sh` fica com CRLF na cópia de trabalho e a imagem local não sobe sem converter. O índice do Git está em LF, então o CI não é afetado.
