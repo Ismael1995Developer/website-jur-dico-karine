@@ -62,7 +62,7 @@ Arquivo: `/opt/projects/watchtower/docker-compose.yml` (cópia de referência em
 1. **No GitHub Actions do site**: o workflow deve apenas **buildar e dar push**
    da imagem no Docker Hub com a tag `:latest` (sem nenhum passo de SSH).
    Secrets necessários: só `DOCKERHUB_USERNAME` e `DOCKERHUB_TOKEN`.
-   Use `.github/workflows/ci.yml` deste repo (job `build-and-push`) como modelo.
+   Use `.github/workflows/deploy.yml` deste repo como modelo.
 
 2. **No `docker-compose.yml` do site (na VPS)**: adicione a label ao serviço:
 
