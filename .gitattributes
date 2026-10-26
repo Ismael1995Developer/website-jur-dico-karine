@@ -1,0 +1,4 @@
+
+# Scripts de shell rodam em Linux (VPS/containers): sempre LF
+infra/**/*.sh text eol=lf
+infra/**/*.sql text eol=lf
