@@ -240,6 +240,12 @@ scripts/*
 # contra rodar fora do banco paralelo.
 !scripts/legispro-migration/
 !scripts/legispro-migration/*
+# Auditores de integridade de dados (somente leitura; DATA-02)
+!scripts/integrity/
+!scripts/integrity/*
+# Saída padrão do auditor DATA-02 (itens.csv tem ids e, com --include-cnj, CNJ):
+# restrita ao diretório gerado, para não esconder outros itens.csv legítimos
+relatorio-datas-*/
 
 #modules
 modules/*
