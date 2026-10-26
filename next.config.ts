@@ -58,14 +58,11 @@ const nextConfig: NextConfig = {
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     minimumCacheTTL: 31536000,
-    dangerouslyAllowSVG: true,
+    // SEC-01 (GHSA-2464-fhr4-w9xw): o otimizador não processa SVG nem busca
+    // imagem de host remoto. Todas as imagens do site são arquivos locais
+    // (/images, /uploads); SVG local usa `unoptimized` no próprio <Image>.
+    dangerouslyAllowSVG: false,
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "**",
-      },
-    ],
   },
 
   // Redirects
