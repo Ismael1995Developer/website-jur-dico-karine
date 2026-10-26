@@ -67,7 +67,14 @@ END="$(date +%s)"
 if [ "${BACKUP_UPLOADS:-0}" = "1" ]; then
   VOL="${UPLOADS_VOLUME:-karine_blog_uploads}"
   echo "[backup] uploads ($VOL) -> cifra..."
-  docker run --rm -v "$VOL":/d:ro alpine tar cz -C /d . | encrypt "$BASE.uploads.tgz.enc"
+  UP_RC="$BASE.uploads.rc"
+  { docker run --rm -v "$VOL":/d:ro alpine tar cz -C /d .; echo $? > "$UP_RC"; } | encrypt "$BASE.uploads.tgz.enc"
+  if [ "$(cat "$UP_RC" 2>/dev/null || echo 1)" != "0" ]; then
+    echo "ERRO: tar dos uploads falhou; backup inteiro descartado." >&2
+    rm -f "$BASE.uploads.tgz.enc" "$UP_RC" "$BASE.dump.enc" "$BASE.counts"
+    exit 1
+  fi
+  rm -f "$UP_RC"
 fi
 
 ( cd "$OUT_DIR" && sha256sum "karine_$TS".*enc > "karine_$TS.sha256" )

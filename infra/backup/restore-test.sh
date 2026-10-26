@@ -54,11 +54,11 @@ echo "[restore] subindo $PG_IMAGE isolado (sem rede, sem porta)..."
 docker run -d --name "$CONTAINER" --network none \
   -e POSTGRES_PASSWORD=restore_only -e POSTGRES_DB=restore "$PG_IMAGE" >/dev/null
 i=0
-until docker exec "$CONTAINER" pg_isready -U postgres -d restore >/dev/null 2>&1; do
+until docker exec "$CONTAINER" pg_isready -h 127.0.0.1 -U postgres -d restore >/dev/null 2>&1; do
   i=$((i + 1)); [ "$i" -ge 60 ] && { echo "ERRO: Postgres de teste não subiu." >&2; exit 1; }
   sleep 1
 done
-sleep 2
+# Sonda por TCP: o servidor temporário de init da imagem só escuta no socket.
 
 echo "[restore] decifrando e restaurando..."
 START="$(date +%s)"

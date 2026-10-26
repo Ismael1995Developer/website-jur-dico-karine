@@ -249,3 +249,12 @@ modules/*
 
 # MCP local (caminhos absolutos desta maquina — nao versionar)
 .mcp.json
+
+# Artefatos do backup/restauração (OPS-01A): dumps e contagens nunca vão ao Git
+backup-out/
+*.dump.enc
+*.tgz.enc
+*.counts
+*.counts.restored
+karine_*.manifest
+karine_*.sha256
