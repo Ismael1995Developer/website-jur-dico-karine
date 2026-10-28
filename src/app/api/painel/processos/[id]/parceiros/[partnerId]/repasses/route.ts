@@ -29,6 +29,9 @@ const payoutSchema = z.object({
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { user, tenant } = await requireTenantPermission("processes", "EDIT");
+    // O repasse é uma conta a pagar: editar o processo não basta, criar
+    // lançamento financeiro exige a permissão do Financeiro.
+    await requireTenantPermission("finance", "CREATE");
     const values = await params;
     const processId = parsePositiveId(values.id, "Processo");
     const partnerId = parsePositiveId(values.partnerId, "Advogado parceiro");

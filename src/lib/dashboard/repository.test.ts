@@ -60,9 +60,11 @@ describe("computeDashboardFinance", () => {
         where: expect.objectContaining({
           tenantId: TENANT,
           type: "receita",
+          // Mês por DIA CIVIL (coluna date-only): meia-noite UTC, como no
+          // Financeiro — o legado 00:00Z do dia 1º fica em agosto.
           paidAt: {
-            gte: periods.monthStart,
-            lt: periods.nextMonthStart,
+            gte: new Date("2026-08-01T00:00:00.000Z"),
+            lt: new Date("2026-09-01T00:00:00.000Z"),
           },
         }),
       }),
@@ -86,7 +88,10 @@ describe("computeDashboardFinance", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           type: "receita",
-          dueDate: { gte: periods.monthStart, lt: periods.nextMonthStart },
+          dueDate: {
+            gte: new Date("2026-08-01T00:00:00.000Z"),
+            lt: new Date("2026-09-01T00:00:00.000Z"),
+          },
         }),
       }),
     );

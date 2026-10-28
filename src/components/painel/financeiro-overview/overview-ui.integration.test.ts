@@ -155,6 +155,8 @@ describe.skipIf(!isLocalDb)(
       expect(october.realized).toEqual({
         basis: "paidAt",
         revenue: 1000.1,
+        grossRevenue: 1000.1, // sem parceiro: bruto = líquido
+        partnerShare: 0,
         expenses: 0.3,
         result: 999.8,
       });

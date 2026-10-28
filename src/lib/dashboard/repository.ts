@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
-import { startOfDateOnlyDay } from "@/lib/datas";
+import { dateOnlyRange, startOfDateOnlyDay } from "@/lib/datas";
 import { computeDeadlineStatus } from "@/lib/processos/deadline-status";
 import { TERMINAL_ACTION_STAGE_KEYS } from "@/lib/acoes/constants";
-import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
+import { sumMoney } from "@/lib/money";
 import {
+  expensePaidAmount,
   nonPartnerPayoutExpenseWhere,
   officeNetRevenueAmount,
   officeNetRevenueOpenAmount,
@@ -32,10 +33,13 @@ export async function computeDashboardFinance(
   periods: DashboardPeriods,
   tenantId: string,
 ): Promise<DashboardFinance> {
-  const paidThisMonth = {
-    gte: periods.monthStart,
-    lt: periods.nextMonthStart,
-  };
+  // `paidAt`/`dueDate` são DATE-ONLY (src/lib/datas.ts): o mês é recortado
+  // por dia civil, como no Financeiro — a meia-noite de SP jogava o legado
+  // gravado às 00:00Z do dia 1º no mês anterior e o Dashboard divergia.
+  const paidThisMonth = dateOnlyRange(
+    periods.monthStartKey,
+    periods.monthEndKey,
+  );
   // Receita própria do escritório: parcelas de acordo com repasse ao cliente
   // têm `amount` bruto (o valor do acordo) — só honorários + honorários
   // sucumbenciais contam como receita, e ainda descontada a participação dos
@@ -119,34 +123,16 @@ export async function computeDashboardFinance(
       select: { amount: true, ...officeRevenueRelation },
     }),
   ]);
-  const aReceber = receitasAbertas.reduce(
-    (total, entry) => total + officeNetRevenueOpenAmount(entry),
-    0,
-  );
-  const recebido = receitasPagas.reduce(
-    (total, entry) => total + officeNetRevenuePaidAmount(entry),
-    0,
-  );
-  const previstoMes = previstas.reduce(
-    (total, entry) => total + officeNetRevenueAmount(entry),
-    0,
-  );
-  const despesaPaga = despesasPagas.reduce(
-    (total, entry) =>
-      total +
-      (decimalToNumberOrNull(entry.paidAmount) ??
-        decimalToNumber(entry.amount)),
-    0,
-  );
-  const vencido = vencidas.reduce(
-    (total, entry) => total + officeNetRevenueOpenAmount(entry),
-    0,
-  );
+  const aReceber = sumMoney(receitasAbertas, officeNetRevenueOpenAmount);
+  const recebido = sumMoney(receitasPagas, officeNetRevenuePaidAmount);
+  const previstoMes = sumMoney(previstas, officeNetRevenueAmount);
+  const despesaPaga = sumMoney(despesasPagas, expensePaidAmount);
+  const vencido = sumMoney(vencidas, officeNetRevenueOpenAmount);
   return {
     aReceber,
     recebido,
     aPagar,
-    saldo: recebido - despesaPaga,
+    saldo: Math.round((recebido - despesaPaga) * 100) / 100,
     vencido,
     previstoMes,
   };

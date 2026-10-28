@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import PanelBreadcrumbs from "@/components/painel/PanelBreadcrumbs";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -26,7 +27,14 @@ import { parseMoneyInput } from "@/lib/money";
 import { fetchWithConfirmation } from "@/lib/financeiro/confirm-client";
 import { OCCURRENCE_CANCEL_NOTE } from "@/lib/financeiro/recurrence/presentation";
 
-export default function FinanceiroDetail({ entryId }: { entryId: number }) {
+export default function FinanceiroDetail({
+  entryId,
+  backHref = "/painel/financeiro",
+}: {
+  entryId: number;
+  /** Lista do Financeiro com o estado de onde o usuário veio. */
+  backHref?: string;
+}) {
   const router = useRouter();
   const [data, setData] = useState<EntryDetailResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -149,7 +157,7 @@ Motivo do cancelamento:`
         { method: "DELETE" },
       );
       if (res.ok) {
-        router.push("/painel/financeiro");
+        router.push(backHref);
         router.refresh();
       } else if (res.status === 403) {
         alert("Apenas administradores podem excluir lançamentos.");
@@ -178,7 +186,7 @@ Motivo do cancelamento:`
       <div className="text-center py-20">
         <p className="text-gray-500">Lançamento não encontrado.</p>
         <Link
-          href="/painel/financeiro"
+          href={backHref}
           className="text-primary-dark hover:underline text-sm"
         >
           Voltar para a lista
@@ -197,13 +205,23 @@ Motivo do cancelamento:`
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <button
-        type="button"
-        onClick={() => router.back()}
-        className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700"
-      >
-        <ArrowLeft className="w-4 h-4" /> Voltar
-      </button>
+      {/* Trilha + voltar explícitos: não dependem do histórico do navegador
+          e devolvem a lista com o mesmo período e filtros. */}
+      <div className="space-y-2">
+        <PanelBreadcrumbs
+          items={[
+            { label: "Início", href: "/painel" },
+            { label: "Financeiro", href: backHref },
+            { label: entry.description },
+          ]}
+        />
+        <Link
+          href={backHref}
+          className="inline-flex items-center gap-1.5 rounded text-sm text-gray-600 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          <ArrowLeft className="w-4 h-4" aria-hidden /> Voltar para a lista
+        </Link>
+      </div>
 
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>

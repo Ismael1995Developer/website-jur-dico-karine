@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Search,
   Plus,
@@ -30,11 +31,21 @@ import { Button } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/Select";
 import RentabilidadeHome from "@/components/painel/rentabilidade/RentabilidadeHome";
 import PeriodFilter, {
-  defaultPeriodFilters,
   periodLabel,
   periodRange,
   type PeriodFilterState,
 } from "@/components/painel/PeriodFilter";
+import PanelBreadcrumbs from "@/components/painel/PanelBreadcrumbs";
+import {
+  FINANCE_LIST_PATH,
+  FINANCE_TABS,
+  FINANCE_TAB_LABELS,
+  entryDetailHref,
+  parseFinancePageState,
+  serializeFinancePageState,
+  type FinancePageState,
+  type FinanceTab,
+} from "@/lib/financeiro/page-state";
 import { formatDateBR, parseDateInput, saoPauloDateKey } from "@/lib/datas";
 import { parseMoneyInput } from "@/lib/money";
 import { fetchWithConfirmation } from "@/lib/financeiro/confirm-client";
@@ -44,16 +55,42 @@ import FinanceOverviewSection from "@/components/painel/financeiro-overview/Fina
 export default function FinanceiroList() {
   const [data, setData] = useState<EntryListResult | null>(null);
   const [loading, setLoading] = useState(true);
-  const [type, setType] = useState("");
-  const [status, setStatus] = useState("");
-  const [q, setQ] = useState("");
-  // Período único da tela: comanda os indicadores, a tabela e a
-  // Rentabilidade embutida. Antes eram dois seletores independentes (datas
-  // aqui + período próprio da Rentabilidade logo abaixo), que podiam mostrar
-  // meses diferentes na mesma tela.
-  const [period, setPeriod] = useState<PeriodFilterState>(defaultPeriodFilters);
+  // Aba, período, filtros e página vivem na URL (page-state.ts): voltar do
+  // detalhe, recarregar ou copiar o link reabre a tela como estava. Um só
+  // período comanda a tela inteira (indicadores, tabela e Rentabilidade).
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const search = searchParams.toString();
+  const pageState = useMemo(() => parseFinancePageState(search), [search]);
+  const { tab, period, type, status, page } = pageState;
+  const listQuery = serializeFinancePageState(pageState);
   const { from, to } = periodRange(period);
-  const [page, setPage] = useState(1);
+  // Busca: o campo responde na hora; a URL (e a consulta) seguem com atraso.
+  const [q, setQ] = useState(pageState.q);
+  const navigate = useCallback(
+    (patch: Partial<FinancePageState>) => {
+      const query = serializeFinancePageState({ ...pageState, ...patch });
+      router.replace(`${pathname}?${query}`, { scroll: false });
+    },
+    [pageState, pathname, router],
+  );
+  const setPeriod = (next: PeriodFilterState) =>
+    navigate({ period: next, page: 1 });
+  const setPage = (next: number) => navigate({ page: next });
+  useEffect(() => {
+    if (q.trim() === pageState.q) return;
+    const timer = setTimeout(() => navigate({ q: q.trim(), page: 1 }), 400);
+    return () => clearTimeout(timer);
+  }, [q, pageState.q, navigate]);
+  const tabHref = (next: FinanceTab) =>
+    `${FINANCE_LIST_PATH}?${serializeFinancePageState({
+      ...pageState,
+      tab: next,
+      page: 1,
+    })}`;
+  // Lista e resumo por competência: só nas abas que os mostram.
+  const needsList = tab === "lancamentos" || tab === "competencia";
   // Visão Geral (F4B): recarrega depois de baixa/exclusão feitas aqui. Criar,
   // cancelar e sincronizar acontecem em outras telas — ao voltar, a página
   // monta de novo e busca dados novos.
@@ -66,43 +103,14 @@ export default function FinanceiroList() {
   >({});
   const [expandingGroup, setExpandingGroup] = useState<string | null>(null);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const initialType = params.get("type");
-    const initialStatus = params.get("status");
-    if (initialType === "receita" || initialType === "despesa")
-      setType(initialType);
-    if (
-      initialStatus === "pendente" ||
-      initialStatus === "vencido" ||
-      initialStatus === "pago" ||
-      initialStatus === "parcial" ||
-      initialStatus === "cancelado" ||
-      initialStatus === "aberto"
-    )
-      setStatus(initialStatus);
-    // Link externo com ?from/&to (ex.: vindo de um card) vira período
-    // personalizado — o seletor mensal não tem como representar um intervalo
-    // arbitrário.
-    const initialFrom = params.get("from") ?? "";
-    const initialTo = params.get("to") ?? "";
-    if (initialFrom || initialTo) {
-      setPeriod((current) => ({
-        ...current,
-        kind: "custom",
-        from: initialFrom,
-        to: initialTo,
-      }));
-    }
-  }, []);
-
   const load = useCallback(async () => {
+    if (!needsList) return;
     setLoading(true);
     try {
       const params = new URLSearchParams();
       if (type) params.set("type", type);
       if (status) params.set("status", status);
-      if (q.trim()) params.set("q", q.trim());
+      if (pageState.q) params.set("q", pageState.q);
       if (from) params.set("from", from);
       if (to) params.set("to", to);
       params.set("page", String(page));
@@ -113,13 +121,7 @@ export default function FinanceiroList() {
     } finally {
       setLoading(false);
     }
-  }, [type, status, q, from, to, page]);
-
-  // Trocar de período recomeça na primeira página (senão a tela pode abrir
-  // numa página que não existe mais no novo recorte).
-  useEffect(() => {
-    setPage(1);
-  }, [from, to]);
+  }, [needsList, type, status, pageState.q, from, to, page]);
 
   useEffect(() => {
     const t = setTimeout(load, 300);
@@ -257,62 +259,99 @@ export default function FinanceiroList() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Indicadores */}
-      <div className="flex items-center justify-end flex-wrap gap-3">
-        <Button asChild variant="outline">
-          <Link href="/painel/financeiro/recorrencias">
-            <Repeat className="w-4 h-4" aria-hidden /> Despesas recorrentes
-          </Link>
-        </Button>
-        <Button asChild>
-          <Link href="/painel/financeiro/novo">
-            <Plus className="w-4 h-4" /> Novo lançamento
-          </Link>
-        </Button>
-      </div>
+      {/* 1. Cabeçalho: onde estou, o que é a tela e as ações principais. */}
+      <header className="space-y-3">
+        <PanelBreadcrumbs
+          items={[
+            { label: "Início", href: "/painel" },
+            { label: "Financeiro", href: tabHref("visao-geral") },
+            { label: FINANCE_TAB_LABELS[tab] },
+          ]}
+        />
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Financeiro</h1>
+            <p className="text-sm text-gray-600">{periodLabel(period)}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline">
+              <Link href="/painel/financeiro/recorrencias">
+                <Repeat className="w-4 h-4" aria-hidden /> Despesas recorrentes
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/painel/financeiro/novo">
+                <Plus className="w-4 h-4" aria-hidden /> Novo lançamento
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </header>
 
-      {/* 2. Período — um só para toda a tela. */}
+      {/* 2. Período — um só para toda a tela (e para todas as abas). */}
       <div className="bg-white rounded-xl border border-gray-200 p-3">
         <PeriodFilter value={period} onChange={setPeriod} loading={loading} />
       </div>
 
-      {/* 3. Visão geral financeira (F4B) — mesmo período, dados da F4A. */}
-      <FinanceOverviewSection
-        from={from}
-        to={to}
-        periodKind={period.kind}
-        periodLabel={periodLabel(period)}
-        refreshKey={overviewVersion}
-      />
+      {/* 3. Seções — uma de cada vez (divulgação progressiva): antes, visão
+          geral, 14 cards, a Rentabilidade inteira e a tabela ficavam
+          empilhados na mesma página. */}
+      <nav aria-label="Seções do Financeiro" className="-mb-2 overflow-x-auto">
+        <ul className="flex min-w-max gap-1 border-b border-gray-200">
+          {FINANCE_TABS.map((key) => (
+            <li key={key}>
+              <Link
+                href={tabHref(key)}
+                scroll={false}
+                aria-current={tab === key ? "page" : undefined}
+                className={`-mb-px inline-block border-b-2 px-4 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  tab === key
+                    ? "border-brand-primary text-brand-primary"
+                    : "border-transparent text-gray-600 hover:border-gray-300 hover:text-gray-900"
+                }`}
+              >
+                {FINANCE_TAB_LABELS[key]}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
-      {/* 4. Indicadores por vencimento (os de antes) — recolhidos, intactos. */}
-      {data && (
-        <details className="group rounded-xl border border-gray-200 bg-white">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 [&::-webkit-details-marker]:hidden">
-            <span>
-              <span className="block text-sm font-semibold text-gray-900">
-                Detalhamento por vencimento
-              </span>
-              <span className="block text-xs text-gray-500">
-                Indicadores pela competência (ou vencimento) ·{" "}
-                {periodLabel(period)}
-              </span>
-            </span>
-            <ChevronDown
-              className="h-4 w-4 shrink-0 text-gray-500 transition-transform group-open:rotate-180"
-              aria-hidden
-            />
-          </summary>
-          <div className="space-y-3 px-4 pb-4">
+      {tab === "visao-geral" && (
+        <FinanceOverviewSection
+          from={from}
+          to={to}
+          periodKind={period.kind}
+          periodLabel={periodLabel(period)}
+          refreshKey={overviewVersion}
+        />
+      )}
+
+      {/* 4. Por competência — outra pergunta, outro eixo: "o que é DESTE
+          mês?" (competência; sem ela, o vencimento), não "o que entrou no
+          caixa?". Rótulos dizem isso para não colidir com a Visão geral. */}
+      {tab === "competencia" && data && (
+        <section aria-labelledby="competencia-titulo" className="space-y-3">
+          <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">
+            <h2 id="competencia-titulo" className="font-semibold">
+              Por competência · {periodLabel(period)}
+            </h2>
+            <p className="mt-1">
+              Lançamentos que pertencem a este período pela competência (sem
+              ela, pelo vencimento) — pagos em qualquer data. Para o que entrou
+              e saiu do caixa neste período, use a Visão geral.
+            </p>
+          </div>
+          <div className="space-y-3">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <SummaryCard
-                label="Previsto no período"
+                label="Previsto na competência"
                 value={data.summary.periodo.previsto}
                 tone="blue"
                 hint="Receita do escritório que vence neste período — inclui parcela de acordo ainda não recebida."
               />
               <SummaryCard
-                label="Recebido (líquido do escritório)"
+                label="Já recebido (líquido)"
                 value={data.summary.periodo.recebido}
                 tone="emerald"
                 hint={`Bruto recebido ${formatBRL(data.summary.periodo.brutoRecebido)} − parte dos parceiros ${formatBRL(data.summary.periodo.parceirosRecebido)}.`}
@@ -330,23 +369,18 @@ export default function FinanceiroList() {
                 hint="Venceu neste período e não foi recebido."
               />
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               <SummaryCard
-                label="Bruto recebido"
+                label="Já recebido (bruto)"
                 value={data.summary.periodo.brutoRecebido}
                 tone="slate"
-                hint="Honorários do escritório recebidos, antes dos parceiros (sem a parte do cliente nos acordos)."
+                hint="Honorários do escritório desta competência já recebidos, antes dos parceiros (sem a parte do cliente nos acordos)."
               />
               <SummaryCard
                 label="Parte dos parceiros (recebido)"
                 value={data.summary.periodo.parceirosRecebido}
                 tone="violet"
                 hint="Proporcional ao que entrou — parcela paga em parte gera a parte proporcional."
-              />
-              <SummaryCard
-                label="Líquido do escritório"
-                value={data.summary.periodo.recebido}
-                tone="emerald"
               />
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -363,7 +397,7 @@ export default function FinanceiroList() {
                 hint="Fatia dos advogados parceiros — só transita, não é receita do escritório."
               />
               <SummaryCard
-                label="Despesas no período"
+                label="Despesas da competência"
                 value={data.summary.periodo.despesas}
                 tone="red"
                 hint={`Pela competência (sem ela, pelo vencimento). Pagas ${formatBRL(data.summary.periodo.despesasPagas)} + a pagar ${formatBRL(data.summary.periodo.despesasAPagar)}.${
@@ -373,10 +407,10 @@ export default function FinanceiroList() {
                 }`}
               />
               <SummaryCard
-                label="Saldo do período"
+                label="Saldo da competência"
                 value={data.summary.periodo.saldo}
                 tone="slate"
-                hint="Recebido menos despesas pagas no período."
+                hint="Já recebido menos despesas já pagas desta competência."
               />
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -394,133 +428,150 @@ export default function FinanceiroList() {
               />
             </div>
           </div>
-        </details>
+        </section>
       )}
 
       {/* 5. Rentabilidade — mesmo componente/cálculos, seguindo o período
           escolhido acima (sem seletor próprio). */}
-      <RentabilidadeHome embedded period={period} />
+      {tab === "rentabilidade" && (
+        <RentabilidadeHome embedded period={period} />
+      )}
 
-      {/* 6. Filtros da tabela */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap items-center gap-3">
-        <FilterSelect
-          aria-label="Tipo de lançamento"
-          placeholder="Receitas e despesas"
-          value={type}
-          onChange={(e) => {
-            setType(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="receita">Receitas</option>
-          <option value="despesa">Despesas</option>
-        </FilterSelect>
+      {/* 6/7. Lançamentos: filtros + tabela */}
+      {tab === "lancamentos" && (
+        <section aria-label="Lançamentos" className="space-y-4">
+          <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap items-center gap-3">
+            <FilterSelect
+              aria-label="Tipo de lançamento"
+              placeholder="Receitas e despesas"
+              value={type}
+              onChange={(e) =>
+                navigate({
+                  type: e.target.value as FinancePageState["type"],
+                  page: 1,
+                })
+              }
+            >
+              <option value="receita">Receitas</option>
+              <option value="despesa">Despesas</option>
+            </FilterSelect>
 
-        <FilterSelect
-          aria-label="Status do lançamento"
-          placeholder="Todos os status"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="pendente">Pendentes</option>
-          <option value="aberto">Carteira aberta</option>
-          <option value="vencido">Vencidos</option>
-          <option value="parcial">Pagos em parte</option>
-          <option value="pago">Pagos</option>
-          <option value="cancelado">Cancelados</option>
-        </FilterSelect>
+            <FilterSelect
+              aria-label="Status do lançamento"
+              placeholder="Todos os status"
+              value={status}
+              onChange={(e) =>
+                navigate({
+                  status: e.target.value as FinancePageState["status"],
+                  page: 1,
+                })
+              }
+            >
+              <option value="pendente">Pendentes</option>
+              <option value="aberto">Carteira aberta</option>
+              <option value="vencido">Vencidos</option>
+              <option value="parcial">Pagos em parte</option>
+              <option value="pago">Pagos</option>
+              <option value="cancelado">Cancelados</option>
+            </FilterSelect>
 
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Buscar por descrição ou cliente…"
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-200 text-sm"
-          />
-        </div>
-      </div>
-
-      {/* 7. Lançamentos */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-gray-500 text-left">
-              <tr>
-                <th className="px-4 py-3 font-medium">Descrição</th>
-                <th className="px-4 py-3 font-medium">Cliente/Vínculo</th>
-                <th className="px-4 py-3 font-medium">Categoria</th>
-                <th className="px-4 py-3 font-medium">Vencimento</th>
-                <th className="px-4 py-3 font-medium text-right">Valor</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {loading && (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-4 py-10 text-center text-gray-400"
-                  >
-                    Carregando…
-                  </td>
-                </tr>
-              )}
-              {!loading && data?.entries.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-4 py-10 text-center text-gray-400"
-                  >
-                    Nenhum lançamento encontrado com esses filtros.
-                  </td>
-                </tr>
-              )}
-              {!loading &&
-                data &&
-                renderRows({
-                  data,
-                  expandedGroups,
-                  expandingGroup,
-                  toggleExpand,
-                  togglePaid,
-                  remove,
-                })}
-            </tbody>
-          </table>
-        </div>
-
-        {data && data.total > data.pageSize && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 text-sm text-gray-500">
-            <span>
-              {data.total} lançamentos · página {data.page} de {totalPages}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="p-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-50"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="p-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-50"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+            <div className="relative flex-1 min-w-[200px]">
+              <Search
+                className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"
+                aria-hidden
+              />
+              <input
+                type="search"
+                aria-label="Buscar lançamentos por descrição ou cliente"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Buscar por descrição ou cliente…"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-200 text-sm"
+              />
             </div>
           </div>
-        )}
-      </div>
+
+          {/* 7. Lançamentos */}
+          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 text-gray-500 text-left">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Descrição</th>
+                    <th className="px-4 py-3 font-medium">Cliente/Vínculo</th>
+                    <th className="px-4 py-3 font-medium">Categoria</th>
+                    <th className="px-4 py-3 font-medium">Vencimento</th>
+                    <th className="px-4 py-3 font-medium text-right">Valor</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {loading && (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="px-4 py-10 text-center text-gray-400"
+                      >
+                        Carregando…
+                      </td>
+                    </tr>
+                  )}
+                  {!loading && data?.entries.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="px-4 py-10 text-center text-gray-400"
+                      >
+                        Nenhum lançamento encontrado com esses filtros.
+                      </td>
+                    </tr>
+                  )}
+                  {!loading &&
+                    data &&
+                    renderRows({
+                      data,
+                      expandedGroups,
+                      expandingGroup,
+                      toggleExpand,
+                      togglePaid,
+                      remove,
+                      detailHref: (id) => entryDetailHref(id, listQuery),
+                    })}
+                </tbody>
+              </table>
+            </div>
+
+            {data && data.total > data.pageSize && (
+              <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 text-sm text-gray-500">
+                <span>
+                  {data.total} lançamentos · página {data.page} de {totalPages}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Página anterior"
+                    disabled={page <= 1}
+                    onClick={() => setPage(Math.max(1, page - 1))}
+                    className="p-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-50"
+                  >
+                    <ChevronLeft className="w-4 h-4" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Próxima página"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage(Math.min(totalPages, page + 1))}
+                    className="p-1.5 rounded-lg border border-gray-200 disabled:opacity-40 hover:bg-gray-50"
+                  >
+                    <ChevronRight className="w-4 h-4" aria-hidden />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -532,6 +583,7 @@ function renderRows({
   toggleExpand,
   togglePaid,
   remove,
+  detailHref,
 }: {
   data: EntryListResult;
   expandedGroups: Record<string, EntryDTO[] | undefined>;
@@ -539,6 +591,8 @@ function renderRows({
   toggleExpand: (groupId: string, sampleEntryId: number) => void;
   togglePaid: (e: EntryDTO) => void;
   remove: (e: EntryDTO) => void;
+  /** Link do detalhe levando o estado da lista (voltar sem perder filtros). */
+  detailHref: (entryId: number) => string;
 }) {
   const rendered = new Set<string>();
   const rows: React.ReactNode[] = [];
@@ -558,6 +612,7 @@ function renderRows({
           expanded={isExpanded}
           loading={expandingGroup === gid}
           onToggle={() => toggleExpand(gid, e.id)}
+          detailHref={detailHref}
         />,
       );
       if (isExpanded) {
@@ -569,6 +624,7 @@ function renderRows({
               indented
               togglePaid={togglePaid}
               remove={remove}
+              detailHref={detailHref}
             />,
           );
         }
@@ -576,12 +632,21 @@ function renderRows({
       continue;
     }
     rows.push(
-      <EntryRow key={e.id} e={e} togglePaid={togglePaid} remove={remove} />,
+      <EntryRow
+        key={e.id}
+        e={e}
+        togglePaid={togglePaid}
+        remove={remove}
+        detailHref={detailHref}
+      />,
     );
   }
 
   return rows;
 }
+
+const defaultDetailHref = (entryId: number) =>
+  `${FINANCE_LIST_PATH}/${entryId}`;
 
 function ClienteVinculoCell({
   e,
@@ -611,11 +676,13 @@ export function EntryRow({
   indented,
   togglePaid,
   remove,
+  detailHref = defaultDetailHref,
 }: {
   e: EntryDTO;
   indented?: boolean;
   togglePaid: (e: EntryDTO) => void;
   remove: (e: EntryDTO) => void;
+  detailHref?: (entryId: number) => string;
 }) {
   const meta = ENTRY_STATUS_META[e.status];
   const isReceita = e.type === "receita";
@@ -671,7 +738,7 @@ export function EntryRow({
       <td className="px-4 py-3">
         <div className="flex items-center justify-end gap-1">
           <Link
-            href={`/painel/financeiro/${e.id}`}
+            href={detailHref(e.id)}
             title="Abrir"
             className="text-gray-400 hover:text-primary p-1"
           >
@@ -717,12 +784,14 @@ function GroupRow({
   expanded,
   loading,
   onToggle,
+  detailHref = defaultDetailHref,
 }: {
   entry: EntryDTO;
   summary: InstallmentGroupSummary | undefined;
   expanded: boolean;
   loading: boolean;
   onToggle: () => void;
+  detailHref?: (entryId: number) => string;
 }) {
   const isReceita = entry.type === "receita";
   const totalCount = summary?.totalCount ?? entry.installmentTotal;
@@ -787,7 +856,7 @@ function GroupRow({
       <td className="px-4 py-3">
         <div className="flex items-center justify-end gap-1">
           <Link
-            href={`/painel/financeiro/${entry.id}`}
+            href={detailHref(entry.id)}
             title="Abrir título"
             className="text-gray-400 hover:text-primary p-1"
           >

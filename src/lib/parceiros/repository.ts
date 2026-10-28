@@ -12,6 +12,7 @@ import {
   resolvePartnerParticipation,
 } from "./defaults";
 import { toDateOnlyInstant } from "@/lib/datas";
+import { PARTNER_HISTORY_LOCKED } from "./history-lock";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import {
   assertProcessTenant,
@@ -40,9 +41,53 @@ export class PartnerError extends Error {
   constructor(
     message: string,
     public status = 400,
+    public payload?: Record<string, unknown>,
   ) {
     super(message);
   }
+}
+
+/** Campos que mudam valores JÁ apurados: a participação não tem snapshot por
+ * parcela (é recalculada com a regra atual) e o tipo decide se o repasse é
+ * despesa ou dedução da receita. */
+const HISTORY_FIELDS = [
+  "participationType",
+  "percentage",
+  "fixedAmount",
+  "includeSuccumbency",
+] as const;
+
+/** Histórico financeiro que a regra deste vínculo já produziu: parcelas de
+ * acordo do processo com baixa (o "apurado") e repasses lançados. */
+async function partnerFinancialHistory(processId: number, partnerId: number) {
+  const [paidInstallments, payouts] = await Promise.all([
+    prisma.agreementInstallment.count({
+      where: {
+        agreement: { processId },
+        financialEntry: { canceledAt: null, paidAt: { not: null } },
+      },
+    }),
+    prisma.financialEntry.count({
+      where: { partnerLawyerId: partnerId, canceledAt: null },
+    }),
+  ]);
+  return { paidInstallments, payouts };
+}
+
+function partnerSnapshot(partner: {
+  lawyerId: number;
+  participationType: string;
+  percentage: Prisma.Decimal | null;
+  fixedAmount: Prisma.Decimal | null;
+  includeSuccumbency: boolean;
+}) {
+  return {
+    lawyerId: partner.lawyerId,
+    participationType: partner.participationType,
+    percentage: decimalToNumberOrNull(partner.percentage),
+    fixedAmount: decimalToNumberOrNull(partner.fixedAmount),
+    includeSuccumbency: partner.includeSuccumbency,
+  };
 }
 
 /* ------------------------------- Lawyer ------------------------------- */
@@ -341,7 +386,33 @@ export async function updatePartnerLawyer(
   });
   if (!existing) throw new PartnerError("Vínculo não encontrado", 404);
 
-  if (input.percentage !== undefined || input.participationType !== undefined) {
+  const { historyRewriteReason, ...changes } = input;
+  // Mudar a regra de um vínculo com histórico reescreve meses já fechados
+  // (receita líquida, parte do parceiro e despesas). Correção legítima — um
+  // percentual digitado errado — passa, mas só com o motivo gravado.
+  // Só conta o que MUDA: a tela reenvia campos iguais aos atuais.
+  const current = partnerSnapshot(existing);
+  const changesHistory = HISTORY_FIELDS.some(
+    (field) =>
+      changes[field] !== undefined && changes[field] !== current[field],
+  );
+  const history = changesHistory
+    ? await partnerFinancialHistory(processId, partnerId)
+    : null;
+  const hasHistory =
+    history !== null && (history.paidInstallments > 0 || history.payouts > 0);
+  if (hasHistory && !historyRewriteReason) {
+    throw new PartnerError(
+      "Este parceiro já tem parcelas recebidas ou repasses neste processo. Mudar o tipo, o percentual, o valor fixo ou a sucumbência altera os valores de meses já fechados. Informe o motivo da correção para continuar.",
+      409,
+      { code: PARTNER_HISTORY_LOCKED, ...history },
+    );
+  }
+
+  if (
+    changes.percentage !== undefined ||
+    changes.participationType !== undefined
+  ) {
     const others = await prisma.processPartnerLawyer.findMany({
       where: { processId, id: { not: partnerId } },
       select: { participationType: true, percentage: true },
@@ -353,9 +424,9 @@ export async function updatePartnerLawyer(
       })),
       {
         participationType:
-          input.participationType ?? existing.participationType,
+          changes.participationType ?? existing.participationType,
         percentage:
-          input.percentage ?? decimalToNumberOrNull(existing.percentage),
+          changes.percentage ?? decimalToNumberOrNull(existing.percentage),
       },
     ]);
     if (percentageError) throw new PartnerError(percentageError);
@@ -364,9 +435,9 @@ export async function updatePartnerLawyer(
   const updated = await prisma.processPartnerLawyer.update({
     where: { id: partnerId },
     data: {
-      ...input,
-      agreementDate: input.agreementDate
-        ? toDateOnlyInstant(input.agreementDate)
+      ...changes,
+      agreementDate: changes.agreementDate
+        ? toDateOnlyInstant(changes.agreementDate)
         : undefined,
     },
     include: partnerInclude,
@@ -379,12 +450,12 @@ export async function updatePartnerLawyer(
       entityType: "ProcessPartnerLawyer",
       entityId: partnerId,
       changes: {
-        before: {
-          participationType: existing.participationType,
-          percentage: decimalToNumberOrNull(existing.percentage),
-          includeSuccumbency: existing.includeSuccumbency,
-        },
-        requested: input,
+        processId,
+        before: current,
+        requested: changes,
+        ...(hasHistory
+          ? { historyRewrite: { reason: historyRewriteReason, ...history } }
+          : {}),
       },
     });
   }
@@ -406,14 +477,27 @@ export async function deletePartnerLawyer(
     where: { id: partnerId, processId },
   });
   if (!existing) throw new PartnerError("Vínculo não encontrado", 404);
+  // Excluir com histórico corrompe meses fechados: a FK dos repasses é
+  // SET NULL (viram despesa operacional comum) e as parcelas já recebidas
+  // deixam de deduzir a parte do parceiro. Sem saída por justificativa —
+  // nenhuma correção legítima precisa apagar o histórico.
+  const history = await partnerFinancialHistory(processId, partnerId);
+  if (history.paidInstallments > 0 || history.payouts > 0) {
+    throw new PartnerError(
+      "Este parceiro não pode ser removido: já há parcelas recebidas ou repasses neste processo, e removê-lo mudaria os valores de meses já fechados. Para corrigir a regra, edite o vínculo informando o motivo.",
+      409,
+      { code: PARTNER_HISTORY_LOCKED, ...history },
+    );
+  }
   await prisma.processPartnerLawyer.delete({ where: { id: partnerId } });
   if (actorId) {
     await recordAudit({
       actorId,
+      tenantId,
       action: "DELETE",
       entityType: "ProcessPartnerLawyer",
       entityId: partnerId,
-      changes: {},
+      changes: { processId, before: partnerSnapshot(existing) },
     });
   }
 }

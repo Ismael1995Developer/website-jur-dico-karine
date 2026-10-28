@@ -31,7 +31,8 @@ import {
   monthsInRentabilidadePeriod,
   type RentabilidadePeriodRange,
 } from "./period";
-import { dateKeyInSaoPaulo } from "@/lib/dashboard/date";
+import { toDateOnlyRange } from "@/lib/dashboard/date";
+import { dateOnlyKey } from "@/lib/datas";
 import type { MarketingChannel } from "@/lib/marketing/channels";
 import { MARKETING_CHANNELS, isPaidChannel } from "@/lib/marketing/channels";
 import {
@@ -59,6 +60,16 @@ import type {
   RevenueSeriesPoint,
   RevenueSplit,
 } from "./types";
+
+/** Período do módulo (meia-noite de SP, certo para `createdAt`/`signedAt`)
+ * aplicado a colunas DATE-ONLY (`paidAt`/`dueDate`): por dia civil, como no
+ * Financeiro e no Dashboard (ver `toDateOnlyRange`). */
+function dateOnlyPeriod(range: { start: Date; end: Date }): {
+  gte: Date;
+  lt: Date;
+} {
+  return toDateOnlyRange({ gte: range.start, lt: range.end });
+}
 
 /* ------------------------------ core helpers ----------------------------- */
 
@@ -244,7 +255,7 @@ async function fetchPeriodEntries(
     category: string | null;
   }[];
 }> {
-  const paidAt = { gte: range.start, lt: range.end };
+  const paidAt = dateOnlyPeriod(range);
   // IMPORTANTE: `process` só entra no `where` quando existe um filtro de
   // NEGÓCIO de processo (área/responsável/processId/clientId) — como é uma
   // relação OPCIONAL (FinancialEntry.processId pode ser null, ex.: despesa
@@ -366,7 +377,7 @@ export async function getProfitabilitySummary(
         agreement: { tenantId },
         financialEntry: {
           canceledAt: null,
-          dueDate: { gte: range.start, lt: range.end },
+          dueDate: dateOnlyPeriod(range),
         },
       },
       select: {
@@ -556,7 +567,7 @@ export async function getRevenueSeries(
   const receitaByMonth = new Map<string, RevenueSplit>();
   for (const entry of receita) {
     if (entry.paidAt == null) continue;
-    const key = dateKeyInSaoPaulo(entry.paidAt).slice(0, 7);
+    const key = (dateOnlyKey(entry.paidAt) ?? "").slice(0, 7);
     const split = splitOfficeRevenue(entry);
     const current = receitaByMonth.get(key) ?? {
       honorarios: 0,
@@ -576,7 +587,7 @@ export async function getRevenueSeries(
   const despesaByMonth = new Map<string, number>();
   for (const entry of despesa) {
     if (entry.paidAt == null) continue;
-    const key = dateKeyInSaoPaulo(entry.paidAt).slice(0, 7);
+    const key = (dateOnlyKey(entry.paidAt) ?? "").slice(0, 7);
     despesaByMonth.set(
       key,
       (despesaByMonth.get(key) ?? 0) + sumExpenseAmount(entry),
@@ -744,7 +755,7 @@ export async function getClientProfitabilityDetail(
         clientId,
         type: "receita",
         canceledAt: null,
-        paidAt: { gte: range.start, lt: range.end },
+        paidAt: dateOnlyPeriod(range),
       },
       select: { ...revenueSelect, description: true },
     }),
@@ -754,7 +765,7 @@ export async function getClientProfitabilityDetail(
         clientId,
         type: "despesa",
         canceledAt: null,
-        paidAt: { gte: range.start, lt: range.end },
+        paidAt: dateOnlyPeriod(range),
         ...nonPartnerPayoutExpenseWhere,
       },
       select: { ...expenseSelect, description: true },
@@ -807,7 +818,7 @@ export async function getClientProfitabilityDetail(
             processId: p.id,
             type: "receita",
             canceledAt: null,
-            paidAt: { gte: range.start, lt: range.end },
+            paidAt: dateOnlyPeriod(range),
           },
           select: revenueSelect,
         }),
@@ -817,7 +828,7 @@ export async function getClientProfitabilityDetail(
             processId: p.id,
             type: "despesa",
             canceledAt: null,
-            paidAt: { gte: range.start, lt: range.end },
+            paidAt: dateOnlyPeriod(range),
             ...nonPartnerPayoutExpenseWhere,
           },
           select: expenseSelect,
@@ -1001,7 +1012,7 @@ export async function getProcessProfitabilityDetail(
         processId,
         type: "receita",
         canceledAt: null,
-        paidAt: { gte: range.start, lt: range.end },
+        paidAt: dateOnlyPeriod(range),
       },
       select: revenueSelect,
     }),
@@ -1011,7 +1022,7 @@ export async function getProcessProfitabilityDetail(
         processId,
         type: "despesa",
         canceledAt: null,
-        paidAt: { gte: range.start, lt: range.end },
+        paidAt: dateOnlyPeriod(range),
         ...nonPartnerPayoutExpenseWhere,
       },
       select: expenseSelect,
@@ -1132,7 +1143,7 @@ export async function getChannelPerformance(
         tenantId,
         type: "receita",
         canceledAt: null,
-        paidAt: { gte: range.start, lt: range.end },
+        paidAt: dateOnlyPeriod(range),
         clientId: { not: null },
       },
       select: revenueSelect,
@@ -1350,7 +1361,7 @@ export async function getMetaCampaignPerformance(
             tenantId,
             type: "receita",
             canceledAt: null,
-            paidAt: { gte: range.start, lt: range.end },
+            paidAt: dateOnlyPeriod(range),
             clientId: { in: clientIds },
           },
           select: revenueSelect,
@@ -1455,7 +1466,7 @@ export async function getLeadSourcePerformance(
       tenantId,
       type: "receita",
       canceledAt: null,
-      paidAt: { gte: range.start, lt: range.end },
+      paidAt: dateOnlyPeriod(range),
       clientId: { not: null },
     },
     select: revenueSelect,

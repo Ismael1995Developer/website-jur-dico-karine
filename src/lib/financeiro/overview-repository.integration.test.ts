@@ -439,6 +439,10 @@ describe.skipIf(!isLocalDb)(
       expect(a.realized).toEqual({
         basis: "paidAt",
         revenue: 3600.1,
+        // Composição do card: 1.000,10 (R1) + 2.000 (R2 bruto do escritório)
+        // + 1.000 (R7); parte do parceiro em R2: 400 → 3.600,10 líquido.
+        grossRevenue: 4000.1,
+        partnerShare: 400,
         // 280 (D1 valor pago) + 100 (recorrente) + 50 + 30 (sem categoria)
         // + 250 (repasse fixo); repasse percentual e cancelada fora
         expenses: 710,
@@ -460,9 +464,11 @@ describe.skipIf(!isLocalDb)(
         asOf: "2026-10-20",
         receivable: 1100.2, // R3 800 + R4 300,20
         overdueReceivable: 300.2, // R4 (vence hoje não conta)
-        // D2 150 + D3 99,90 + recorrente nov/dez 200 + repasses 750 + 100
-        payable: 1299.9,
-        overduePayable: 99.9,
+        // D1 saldo 20 (300 − 280 pagos) + D2 150 + D3 99,90 + recorrente
+        // nov/dez 200 + repasses 750 + 100
+        payable: 1319.9,
+        // D1 (venceu 03/10, saldo 20) + D3 99,90
+        overduePayable: 119.9,
       });
     });
 
@@ -558,17 +564,18 @@ describe.skipIf(!isLocalDb)(
         basis: "dueDate",
         // R1 1.000,10 + R2 1.600 + R3 800 + R4 300,20 + R7 1.000
         revenue: 4700.3,
-        // D1 280 + D2 150 + D3 99,90 + recorrente 100 + 50 + 30 + fixos 250 + 750
-        expenses: 1709.9,
+        // D1 300 (devido; 280 pagos, 20 em aberto) + D2 150 + D3 99,90 +
+        // recorrente 100 + 50 + 30 + fixos 250 + 750
+        expenses: 1729.9,
       });
       expect(a.forecastVsRealized).toEqual({
         revenue: { forecast: 4700.3, realized: 3600.1 },
-        expenses: { forecast: 1709.9, realized: 710 },
+        expenses: { forecast: 1729.9, realized: 710 },
         months: [
           {
             month: "2026-10",
             revenue: { forecast: 4700.3, realized: 3600.1 },
-            expenses: { forecast: 1709.9, realized: 710 },
+            expenses: { forecast: 1729.9, realized: 710 },
           },
         ],
       });
@@ -773,6 +780,8 @@ describe.skipIf(!isLocalDb)(
       expect(empty.realized).toEqual({
         basis: "paidAt",
         revenue: 0,
+        grossRevenue: 0,
+        partnerShare: 0,
         expenses: 0,
         result: 0,
       });

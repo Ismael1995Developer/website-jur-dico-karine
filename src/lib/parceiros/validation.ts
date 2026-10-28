@@ -88,6 +88,14 @@ export const updatePartnerLawyerSchema = z
         .optional(),
     ),
     notes: optionalText(2000),
+    /** Motivo obrigatório para mudar a regra de um vínculo que já tem
+     * parcelas recebidas ou repasses (409 PARTNER_HISTORY_LOCKED). */
+    historyRewriteReason: z
+      .string()
+      .trim()
+      .min(10, "Descreva o motivo da correção (mínimo de 10 caracteres)")
+      .max(500)
+      .optional(),
   })
   .strict();
 
