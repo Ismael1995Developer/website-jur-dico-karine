@@ -59,7 +59,10 @@ jobs:
         image: postgres:16-alpine
         env:
           POSTGRES_USER: ci
-          POSTGRES_PASSWORD: ci
+          # Senha longa e única: o teste do cron confere que ela NÃO aparece
+          # no log — uma senha curta como "ci" casa com "financial" e dá
+          # falso vermelho.
+          POSTGRES_PASSWORD: senha_descartavel_job_ci_9f3k
           POSTGRES_DB: karine_ci_test
         ports:
           - 5432:5432
@@ -72,9 +75,11 @@ jobs:
     env:
       # Banco descartável do job — nome *_test, exigido pelas travas dos
       # testes de integração. DATABASE_URL explícito: sem ele o Prisma
-      # procuraria o .env.
-      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/karine_ci_test?schema=public
-      WORKFLOW_DB_TEST_URL: postgresql://ci:ci@127.0.0.1:5432/karine_ci_test?schema=public
+      # procuraria o .env. `connection_limit=20`: o pool padrão do Prisma
+      # sai dos núcleos da máquina (3 no runner) e os testes de corrida
+      # precisam de ao menos 4 conexões por client (P2024 com 3).
+      DATABASE_URL: postgresql://ci:senha_descartavel_job_ci_9f3k@127.0.0.1:5432/karine_ci_test?schema=public&connection_limit=20
+      WORKFLOW_DB_TEST_URL: postgresql://ci:senha_descartavel_job_ci_9f3k@127.0.0.1:5432/karine_ci_test?schema=public&connection_limit=20
       # Os testes de data afirmam o processo em UTC (como a produção).
       TZ: UTC
 
