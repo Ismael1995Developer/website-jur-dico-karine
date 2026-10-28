@@ -23,6 +23,8 @@ import {
   FinanceOverviewView,
   type OverviewState,
 } from "./FinanceOverviewSection";
+import { forecastResult } from "./OverviewSummary";
+import PanelBreadcrumbs from "@/components/painel/PanelBreadcrumbs";
 
 /** Texto visível (sem tags; NBSP do formatBRL vira espaço comum). */
 const text = (html: string) =>
@@ -233,7 +235,9 @@ describe("cards principais", () => {
     );
     expect(text(negative)).toContain(brl(-500));
     expect(text(negative)).toContain("Despesas maiores que as receitas");
-    expect(negative).toMatch(/text-xl font-bold text-rose-700">-?R\$/);
+    expect(negative).toMatch(
+      /text-xl font-bold tabular-nums text-rose-700">-?R\$/,
+    );
     expect(
       text(
         render(
@@ -512,5 +516,83 @@ describe("estados", () => {
     const html = panel({ status: "ready", overview: fixture() });
     expect(html).toMatch(/<h2[^>]*>Visão geral financeira<\/h2>/);
     expect(text(html)).toContain("Outubro/2026");
+  });
+});
+
+/* ------------------ auditoria do Financeiro: layout (Alternativa A) ------------------ */
+
+describe("auditoria — indicadores, composição e acesso aos registros", () => {
+  const html = renderToStaticMarkup(
+    createElement(FinanceOverviewView, {
+      overview: fixture(),
+      periodKind: "month",
+    }),
+  );
+  const visible = text(html);
+
+  it("4 indicadores principais: receitas, despesas, resultado realizado e previsto", () => {
+    expect(visible).toContain("Receitas realizadas");
+    expect(visible).toContain("Despesas realizadas");
+    expect(visible).toContain("Resultado do mês (caixa)");
+    // Previsto = 4.700,30 a receber − 1.709,90 a pagar (pelo vencimento).
+    expect(visible).toContain(`Resultado previsto ${brl(2990.4)}`);
+    expect(forecastResult(fixture())).toBe(2990.4);
+  });
+
+  it("composição do resultado, sob demanda, com os mesmos números dos cards", () => {
+    expect(html).toContain("<details");
+    expect(visible).toContain("Como o resultado é calculado");
+    expect(visible).toContain(`Honorários recebidos (bruto) ${brl(4500.1)}`);
+    expect(visible).toContain(`(−) Parte dos parceiros ${brl(900)}`);
+    expect(visible).toContain(
+      `(=) Receita líquida do escritório ${brl(3600.1)}`,
+    );
+    expect(visible).toContain(`(=) Resultado (caixa) ${brl(2890.1)}`);
+  });
+
+  it("carteira leva direto aos lançamentos vencidos (sem recorte de mês)", () => {
+    expect(html).toContain(
+      'href="/painel/financeiro?aba=lancamentos&amp;periodo=tudo&amp;type=receita&amp;status=vencido"',
+    );
+    expect(html).toContain(
+      'href="/painel/financeiro?aba=lancamentos&amp;periodo=tudo&amp;type=despesa&amp;status=vencido"',
+    );
+    expect(visible).toContain("Resultado acumulado registrado");
+  });
+
+  it("sem vencidos, o link vai para a carteira em aberto", () => {
+    const calm = renderToStaticMarkup(
+      createElement(FinanceOverviewView, {
+        overview: fixture({
+          portfolio: {
+            asOf: "2026-10-20",
+            receivable: 500,
+            overdueReceivable: 0,
+            payable: 0,
+            overduePayable: 0,
+          },
+        }),
+        periodKind: "month",
+      }),
+    );
+    expect(text(calm)).toContain("Ver contas a receber");
+    expect(text(calm)).toContain("Nada vencido");
+  });
+});
+
+describe("auditoria — trilha de navegação do painel", () => {
+  it("níveis anteriores são links; o atual é marcado com aria-current", () => {
+    const html = renderToStaticMarkup(
+      createElement(PanelBreadcrumbs, {
+        items: [
+          { label: "Início", href: "/painel" },
+          { label: "Financeiro", href: "/painel/financeiro?periodo=2026-09" },
+          { label: "Lançamentos" },
+        ],
+      }),
+    );
+    expect(html).toContain('aria-label="Trilha de navegação"');
+    expect(html).toContain('href="/painel/financeiro?periodo=2026-09"');
+    expect(html).toMatch(/aria-current="page"[^>]*>Lançamentos</);
   });
 });

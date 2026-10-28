@@ -13,7 +13,11 @@ import type { OverviewPeriodKind } from "@/lib/financeiro/overview-presentation"
 import CashFlowChart from "./CashFlowChart";
 import ExpenseCategoryBars from "./ExpenseCategoryBars";
 import ForecastVsRealized from "./ForecastVsRealized";
-import { OverviewCards, PortfolioCards } from "./OverviewSummary";
+import {
+  OverviewCards,
+  PortfolioCards,
+  ResultComposition,
+} from "./OverviewSummary";
 import PartnersOverview from "./PartnersOverview";
 
 /** A Visão Geral com os dados prontos da API (F4A) — só apresenta. */
@@ -27,6 +31,7 @@ export function FinanceOverviewView({
   return (
     <div className="space-y-4">
       <OverviewCards overview={overview} periodKind={periodKind} />
+      <ResultComposition overview={overview} />
       <PortfolioCards overview={overview} />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
         <div className="min-w-0 xl:col-span-3">

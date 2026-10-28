@@ -4,6 +4,9 @@
  * caixa-alta cinza, valor em negrito). Nada de segunda linguagem visual.
  */
 
+import Link from "next/link";
+import { ChevronRight, type LucideIcon } from "lucide-react";
+
 /** Cores das séries — paleta já validada do sistema (dashboard/RevenueChart,
  * skill dataviz: `validate_palette.js` passa em todos os checks). */
 export const SERIES_COLORS = {
@@ -66,20 +69,40 @@ export function MetricCard({
   label,
   value,
   valueClassName = "text-gray-900",
+  icon: Icon,
+  action,
   children,
 }: {
   label: string;
   value: string;
   valueClassName?: string;
+  /** Ícone do indicador (decorativo — o rótulo é o texto). */
+  icon?: LucideIcon;
+  /** Acesso ao detalhamento: os registros que compõem o número. */
+  action?: { href: string; label: string };
   children?: React.ReactNode;
 }) {
   return (
-    <div className="min-w-0 rounded-xl border border-gray-200 bg-white p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+    <div className="flex min-w-0 flex-col rounded-xl border border-gray-200 bg-white p-4">
+      <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-gray-600">
+        {Icon && (
+          <Icon className="h-4 w-4 shrink-0 text-gray-500" aria-hidden />
+        )}
         {label}
       </p>
-      <p className={`mt-1 text-xl font-bold ${valueClassName}`}>{value}</p>
+      <p className={`mt-1 text-xl font-bold tabular-nums ${valueClassName}`}>
+        {value}
+      </p>
       {children && <div className="mt-1 space-y-1 text-xs">{children}</div>}
+      {action && (
+        <Link
+          href={action.href}
+          className="mt-auto inline-flex items-center gap-0.5 self-start rounded pt-2 text-xs font-medium text-brand-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          {action.label}
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+        </Link>
+      )}
     </div>
   );
 }
