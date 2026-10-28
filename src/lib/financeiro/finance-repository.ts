@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { parseBrazilDate } from "@/lib/acordos/status";
-import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
+import { decimalToNumber, decimalToNumberOrNull, sumMoney } from "@/lib/money";
 import { dateOnlyRange } from "@/lib/datas";
 import type { FinancialEntry, Prisma, PrismaClient } from "@prisma/client";
 import {
@@ -23,10 +23,10 @@ import {
   officeNetRevenueOpenAmount,
   officeNetRevenuePaidAmount,
   officeRevenueAmount,
+  officeRevenuePaidAmount,
   officeRevenueRelation,
-  openFraction,
-  paidFraction,
   partnerShareAmount,
+  partnerSharePaidAmount,
   PERCENTAGE_PARTICIPATION_TYPES,
 } from "./office-revenue";
 import {
@@ -173,6 +173,8 @@ const expenseAmountsSelect = {
   paidAmount: true,
 } satisfies Prisma.FinancialEntrySelect;
 
+const roundCents = (value: number) => Math.round(value * 100) / 100;
+
 const isPercentagePayout = (entry: {
   partnerLawyer: { participationType: string } | null;
 }) =>
@@ -236,32 +238,23 @@ export async function computeSummary(
     }),
     computePeriodSummary(base, from, to, now),
   ]);
-  const recebido = receitasPagas.reduce(
-    (sum, entry) => sum + officeNetRevenuePaidAmount(entry),
-    0,
+  // Somas em centavos, arredondando por lançamento (sumMoney) — a mesma
+  // regra da Visão Geral, para os números das duas seções baterem.
+  const recebido = sumMoney(receitasPagas, officeNetRevenuePaidAmount);
+  const aReceber = sumMoney(receitasAbertas, officeNetRevenueOpenAmount);
+  const aPagar = sumMoney(despesasAbertas, remainingAmount);
+  const aPagarRepasses = sumMoney(
+    despesasAbertas.filter(isPercentagePayout),
+    remainingAmount,
   );
-  const aReceber = receitasAbertas.reduce(
-    (sum, entry) => sum + officeNetRevenueOpenAmount(entry),
-    0,
-  );
-  let aPagar = 0;
-  let aPagarRepasses = 0;
-  for (const entry of despesasAbertas) {
-    const open = remainingAmount(entry);
-    aPagar += open;
-    if (isPercentagePayout(entry)) aPagarRepasses += open;
-  }
-  const pago = despesasPagas.reduce(
-    (sum, entry) => sum + expensePaidAmount(entry),
-    0,
-  );
+  const pago = sumMoney(despesasPagas, expensePaidAmount);
   return {
     aReceber,
     recebido,
     aPagar,
     aPagarRepasses,
     pago,
-    saldo: recebido - pago,
+    saldo: roundCents(recebido - pago),
     periodo,
   };
 }
@@ -344,38 +337,55 @@ async function computePeriodSummary(
     to: to ?? null,
   };
 
+  // Acumula em CENTAVOS, arredondando cada lançamento (como sumMoney).
+  const cents = (value: number) => Math.round(value * 100);
+  const acc = {
+    bruto: 0,
+    parceiros: 0,
+    previsto: 0,
+    recebido: 0,
+    brutoRecebido: 0,
+    parceirosRecebido: 0,
+    aReceber: 0,
+    atrasado: 0,
+    despesas: 0,
+    despesasPagas: 0,
+    despesasAPagar: 0,
+    despesasFuturas: 0,
+  };
   for (const entry of receitas) {
     const bruto = officeRevenueAmount(entry);
     const parceiros = partnerShareAmount(entry);
-    const liquido = Math.max(0, bruto - parceiros);
-    result.bruto += bruto;
-    result.parceiros += parceiros;
-    result.previsto += liquido;
-    // Parcial: a fração paga é recebido; o saldo segue a receber/atrasado
-    // (mantém previsto = recebido + aReceber + atrasado).
-    const paid = entry.paidAt ? Math.min(1, paidFraction(entry)) : 0;
-    if (paid > 0) {
-      result.recebido += liquido * paid;
-      result.brutoRecebido += bruto * paid;
-      result.parceirosRecebido += parceiros * paid;
+    acc.bruto += cents(bruto);
+    acc.parceiros += cents(parceiros);
+    acc.previsto += cents(Math.max(0, bruto - parceiros));
+    // Recebido pelas MESMAS funções da Visão Geral (office-revenue): parcial
+    // na proporção paga; receita comum paga a maior (juros, multa) conta o
+    // valor efetivamente recebido. O saldo segue a receber/atrasado.
+    if (entry.paidAt) {
+      acc.recebido += cents(officeNetRevenuePaidAmount(entry));
+      acc.brutoRecebido += cents(officeRevenuePaidAmount(entry));
+      acc.parceirosRecebido += cents(partnerSharePaidAmount(entry));
     }
-    const open = liquido * openFraction(entry);
+    const open = cents(officeNetRevenueOpenAmount(entry));
     if (open <= 0) continue;
-    if (entry.dueDate.getTime() < overdueLimit.getTime())
-      result.atrasado += open;
-    else result.aReceber += open;
+    if (entry.dueDate.getTime() < overdueLimit.getTime()) acc.atrasado += open;
+    else acc.aReceber += open;
   }
 
   for (const entry of despesas) {
-    const paid = entry.paidAt ? expensePaidAmount(entry) : 0;
-    const open = remainingAmount(entry);
-    result.despesasPagas += paid;
-    result.despesasAPagar += open;
-    result.despesas += paid + open;
+    const paid = entry.paidAt ? cents(expensePaidAmount(entry)) : 0;
+    const open = cents(remainingAmount(entry));
+    acc.despesasPagas += paid;
+    acc.despesasAPagar += open;
+    acc.despesas += paid + open;
   }
-  for (const entry of futuras) result.despesasFuturas += remainingAmount(entry);
+  for (const entry of futuras)
+    acc.despesasFuturas += cents(remainingAmount(entry));
 
-  result.saldo = result.recebido - result.despesasPagas;
+  for (const key of Object.keys(acc) as (keyof typeof acc)[])
+    result[key] = acc[key] / 100;
+  result.saldo = (acc.recebido - acc.despesasPagas) / 100;
   return result;
 }
 

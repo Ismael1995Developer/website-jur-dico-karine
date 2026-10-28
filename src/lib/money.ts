@@ -46,3 +46,21 @@ export function decimalToNumberOrNull(
   if (value == null) return null;
   return typeof value === "number" ? value : value.toNumber();
 }
+
+/**
+ * Soma valores em reais arredondando CADA parcela ao centavo (meio centavo
+ * para cima) e somando em centavos inteiros: 0,10 + 0,20 = 0,30. É a regra da
+ * Visão Geral do Financeiro (financeiro/overview.ts) — todo agregador de
+ * dinheiro usa esta função para as telas não divergirem em centavos (a
+ * participação percentual de parceiro gera fração de centavo por lançamento).
+ */
+export function sumMoney<T>(
+  items: readonly T[],
+  amountOf: (item: T) => number,
+): number {
+  const cents = items.reduce(
+    (sum, item) => sum + Math.round(amountOf(item) * 100),
+    0,
+  );
+  return cents / 100;
+}

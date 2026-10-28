@@ -3,6 +3,7 @@ import {
   addDays,
   dashboardPeriods,
   dateKeyInSaoPaulo,
+  toDateOnlyRange,
   daysBetween,
   saoPauloDateRange,
   startOfToday,
@@ -50,5 +51,21 @@ describe("operações de dia", () => {
     const b = new Date("2026-06-25T03:00:00.000Z");
     expect(daysBetween(a, b)).toBe(7);
     expect(daysBetween(b, a)).toBe(-7);
+  });
+});
+
+describe("toDateOnlyRange", () => {
+  it("leva a faixa de meia-noite de SP para meia-noite UTC dos mesmos dias", () => {
+    const range = toDateOnlyRange({
+      gte: new Date("2026-10-01T03:00:00.000Z"),
+      lt: new Date("2026-11-01T03:00:00.000Z"),
+    });
+    expect(range).toEqual({
+      gte: new Date("2026-10-01T00:00:00.000Z"),
+      lt: new Date("2026-11-01T00:00:00.000Z"),
+    });
+    // Legado date-only gravado à 00:00Z do dia 1º fica em outubro.
+    const legacy = new Date("2026-10-01T00:00:00.000Z");
+    expect(legacy >= range.gte && legacy < range.lt).toBe(true);
   });
 });

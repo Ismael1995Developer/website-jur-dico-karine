@@ -14,6 +14,11 @@ interface ConfirmDialogProps {
   cancelText?: string;
   variant?: "danger" | "warning" | "info";
   loading?: boolean;
+  /** Conteúdo extra abaixo da mensagem — ex.: o campo de motivo de uma ação
+   * que exige justificativa. */
+  children?: React.ReactNode;
+  /** Trava o botão de confirmar (ex.: motivo ainda não preenchido). */
+  confirmDisabled?: boolean;
 }
 
 export function ConfirmDialog({
@@ -26,6 +31,8 @@ export function ConfirmDialog({
   cancelText = "Cancelar",
   variant = "danger",
   loading = false,
+  children,
+  confirmDisabled = false,
 }: ConfirmDialogProps) {
   const titleId = React.useId();
   const messageId = React.useId();
@@ -117,6 +124,7 @@ export function ConfirmDialog({
                   >
                     {message}
                   </p>
+                  {children}
                 </div>
               </div>
             </div>
@@ -126,7 +134,7 @@ export function ConfirmDialog({
               variant={styles.button}
               onClick={onConfirm}
               loading={loading}
-              disabled={loading}
+              disabled={loading || confirmDisabled}
               className="w-full sm:ml-3 sm:w-auto"
             >
               {confirmText}

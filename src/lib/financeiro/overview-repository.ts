@@ -33,7 +33,7 @@ import {
   startOfDateOnlyDay,
 } from "@/lib/datas";
 import type { DbClient } from "@/lib/db-transaction";
-import { decimalToNumberOrNull } from "@/lib/money";
+import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import { overdueDueDateLimit, remainingAmount } from "./entry-status";
 import { FinanceError } from "./finance-repository";
 import {
@@ -212,7 +212,7 @@ export async function getFinanceOverview(
         dueDate: periodRange,
         ...nonPartnerPayoutExpenseWhere,
       },
-      select: { amount: true, paidAmount: true, dueDate: true },
+      select: { amount: true, dueDate: true },
     }),
     db.processPartnerLawyer.findMany({
       where: { process: { tenantId } },
@@ -277,11 +277,14 @@ export async function getFinanceOverview(
       toCents(officeNetRevenueAmount(row)),
     );
   }
+  // Previsto é o valor DEVIDO (como na receita): uma despesa paga em parte
+  // continua prevista pelo total — o pago vai para o realizado e o saldo
+  // para o "a pagar". Usar o valor pago aqui encolhia o previsto.
   const forecastExpensesByMonth = new CentsByKey<string>();
   for (const row of dueExpenses) {
     forecastExpensesByMonth.add(
       monthOf(dayOf(row.dueDate)),
-      toCents(expensePaidAmount(row)),
+      toCents(decimalToNumber(row.amount)),
     );
   }
   const forecastRevenue = periodMonths.reduce(

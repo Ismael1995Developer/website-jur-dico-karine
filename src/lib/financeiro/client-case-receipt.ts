@@ -106,9 +106,12 @@ export interface ClientFinancialSummary {
  * processo também existe (Épico 07.2 / Cenário A). */
 export async function getClientFinancialSummary(
   clientId: number,
+  tenantId: string,
 ): Promise<ClientFinancialSummary> {
+  // O recebimento não tem tenantId próprio: o isolamento vem do cliente.
+  // Cliente de outro escritório devolve lista vazia, nunca os dados dele.
   const rows = await prisma.clientCaseReceipt.findMany({
-    where: { clientId },
+    where: { clientId, client: { tenantId } },
     include: {
       process: { select: { processNumber: true } },
       agreementInstallment: {

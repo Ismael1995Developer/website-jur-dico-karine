@@ -12,8 +12,10 @@ import type {
   PartnerFinancialSummary,
   ProcessPartnerLawyerDTO,
 } from "@/lib/parceiros/types";
+import { PARTNER_HISTORY_LOCKED } from "@/lib/parceiros/history-lock";
 import { PARTICIPATION_LABELS } from "@/lib/parceiros/labels";
 import { BrDateInput } from "@/components/ui/BrDateInput";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 const inputClass =
   "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -79,6 +81,18 @@ export default function ProcessoParceiros({
   );
   const [payoutAmount, setPayoutAmount] = useState(0);
   const [payoutDate, setPayoutDate] = useState("");
+  /** Erro de editar/remover/repassar, mostrado no topo do card. */
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<ProcessPartnerLawyerDTO | null>(
+    null,
+  );
+  /** Edição bloqueada pelo histórico (409): pede o motivo e reenvia. */
+  const [historyEdit, setHistoryEdit] = useState<{
+    partner: ProcessPartnerLawyerDTO;
+    message: string;
+    body: Record<string, unknown>;
+  } | null>(null);
+  const [historyReason, setHistoryReason] = useState("");
 
   function load() {
     fetch(`/api/painel/processos/${processId}/parceiros`)
@@ -112,33 +126,52 @@ export default function ProcessoParceiros({
     setEditIncludeSuccumbency(partner.includeSuccumbency);
   }
 
-  async function saveEdit(partner: ProcessPartnerLawyerDTO) {
+  async function sendEdit(
+    partner: ProcessPartnerLawyerDTO,
+    body: Record<string, unknown>,
+  ) {
     setBusy(true);
+    setActionError(null);
     try {
       const res = await fetch(
         `/api/painel/processos/${processId}/parceiros/${partner.id}`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            ...(partner.participationType !== "fixo" && editPercentage
-              ? { percentage: Number(editPercentage) }
-              : {}),
-            includeSuccumbency: editIncludeSuccumbency,
-          }),
+          body: JSON.stringify(body),
         },
       );
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Não foi possível salvar");
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.code === PARTNER_HISTORY_LOCKED) {
+        setHistoryReason("");
+        setHistoryEdit({ partner, message: data.error, body });
+        return;
       }
+      if (!res.ok) throw new Error(data.error || "Não foi possível salvar");
+      setHistoryEdit(null);
       setEditingId(null);
       load();
     } catch (cause) {
-      alert(cause instanceof Error ? cause.message : "Erro ao salvar");
+      setActionError(cause instanceof Error ? cause.message : "Erro ao salvar");
     } finally {
       setBusy(false);
     }
+  }
+
+  function saveEdit(partner: ProcessPartnerLawyerDTO) {
+    // Só o que mudou: campo igual ao atual não conta como correção.
+    const percentageValue =
+      partner.participationType !== "fixo" && editPercentage
+        ? Number(editPercentage)
+        : null;
+    void sendEdit(partner, {
+      ...(percentageValue !== null && percentageValue !== partner.percentage
+        ? { percentage: percentageValue }
+        : {}),
+      ...(editIncludeSuccumbency !== partner.includeSuccumbency
+        ? { includeSuccumbency: editIncludeSuccumbency }
+        : {}),
+    });
   }
 
   async function add() {
@@ -178,13 +211,28 @@ export default function ProcessoParceiros({
     }
   }
 
-  async function remove(partner: ProcessPartnerLawyerDTO) {
-    if (!confirm(`Remover ${partner.lawyerName} deste processo?`)) return;
-    const res = await fetch(
-      `/api/painel/processos/${processId}/parceiros/${partner.id}`,
-      { method: "DELETE" },
-    );
-    if (res.ok) load();
+  async function confirmRemove() {
+    if (!removing) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      const res = await fetch(
+        `/api/painel/processos/${processId}/parceiros/${removing.id}`,
+        { method: "DELETE" },
+      );
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Não foi possível remover o parceiro");
+      }
+      load();
+    } catch (cause) {
+      setActionError(
+        cause instanceof Error ? cause.message : "Erro ao remover",
+      );
+    } finally {
+      setRemoving(null);
+      setBusy(false);
+    }
   }
 
   function openPayout(partner: ProcessPartnerLawyerDTO) {
@@ -212,7 +260,10 @@ export default function ProcessoParceiros({
       setPayoutFor(null);
       load();
     } catch (cause) {
-      alert(cause instanceof Error ? cause.message : "Erro ao criar repasse");
+      setPayoutFor(null);
+      setActionError(
+        cause instanceof Error ? cause.message : "Erro ao criar repasse",
+      );
     } finally {
       setBusy(false);
     }
@@ -231,6 +282,65 @@ export default function ProcessoParceiros({
           <Plus className="h-4 w-4" /> Adicionar parceiro
         </button>
       </div>
+
+      {actionError && (
+        <p
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+        >
+          {actionError}
+        </p>
+      )}
+
+      <ConfirmDialog
+        isOpen={removing !== null}
+        onClose={() => setRemoving(null)}
+        onConfirm={confirmRemove}
+        loading={busy}
+        title="Remover parceiro do processo"
+        message={`Remover ${removing?.lawyerName ?? "este parceiro"} deste processo? Só é possível enquanto não houver parcelas recebidas nem repasses — depois disso, os meses já fechados dependem deste vínculo.`}
+        confirmText="Remover"
+      />
+
+      <ConfirmDialog
+        isOpen={historyEdit !== null}
+        onClose={() => setHistoryEdit(null)}
+        onConfirm={() =>
+          historyEdit &&
+          void sendEdit(historyEdit.partner, {
+            ...historyEdit.body,
+            historyRewriteReason: historyReason.trim(),
+          })
+        }
+        loading={busy}
+        variant="warning"
+        title="Correção que altera meses fechados"
+        message={historyEdit?.message ?? ""}
+        confirmText="Salvar correção"
+        confirmDisabled={historyReason.trim().length < 10}
+      >
+        <label className="mt-3 block text-left text-sm">
+          <span className="font-medium text-gray-800">
+            Motivo da correção{" "}
+            <span className="font-normal text-gray-500">
+              (obrigatório, fica no histórico)
+            </span>
+          </span>
+          <textarea
+            value={historyReason}
+            onChange={(event) => setHistoryReason(event.target.value)}
+            rows={3}
+            maxLength={500}
+            className={`${inputClass} mt-1`}
+            placeholder="Ex.: percentual cadastrado errado; o contrato com o parceiro prevê 40%."
+          />
+          <span className="mt-1 block text-xs text-gray-500">
+            {historyReason.trim().length < 10
+              ? `Mínimo de 10 caracteres (${historyReason.trim().length}/10).`
+              : "Pronto para salvar."}
+          </span>
+        </label>
+      </ConfirmDialog>
 
       {summary && (
         <div className="space-y-2 rounded-lg bg-gray-50 p-3 text-xs">
@@ -431,11 +541,13 @@ export default function ProcessoParceiros({
                 )}
               </div>
               <button
+                type="button"
                 onClick={() => startEdit(partner)}
                 title="Editar percentual e sucumbência"
-                className="shrink-0 text-gray-300 hover:text-primary"
+                aria-label={`Editar percentual e sucumbência de ${partner.lawyerName}`}
+                className="shrink-0 rounded p-1 text-gray-500 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
-                <Pencil className="h-4 w-4" />
+                <Pencil className="h-4 w-4" aria-hidden />
               </button>
               <button
                 onClick={() => openPayout(partner)}
@@ -445,11 +557,13 @@ export default function ProcessoParceiros({
                 <HandCoins className="h-3.5 w-3.5" /> Repasse
               </button>
               <button
-                onClick={() => remove(partner)}
+                type="button"
+                onClick={() => setRemoving(partner)}
                 title="Remover"
-                className="shrink-0 text-gray-300 hover:text-danger"
+                aria-label={`Remover ${partner.lawyerName} deste processo`}
+                className="shrink-0 rounded p-1 text-gray-500 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-4 w-4" aria-hidden />
               </button>
             </li>
           ))}

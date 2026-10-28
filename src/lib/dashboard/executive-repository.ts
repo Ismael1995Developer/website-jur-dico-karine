@@ -29,8 +29,10 @@
 
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
-import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
+import { sumMoney } from "@/lib/money";
+import { dateOnlyKey } from "@/lib/datas";
 import {
+  expensePaidAmount,
   nonPartnerPayoutExpenseWhere,
   officeNetRevenueAmount,
   officeNetRevenueOpenAmount,
@@ -44,7 +46,7 @@ import {
   sumOpenBalance,
 } from "@/lib/financeiro/payment-where";
 import { overdueDueDateLimit } from "@/lib/financeiro/entry-status";
-import { dateKeyInSaoPaulo } from "./date";
+import { dateKeyInSaoPaulo, toDateOnlyRange } from "./date";
 import {
   monthsInPeriod,
   resolveDashboardPeriod,
@@ -87,7 +89,7 @@ async function sumPaidReceita(
     },
     select: { amount: true, paidAmount: true, ...officeRevenueRelation },
   });
-  return rows.reduce((sum, row) => sum + officeNetRevenuePaidAmount(row), 0);
+  return sumMoney(rows, officeNetRevenuePaidAmount);
 }
 
 async function sumPaidDespesa(
@@ -105,20 +107,19 @@ async function sumPaidDespesa(
     },
     select: { amount: true, paidAmount: true },
   });
-  return rows.reduce(
-    (sum, row) =>
-      sum +
-      (decimalToNumberOrNull(row.paidAmount) ?? decimalToNumber(row.amount)),
-    0,
-  );
+  return sumMoney(rows, expensePaidAmount);
 }
 
 export async function computeExecutiveFinance(
   range: DashboardPeriodRange,
   tenantId: string,
 ): Promise<ExecutiveFinance> {
-  const currentPaid = { gte: range.start, lt: range.end };
-  const previousPaid = { gte: range.previousStart, lt: range.previousEnd };
+  // `paidAt`/`dueDate` são date-only: o mesmo período por dia civil.
+  const currentPaid = toDateOnlyRange({ gte: range.start, lt: range.end });
+  const previousPaid = toDateOnlyRange({
+    gte: range.previousStart,
+    lt: range.previousEnd,
+  });
 
   const [
     receita,
@@ -176,7 +177,7 @@ export async function computeExecutiveFinance(
         tenantId,
         type: "receita",
         canceledAt: null,
-        dueDate: { gte: range.start, lt: range.end },
+        dueDate: currentPaid,
       },
       select: {
         amount: true,
@@ -188,27 +189,20 @@ export async function computeExecutiveFinance(
     }),
   ]);
 
-  const aReceber = receitasAbertas.reduce(
-    (sum, entry) => sum + officeNetRevenueOpenAmount(entry),
-    0,
-  );
-  const vencido = vencidas.reduce(
-    (sum, entry) => sum + officeNetRevenueOpenAmount(entry),
-    0,
-  );
-  const lucro = receita - despesas;
+  const aReceber = sumMoney(receitasAbertas, officeNetRevenueOpenAmount);
+  const vencido = sumMoney(vencidas, officeNetRevenueOpenAmount);
+  const lucro = Math.round((receita - despesas) * 100) / 100;
 
-  let previsto = 0;
-  let previstoAReceber = 0;
-  let brutoPrevisto = 0;
-  let participacaoParceiros = 0;
-  for (const entry of previstasNoPeriodo) {
-    const liquido = officeNetRevenueAmount(entry);
-    previsto += liquido;
-    brutoPrevisto += officeRevenueAmount(entry);
-    participacaoParceiros += partnerShareAmount(entry);
-    previstoAReceber += officeNetRevenueOpenAmount(entry);
-  }
+  const previsto = sumMoney(previstasNoPeriodo, officeNetRevenueAmount);
+  const previstoAReceber = sumMoney(
+    previstasNoPeriodo,
+    officeNetRevenueOpenAmount,
+  );
+  const brutoPrevisto = sumMoney(previstasNoPeriodo, officeRevenueAmount);
+  const participacaoParceiros = sumMoney(
+    previstasNoPeriodo,
+    partnerShareAmount,
+  );
 
   return {
     receita,
@@ -366,7 +360,7 @@ async function fetchFinancePointsForMonths(
   months: { year: number; month: number }[],
   tenantId: string,
 ): Promise<MonthlyFinancePoint[]> {
-  const bounds = seriesBounds(months);
+  const bounds = toDateOnlyRange(seriesBounds(months));
   const [receitaRows, despesaRows] = await Promise.all([
     prisma.financialEntry.findMany({
       where: { tenantId, type: "receita", canceledAt: null, paidAt: bounds },
@@ -389,27 +383,36 @@ async function fetchFinancePointsForMonths(
     }),
   ]);
 
+  // Mês pelo DIA CIVIL da baixa (date-only), somado em centavos.
   const receitaByMonth = new Map<string, number>();
   for (const row of receitaRows) {
-    const key = dateKeyInSaoPaulo(row.paidAt!).slice(0, 7);
+    const key = (dateOnlyKey(row.paidAt!) ?? "").slice(0, 7);
     receitaByMonth.set(
       key,
-      (receitaByMonth.get(key) ?? 0) + officeNetRevenuePaidAmount(row),
+      (receitaByMonth.get(key) ?? 0) +
+        Math.round(officeNetRevenuePaidAmount(row) * 100),
     );
   }
   const despesaByMonth = new Map<string, number>();
   for (const row of despesaRows) {
-    const key = dateKeyInSaoPaulo(row.paidAt!).slice(0, 7);
-    const amount =
-      decimalToNumberOrNull(row.paidAmount) ?? decimalToNumber(row.amount);
-    despesaByMonth.set(key, (despesaByMonth.get(key) ?? 0) + amount);
+    const key = (dateOnlyKey(row.paidAt!) ?? "").slice(0, 7);
+    despesaByMonth.set(
+      key,
+      (despesaByMonth.get(key) ?? 0) + Math.round(expensePaidAmount(row) * 100),
+    );
   }
 
   return months.map(({ year, month }) => {
     const key = monthKey(year, month);
     const receita = receitaByMonth.get(key) ?? 0;
     const despesas = despesaByMonth.get(key) ?? 0;
-    return { year, month, receita, despesas, saldo: receita - despesas };
+    return {
+      year,
+      month,
+      receita: receita / 100,
+      despesas: despesas / 100,
+      saldo: (receita - despesas) / 100,
+    };
   });
 }
 
