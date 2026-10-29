@@ -46,6 +46,7 @@ import {
   getEntry,
 } from "./finance-repository";
 import type { EntryCreateInput } from "./validation";
+import { recordAudit } from "@/lib/audit";
 
 const TENANT = "karine";
 
@@ -510,9 +511,41 @@ describe("deleteEntry — BUG-006 (nunca apaga lançamento pago, mesmo sob corri
         tenantId: TENANT,
         paidAt: null,
         recurrenceId: null,
-        canceledPaidAt: null,
       },
     });
+  });
+
+  it("exclui cancelado que tinha baixa — a baixa preservada vai para o AuditLog", async () => {
+    const canceledAt = new Date("2026-10-20T12:00:00Z");
+    const canceledPaidAt = new Date("2026-10-10T12:00:00Z");
+    financialEntry.findFirst.mockResolvedValueOnce({
+      id: 1,
+      clientId: null,
+      amount: 1,
+      paidAt: null,
+      canceledAt,
+      canceledPaidAt,
+      canceledPaidAmount: 1,
+      agreementInstallment: null,
+      recurrenceId: null,
+    });
+    financialEntry.deleteMany.mockResolvedValueOnce({ count: 1 });
+
+    await expect(deleteEntry(1, TENANT, 9)).resolves.toBeUndefined();
+    expect(financialEntry.deleteMany).toHaveBeenCalledWith({
+      where: { id: 1, tenantId: TENANT, paidAt: null, recurrenceId: null },
+    });
+    expect(recordAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "DELETE",
+        changes: expect.objectContaining({
+          canceledAt: canceledAt.toISOString(),
+          canceledPaidAt: canceledPaidAt.toISOString(),
+          canceledPaidAmount: 1,
+        }),
+      }),
+      expect.anything(),
+    );
   });
 
   it("F2: ocorrência de despesa recorrente não é excluída — orienta cancelar", async () => {
