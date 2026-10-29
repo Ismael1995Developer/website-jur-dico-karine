@@ -114,8 +114,11 @@ async function main() {
   let optCreated = 0;
   let optRelabeled = 0;
   for (const o of sysOptions) {
-    const existing = await prisma.systemOption.findUnique({
-      where: { kind_value: { kind: o.kind, value: o.value } },
+    // `@@unique([kind, value])` virou `[tenantId, kind, value]` (LegisPro
+    // Fase 1.1) — a chave `kind_value` não existe mais no client. Mesmo padrão
+    // de options-repository.ts: `findFirst` por (kind, value).
+    const existing = await prisma.systemOption.findFirst({
+      where: { kind: o.kind, value: o.value },
     });
     if (!existing) {
       await prisma.systemOption.create({
