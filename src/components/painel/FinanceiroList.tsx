@@ -30,11 +30,12 @@ import type {
 import { Button } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/Select";
 import RentabilidadeHome from "@/components/painel/rentabilidade/RentabilidadeHome";
-import PeriodFilter, {
+import PeriodFilter from "@/components/painel/PeriodFilter";
+import {
   periodLabel,
   periodRange,
   type PeriodFilterState,
-} from "@/components/painel/PeriodFilter";
+} from "@/lib/financeiro/period-filter";
 import PanelBreadcrumbs from "@/components/painel/PanelBreadcrumbs";
 import {
   FINANCE_LIST_PATH,
