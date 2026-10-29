@@ -9,7 +9,7 @@ import RentabilidadeFilterBar, {
   rentabilidadeFiltersToQuery,
   type RentabilidadeFilterState,
 } from "./RentabilidadeFilterBar";
-import type { PeriodFilterState } from "@/components/painel/PeriodFilter";
+import type { PeriodFilterState } from "@/lib/financeiro/period-filter";
 import VisaoGeralTab from "./VisaoGeralTab";
 import ClientesTab from "./ClientesTab";
 import ProcessosTab from "./ProcessosTab";

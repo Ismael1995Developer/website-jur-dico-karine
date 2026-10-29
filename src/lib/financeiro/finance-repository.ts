@@ -993,8 +993,9 @@ export async function deleteEntry(
     throw new FinanceError(RECURRENCE_MESSAGES.occurrenceDelete, 409);
   // Checagem rápida (UX) para o caso comum — não é a garantia real: a baixa
   // pode acontecer DEPOIS desta leitura e ANTES do delete abaixo (BUG-006).
-  // Cancelado que tinha baixa (preservada) também é histórico de pagamento.
-  if (entry.paidAt || entry.canceledPaidAt)
+  // Cancelado pode ser excluído mesmo que tivesse baixa: o cancelamento já
+  // tirou o valor de todo agregado e a baixa preservada vai para o AuditLog.
+  if (entry.paidAt)
     throw new FinanceError(
       'Este lançamento já foi recebido/pago — use "Cancelar" para preservar o histórico, em vez de excluir.',
       409,
@@ -1010,6 +1011,9 @@ export async function deleteEntry(
           changes: {
             clientId: entry.clientId,
             amount: decimalToNumber(entry.amount),
+            canceledAt: entry.canceledAt?.toISOString() ?? null,
+            canceledPaidAt: entry.canceledPaidAt?.toISOString() ?? null,
+            canceledPaidAmount: decimalToNumberOrNull(entry.canceledPaidAmount),
           },
         },
         tx,
@@ -1021,12 +1025,13 @@ export async function deleteEntry(
     // casa nenhuma linha (Postgres avalia a condição atomicamente, como
     // parte do próprio DELETE) e o registro pago é preservado — a
     // transação inteira desfaz o que já tiver sido feito (audit incluído).
+    // Reabrir um cancelado em paralelo devolve a baixa a `paidAt` — o mesmo
+    // WHERE também o protege.
     const { count } = await tx.financialEntry.deleteMany({
       where: {
         id,
         tenantId,
         paidAt: null,
-        canceledPaidAt: null,
         recurrenceId: null,
       },
     });
@@ -1067,7 +1072,7 @@ export async function deleteTitle(
       where: {
         installmentGroupId: e.installmentGroupId,
         tenantId,
-        OR: [{ paidAt: { not: null } }, { canceledPaidAt: { not: null } }],
+        paidAt: { not: null },
       },
     });
     if (paidCount > 0)
@@ -1101,7 +1106,6 @@ export async function deleteTitle(
           installmentGroupId: e.installmentGroupId,
           tenantId,
           paidAt: null,
-          canceledPaidAt: null,
         },
       });
       if (deletedCount < totalCount) {

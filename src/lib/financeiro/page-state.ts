@@ -20,7 +20,7 @@ import { isValidDateKey } from "@/lib/datas";
 import {
   defaultPeriodFilters,
   type PeriodFilterState,
-} from "@/components/painel/PeriodFilter";
+} from "@/lib/financeiro/period-filter";
 
 export const FINANCE_TABS = [
   "visao-geral",

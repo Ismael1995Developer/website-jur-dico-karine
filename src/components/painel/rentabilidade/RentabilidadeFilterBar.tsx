@@ -8,10 +8,11 @@ import {
   MARKETING_CHANNELS,
   MARKETING_CHANNEL_LABELS,
 } from "@/lib/marketing/channels";
-import PeriodFilter, {
+import PeriodFilter from "@/components/painel/PeriodFilter";
+import {
   defaultPeriodFilters,
   type PeriodFilterState,
-} from "@/components/painel/PeriodFilter";
+} from "@/lib/financeiro/period-filter";
 
 /** O período é exatamente o `PeriodFilterState` compartilhado (mesmo
  * seletor da tela do Financeiro) + os filtros que só existem aqui. */
