@@ -31,7 +31,12 @@ function installment(overrides: {
   paidAt?: Date | null;
   paidAmount?: number | null;
   canceledAt?: Date | null;
-  payouts?: { id?: number; partnerLawyerId: number; amount: number }[];
+  payouts?: {
+    id?: number;
+    partnerLawyerId: number;
+    amount: number;
+    aboveDue?: boolean;
+  }[];
   participationType?: string;
   includeSuccumbency?: boolean;
 }) {
@@ -54,6 +59,7 @@ function installment(overrides: {
       partnerLawyerId: payout.partnerLawyerId,
       amount: d(payout.amount),
       paidAmount: d(payout.amount),
+      aboveDue: payout.aboveDue ?? false,
     })),
     agreement: {
       agreementNumber: "ACD-2609-KEDAHU",
@@ -101,6 +107,7 @@ describe("createInstallmentPartnerPayout (item 1)", () => {
       entryId: 900,
       amount: 600,
       remainingDue: 0,
+      partnerSource: "processo",
     });
     expect(tx.financialEntry.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -132,6 +139,36 @@ describe("createInstallmentPartnerPayout (item 1)", () => {
     );
     await expect(run()).rejects.toMatchObject({ status: 409 });
     expect(tx.financialEntry.create).not.toHaveBeenCalled();
+  });
+
+  it("acima do devido só com marcação e motivo; pago por fora não é caixa", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({}),
+    );
+    await expect(run({ amount: 700 })).rejects.toMatchObject({ status: 400 });
+    await expect(
+      run({
+        amount: 700,
+        aboveDue: true,
+        aboveDueReason: "Acordo verbal com o parceiro",
+        paidOutside: true,
+        paidOutsideReason: "Pago pelo cliente direto ao parceiro",
+      }),
+    ).resolves.toMatchObject({
+      amount: 700,
+      remainingDue: 0,
+      partnerSource: "processo",
+    });
+    expect(tx.financialEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        aboveDue: true,
+        aboveDueReason: "Acordo verbal com o parceiro",
+        paidOutside: true,
+        paidOutsideReason: "Pago pelo cliente direto ao parceiro",
+        paidAt: expect.any(Date),
+      }),
+      select: { id: true },
+    });
   });
 
   it("valor acima do saldo devido é recusado", async () => {
@@ -218,6 +255,16 @@ describe("assertPayoutEditWithinDue — edição de repasse pelo Financeiro", ()
     await expect(check()).resolves.toBeUndefined();
   });
 
+  it("repasse já marcado acima do devido não volta a barrar a edição", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({}),
+    );
+    await expect(
+      check({ amount: d(900), paidAmount: d(900), aboveDue: true }),
+    ).resolves.toBeUndefined();
+    expect(tx.agreementInstallment.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
   it("subir o valor acima do devido é recusado (400)", async () => {
     tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
       installment({ payouts: [{ id: 900, partnerLawyerId: 4, amount: 600 }] }),
@@ -294,6 +341,16 @@ describe("assertInstallmentPayoutsWithinDue — reabrir/reduzir o recebimento da
     await expect(check()).resolves.toBeUndefined();
     expect(tx.$queryRaw).not.toHaveBeenCalled();
     expect(tx.agreementInstallment.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it("repasse marcado acima do devido não trava a reabertura da parcela", async () => {
+    tx.agreementInstallment.findUniqueOrThrow.mockResolvedValue(
+      installment({
+        paidAt: null,
+        payouts: [{ id: 900, partnerLawyerId: 4, amount: 600, aboveDue: true }],
+      }),
+    );
+    await expect(check()).resolves.toBeUndefined();
   });
 
   it("reabrir parcela com repasse de 600: 409 pedindo o estorno", async () => {

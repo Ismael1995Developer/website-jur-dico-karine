@@ -295,6 +295,12 @@ export const installmentPartnerPayoutSchema = z
       z.enum(PAYMENT_METHODS).optional(),
     ),
     notes: optionalText(2000),
+    /** Passa do devido na parcela. Exige aboveDueReason. */
+    aboveDue: z.boolean().optional(),
+    aboveDueReason: optionalText(500),
+    /** Quitado sem sair do caixa. Exige paidOutsideReason. */
+    paidOutside: z.boolean().optional(),
+    paidOutsideReason: optionalText(500),
     confirm: confirmField,
   })
   .strict()
@@ -302,6 +308,48 @@ export const installmentPartnerPayoutSchema = z
     const error = futurePaymentError(value.paidAt);
     if (error)
       ctx.addIssue({ code: "custom", path: ["paidAt"], message: error });
+    if (value.aboveDue && !value.aboveDueReason) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["aboveDueReason"],
+        message: "Informe o motivo do repasse acima do devido.",
+      });
+    }
+    if (value.aboveDueReason && value.aboveDueReason.length < 3) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["aboveDueReason"],
+        message: "O motivo precisa ter pelo menos 3 caracteres.",
+      });
+    }
+    if (!value.aboveDue && value.aboveDueReason) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["aboveDue"],
+        message: "Marque aboveDue para registrar o motivo da exceção.",
+      });
+    }
+    if (value.paidOutside && !value.paidOutsideReason) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["paidOutsideReason"],
+        message: "Informe o motivo do repasse pago por fora.",
+      });
+    }
+    if (value.paidOutsideReason && value.paidOutsideReason.length < 3) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["paidOutsideReason"],
+        message: "O motivo precisa ter pelo menos 3 caracteres.",
+      });
+    }
+    if (!value.paidOutside && value.paidOutsideReason) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["paidOutside"],
+        message: "Marque paidOutside para registrar o motivo da exceção.",
+      });
+    }
   });
 
 /** Liga uma receita já lançada a um acordo, sem criar outro lançamento. */

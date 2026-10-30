@@ -9,8 +9,10 @@
  * operacionais (`nonPartnerPayoutExpenseWhere`) — a saída não é contada duas
  * vezes, que era o erro dos repasses lançados como despesa avulsa.
  *
- * Só sobre parcela recebida e nunca acima do que é devido (parte do
- * parceiro x fração recebida - já repassado). A parcela fica travada
+ * Só sobre parcela recebida. Acima do devido só com aboveDue e motivo.
+ * Pago por fora (paidOutside + motivo) quita o parceiro sem entrar no caixa.
+ * O parceiro continua sendo o do processo — não é gravado na parcela. A
+ * parcela fica travada
  * (FOR UPDATE) durante a gravação: dois repasses simultâneos não passam do
  * devido.
  */
@@ -43,6 +45,8 @@ export interface InstallmentPartnerPayoutResult {
   amount: number;
   /** Quanto ainda resta repassar a este parceiro nesta parcela. */
   remainingDue: number;
+  /** O parceiro é regra do processo, não da parcela. */
+  partnerSource: "processo";
 }
 
 const round = (value: number) => Math.round(value * 100) / 100;
@@ -79,6 +83,7 @@ function loadInstallment(tx: Prisma.TransactionClient, installmentId: number) {
           partnerLawyerId: true,
           amount: true,
           paidAmount: true,
+          aboveDue: true,
         },
       },
       agreement: {
@@ -114,12 +119,14 @@ function paidOutTo(
   row: LoadedInstallment,
   partnerLawyerId: number,
   excludeEntryId?: number,
+  options?: { excludeAboveDue?: boolean },
 ): number {
   return row.partnerPayouts
     .filter(
       (payout) =>
         payout.partnerLawyerId === partnerLawyerId &&
-        (excludeEntryId === undefined || payout.id !== excludeEntryId),
+        (excludeEntryId === undefined || payout.id !== excludeEntryId) &&
+        !(options?.excludeAboveDue && payout.aboveDue),
     )
     .reduce(
       (sum, payout) =>
@@ -219,10 +226,27 @@ export async function createInstallmentPartnerPayout(params: {
         409,
       );
     const amount = round(input.amount ?? due);
-    if (amount > due + 0.005)
+    const aboveDue = input.aboveDue === true;
+    if (amount > due + 0.005 && !aboveDue) {
       throw new PartnerPayoutError(
-        `O repasse (${amount.toFixed(2)}) passa do devido ao parceiro nesta parcela (${due.toFixed(2)}).`,
+        `O repasse (${amount.toFixed(2)}) passa do devido ao parceiro nesta parcela (${due.toFixed(2)}). Para aceitar, marque aboveDue e informe aboveDueReason.`,
       );
+    }
+    if (aboveDue && amount <= due + 0.005) {
+      throw new PartnerPayoutError(
+        "O repasse não passa do devido — não marque aboveDue.",
+      );
+    }
+    if (aboveDue && !input.aboveDueReason?.trim()) {
+      throw new PartnerPayoutError(
+        "Informe o motivo do repasse acima do devido.",
+      );
+    }
+    if (input.paidOutside === true && !input.paidOutsideReason?.trim()) {
+      throw new PartnerPayoutError(
+        "Informe o motivo do repasse pago por fora.",
+      );
+    }
 
     const paidAt = parseBrazilDate(input.paidAt);
     const total = await tx.agreementInstallment.count({
@@ -244,6 +268,11 @@ export async function createInstallmentPartnerPayout(params: {
         processId: row.agreement.processId,
         partnerLawyerId: partner.id,
         partnerPayoutInstallmentId: row.id,
+        aboveDue,
+        aboveDueReason: aboveDue ? (input.aboveDueReason ?? null) : null,
+        paidOutside: input.paidOutside === true,
+        paidOutsideReason:
+          input.paidOutside === true ? (input.paidOutsideReason ?? null) : null,
         createdById: actorId,
       },
       select: { id: true },
@@ -262,12 +291,20 @@ export async function createInstallmentPartnerPayout(params: {
           amount,
           dueBefore: due,
           paidAt: input.paidAt,
+          aboveDue,
+          paidOutside: input.paidOutside === true,
+          partnerSource: "processo",
         } as Prisma.InputJsonValue,
       },
       tx,
     );
 
-    return { entryId: created.id, amount, remainingDue: round(due - amount) };
+    return {
+      entryId: created.id,
+      amount,
+      remainingDue: round(Math.max(0, due - amount)),
+      partnerSource: "processo",
+    };
   });
 }
 
@@ -305,10 +342,11 @@ export async function assertPayoutEditWithinDue(
     paidAmount: Money | null;
     paidAt: Date | null;
     canceledAt: Date | null;
+    aboveDue?: boolean;
   },
 ): Promise<void> {
   const value = round(effectivePayout(payout));
-  if (value <= 0) return;
+  if (value <= 0 || payout.aboveDue) return;
 
   await lockInstallment(tx, payout.partnerPayoutInstallmentId, tenantId);
   const row = await loadInstallment(tx, payout.partnerPayoutInstallmentId);
@@ -362,7 +400,9 @@ export async function assertInstallmentPayoutsWithinDue(
   const row = await loadInstallment(tx, installmentId);
   const partners = row.agreement.process?.partnerLawyers ?? [];
   partners.forEach((partner, index) => {
-    const paidOut = round(paidOutTo(row, partner.id));
+    const paidOut = round(
+      paidOutTo(row, partner.id, undefined, { excludeAboveDue: true }),
+    );
     if (paidOut <= 0) return;
     const share = receivedShare(row, index);
     if (paidOut > share + 0.005)

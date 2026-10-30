@@ -187,7 +187,25 @@ describe("repasse ao parceiro na parcela (item 1)", () => {
       paidAt: "2026-10-01",
     });
     expect(parsed.success).toBe(true);
-    expect(parsed.data).toEqual({ partnerId: 3, paidAt: "2026-10-01" });
+    expect(parsed.data).toMatchObject({ partnerId: 3, paidAt: "2026-10-01" });
+  });
+
+  it("exceção exige marcação e motivo juntos", () => {
+    expect(
+      installmentPartnerPayoutSchema.safeParse({
+        partnerId: 3,
+        paidAt: "2026-10-01",
+        aboveDue: true,
+      }).success,
+    ).toBe(false);
+    expect(
+      installmentPartnerPayoutSchema.safeParse({
+        partnerId: 3,
+        paidAt: "2026-10-01",
+        paidOutside: true,
+        paidOutsideReason: "Pago direto pelo cliente",
+      }).success,
+    ).toBe(true);
   });
 
   it("recusa pagamento futuro e campo desconhecido", () => {

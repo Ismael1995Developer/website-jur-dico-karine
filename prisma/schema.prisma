@@ -1160,6 +1160,13 @@ model FinancialEntry {
   /// Parcela de acordo cuja parte do parceiro este repasse quita (baixa do
   /// repasse). Nulo em repasses antigos/avulsos por processo.
   partnerPayoutInstallmentId Int?
+  /// Repasse acima da parte devida na parcela. Só vale com aboveDueReason.
+  aboveDue               Boolean @default(false)
+  aboveDueReason         String?
+  /// Quitado fora do caixa: conta como repassado ao parceiro e não entra no
+  /// resultado nem no fluxo. Só vale com paidOutsideReason.
+  paidOutside            Boolean @default(false)
+  paidOutsideReason      String?
   partnerPayoutInstallment   AgreementInstallment? @relation("PartnerPayoutInstallment", fields: [partnerPayoutInstallmentId], references: [id], onDelete: Restrict)
 
   // Ocorrência de despesa recorrente (F2). Nulos em todo lançamento avulso,

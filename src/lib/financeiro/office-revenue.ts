@@ -258,10 +258,12 @@ export const PERCENTAGE_PARTICIPATION_TYPES = [
 ] as const;
 
 /** Condição a aplicar em toda query de DESPESA que alimenta resultado/lucro/
- * margem: exclui o repasse já deduzido da receita. "A pagar" (obrigação em
- * aberto) continua incluindo esses lançamentos — eles são, sim, uma conta a
- * pagar; só não são custo operacional do escritório. */
+ * margem: exclui o repasse já deduzido da receita e o repasse pago por fora
+ * (sem movimento de caixa). "A pagar" (obrigação em aberto) continua
+ * incluindo o repasse percentual em aberto — ele é, sim, uma conta a pagar;
+ * só não é custo operacional do escritório. */
 export const nonPartnerPayoutExpenseWhere = {
+  paidOutside: false,
   NOT: {
     partnerLawyer: {
       is: {
