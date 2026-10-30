@@ -16,32 +16,176 @@ import {
   FileSpreadsheet,
   Handshake,
   ChevronRight,
+  Briefcase,
+  FileText,
+  Tags,
+  Columns3,
+  Wallet,
+  CreditCard,
+  LayoutGrid,
+  Building2,
+  Plug,
+  type LucideIcon,
 } from "lucide-react";
 import {
-  OPTION_KINDS,
   OPTION_KIND_LABELS,
   type OptionDTO,
+  type OptionKind,
 } from "@/lib/config/options";
 import type { LegalActionStageDTO } from "@/lib/acoes/types";
 import type { TagDTO } from "@/lib/tags/types";
 import { formatDateTimeBR } from "@/lib/datas";
+import PanelBreadcrumbs from "@/components/painel/PanelBreadcrumbs";
+
+const GROUPS: { id: string; label: string; icon: LucideIcon }[] = [
+  { id: "atalhos", label: "Atalhos", icon: LayoutGrid },
+  { id: "escritorio", label: "Escritório", icon: Building2 },
+  { id: "financeiro", label: "Financeiro", icon: Wallet },
+  { id: "integracoes", label: "Integrações", icon: Plug },
+];
+
+const OPTION_KIND_META: Record<
+  OptionKind,
+  { icon: LucideIcon; description: string }
+> = {
+  area: {
+    icon: Briefcase,
+    description: "Áreas de atuação usadas no cadastro de processos.",
+  },
+  document_type: {
+    icon: FileText,
+    description: "Tipos disponíveis ao anexar um documento.",
+  },
+  financial_category: {
+    icon: Wallet,
+    description: "Categorias dos lançamentos de receita e despesa.",
+  },
+  payment_method: {
+    icon: CreditCard,
+    description: "Formas aceitas ao dar baixa em um lançamento.",
+  },
+};
 
 export default function ConfiguracoesHome() {
+  const [active, setActive] = useState(GROUPS[0].id);
+
+  useEffect(() => {
+    const sections = GROUPS.map((group) =>
+      document.getElementById(group.id),
+    ).filter((section): section is HTMLElement => section != null);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible?.target.id) setActive(visible.target.id);
+      },
+      { rootMargin: "-30% 0px -55% 0px", threshold: [0.15, 0.4] },
+    );
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className="space-y-8 max-w-3xl">
-      <ImportacaoExportacaoCard />
+    <div className="space-y-6">
+      <header>
+        <PanelBreadcrumbs
+          items={[
+            { label: "Início", href: "/painel" },
+            { label: "Configurações" },
+          ]}
+        />
+        <h1 className="mt-2 text-xl font-bold text-gray-900">Configurações</h1>
+        <p className="mt-1 max-w-2xl text-sm text-gray-500">
+          Área do administrador para listas, parceiros e integrações.
+        </p>
+      </header>
 
-      <ParceirosCard />
+      <div className="lg:grid lg:grid-cols-[14rem_minmax(0,42rem)] lg:items-start lg:gap-8">
+        <nav
+          aria-label="Seções de configurações"
+          className="sticky top-16 z-20 -mx-4 flex gap-1 overflow-x-auto border-b border-gray-200 bg-white px-4 py-2 lg:top-20 lg:mx-0 lg:flex-col lg:overflow-visible lg:border-0 lg:bg-transparent lg:p-0"
+        >
+          {GROUPS.map((group) => {
+            const Icon = group.icon;
+            const current = active === group.id;
+            return (
+              <a
+                key={group.id}
+                href={`#${group.id}`}
+                aria-current={current ? "true" : undefined}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  current
+                    ? "bg-primary/10 text-primary"
+                    : "text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                {group.label}
+              </a>
+            );
+          })}
+        </nav>
 
-      <Integracoes />
+        <div className="space-y-10">
+          <section id="atalhos" className="scroll-mt-32 space-y-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400">
+              Atalhos
+            </h2>
+            <ImportacaoExportacaoCard />
+            <ParceirosCard />
+          </section>
 
-      <ActionStageSettings />
+          <section id="escritorio" className="scroll-mt-32 space-y-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400">
+              Escritório
+            </h2>
+            <OptionList kind="area" />
+            <OptionList kind="document_type" />
+            <TagSettings />
+            <ActionStageSettings />
+          </section>
 
-      <TagSettings />
+          <section id="financeiro" className="scroll-mt-32 space-y-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400">
+              Financeiro
+            </h2>
+            <OptionList kind="financial_category" />
+            <OptionList kind="payment_method" />
+          </section>
 
-      {OPTION_KINDS.map((kind) => (
-        <OptionList key={kind} kind={kind} />
-      ))}
+          <section id="integracoes" className="scroll-mt-32 space-y-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400">
+              Integrações
+            </h2>
+            <DjenCard />
+            <GoogleCard />
+            <MetaAdsCard />
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SettingsHeading({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="mb-3 flex items-start gap-3">
+      <span className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary">
+        <Icon className="h-5 w-5" aria-hidden />
+      </span>
+      <div className="min-w-0">
+        <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
+        <p className="mt-0.5 text-xs text-gray-500">{description}</p>
+      </div>
     </div>
   );
 }
@@ -97,11 +241,11 @@ function TagSettings() {
 
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-4">
-      <h2 className="text-sm font-semibold text-gray-900">Tags de processos</h2>
-      <p className="mt-1 text-xs text-gray-500">
-        Use para marcar processos (urgente, aguardando cliente, alto valor…).
-        Arquivar uma tag não remove o histórico dos processos já marcados.
-      </p>
+      <SettingsHeading
+        icon={Tags}
+        title="Tags de processos"
+        description="Use para marcar processos (urgente, aguardando cliente, alto valor…). Arquivar uma tag não remove o histórico dos processos já marcados."
+      />
       {error && <p className="mt-2 text-xs text-danger">{error}</p>}
       {tags === null ? (
         <div className="flex items-center gap-2 py-4 text-sm text-gray-400">
@@ -138,6 +282,9 @@ function TagSettings() {
                 onClick={() => update(tag, { archived: !tag.archived })}
                 className="rounded p-1.5 text-gray-400 hover:text-brand-primary"
                 title={tag.archived ? "Reativar" : "Arquivar"}
+                aria-label={
+                  tag.archived ? `Reativar ${tag.name}` : `Arquivar ${tag.name}`
+                }
               >
                 {tag.archived ? (
                   <EyeOff className="h-4 w-4" />
@@ -230,11 +377,11 @@ function ActionStageSettings() {
 
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-4">
-      <h2 className="text-sm font-semibold text-gray-900">Etapas das ações</h2>
-      <p className="mt-1 text-xs text-gray-500">
-        Ordem e disponibilidade das colunas do Kanban. Etapas com ações não são
-        excluídas; podem ser desativadas.
-      </p>
+      <SettingsHeading
+        icon={Columns3}
+        title="Etapas das ações"
+        description="Ordem e disponibilidade das colunas do Kanban. Etapas com ações não são excluídas; podem ser desativadas."
+      />
       {stages === null ? (
         <div className="flex items-center gap-2 py-4 text-sm text-gray-400">
           <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
@@ -266,6 +413,11 @@ function ActionStageSettings() {
                 onClick={() => update(stage, { active: !stage.active })}
                 className="rounded p-1.5 text-gray-400 hover:text-primary"
                 title={stage.active ? "Desativar" : "Ativar"}
+                aria-label={
+                  stage.active
+                    ? `Desativar ${stage.name}`
+                    : `Ativar ${stage.name}`
+                }
               >
                 {stage.active ? (
                   <Eye className="h-4 w-4" />
@@ -347,21 +499,6 @@ function ParceirosCard() {
 }
 
 /* ----------------------------- Integrações ----------------------------- */
-
-function Integracoes() {
-  return (
-    <section>
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-3">
-        Integrações
-      </h2>
-      <div className="space-y-3">
-        <DjenCard />
-        <GoogleCard />
-        <MetaAdsCard />
-      </div>
-    </section>
-  );
-}
 
 const META_STATUS_LABELS: Record<string, string> = {
   CONNECTED: "Conectado",
@@ -780,7 +917,7 @@ function GoogleCard() {
   );
 }
 
-function OptionList({ kind }: { kind: string }) {
+function OptionList({ kind }: { kind: OptionKind }) {
   const [items, setItems] = useState<OptionDTO[] | null>(null);
   const [novo, setNovo] = useState("");
   const [busy, setBusy] = useState(false);
@@ -842,11 +979,15 @@ function OptionList({ kind }: { kind: string }) {
     load();
   }
 
+  const meta = OPTION_KIND_META[kind];
+
   return (
     <section className="bg-white border border-gray-200 rounded-xl p-4">
-      <h2 className="text-sm font-semibold text-gray-900 mb-3">
-        {OPTION_KIND_LABELS[kind as keyof typeof OPTION_KIND_LABELS] ?? kind}
-      </h2>
+      <SettingsHeading
+        icon={meta.icon}
+        title={OPTION_KIND_LABELS[kind]}
+        description={meta.description}
+      />
 
       {items === null ? (
         <div className="flex items-center gap-2 text-gray-400 py-4">
@@ -866,6 +1007,9 @@ function OptionList({ kind }: { kind: string }) {
               <button
                 onClick={() => toggle(o)}
                 title={o.active ? "Desativar" : "Ativar"}
+                aria-label={
+                  o.active ? `Desativar ${o.label}` : `Ativar ${o.label}`
+                }
                 className="p-1.5 text-gray-400 hover:text-primary"
               >
                 {o.active ? (
@@ -877,6 +1021,7 @@ function OptionList({ kind }: { kind: string }) {
               <button
                 onClick={() => remove(o)}
                 title="Remover"
+                aria-label={`Remover ${o.label}`}
                 className="p-1.5 text-gray-400 hover:text-red-600"
               >
                 <Trash2 className="w-4 h-4" />
