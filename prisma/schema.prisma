@@ -73,6 +73,7 @@ model Tenant {
   marketingInvestments MarketingInvestment[]
   marketingAdAccounts  MarketingAdAccount[]
   userApiKeys          UserApiKey[]
+  openingBalance       TenantOpeningBalance?
 
   @@index([status])
 }
@@ -94,6 +95,20 @@ model TenantUnit {
   updatedAt DateTime @updatedAt
 
   @@index([tenantId])
+}
+
+/// Saldo de caixa que o escritório já tinha antes de passar a lançar no
+/// sistema. Um por tenant. Não é conta bancária e não é caixinha.
+model TenantOpeningBalance {
+  tenantId String @id
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  amount Decimal  @db.Decimal(14, 2)
+  /// Dia civil a partir do qual o resultado acumulado soma este saldo.
+  asOf   DateTime @db.Date
+  note   String?
+
+  updatedAt DateTime @updatedAt
 }
 
 /// Vínculo usuário↔tenant (Fase 1.1 — resolve a Etapa 16: User não pertence

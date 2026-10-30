@@ -98,6 +98,7 @@ function fixture(overrides: Partial<FinanceOverview> = {}): FinanceOverview {
       asOf: "2026-10-31",
       revenue: 3800.1,
       expenses: 830,
+      openingBalance: null,
       registeredResult: 2970.1,
     },
     cashFlow: months.map((month) =>
@@ -189,6 +190,7 @@ const ZERO = fixture({
     asOf: "2026-10-31",
     revenue: 0,
     expenses: 0,
+    openingBalance: null,
     registeredResult: 0,
   },
   cashFlow: months.map((month) => ({

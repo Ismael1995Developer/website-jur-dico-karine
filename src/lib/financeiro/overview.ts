@@ -321,13 +321,15 @@ export interface FinanceOverview {
     payable: number;
     overduePayable: number;
   };
-  /** Resultado acumulado REGISTRADO até o fim do período: tudo que o sistema
-   * registrou como recebido pelo escritório - tudo que registrou como pago.
-   * NÃO é saldo bancário: não há conta, saldo inicial nem conciliação. */
+  /** Resultado acumulado REGISTRADO até o fim do período: saldo inicial do
+   * tenant (quando a data de corte já chegou) + recebido - pago.
+   * Não é saldo de conta: não há conta bancária nem caixinha. */
   accumulated: {
     asOf: string;
     revenue: number;
     expenses: number;
+    /** Saldo inicial somado neste acumulado. `null` quando ainda não vale. */
+    openingBalance: number | null;
     registeredResult: number;
   };
   /** Realizado (eixo `paidAt`) mês a mês, ordem cronológica, meses sem
