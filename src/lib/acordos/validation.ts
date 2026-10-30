@@ -185,10 +185,10 @@ const agreementPartners = z
     "O mesmo advogado aparece mais de uma vez",
   );
 
-// `agreementNumber` e `type` não vêm do cliente: número é gerado no backend
-// (generateAgreementNumber) e todo acordo novo nasce como receita. Por
-// compatibilidade, os dois são aceitos e descartados; qualquer outro campo
-// desconhecido é recusado.
+// `type` não vem do cliente: todo acordo novo nasce como receita. Por
+// compatibilidade ele é aceito e descartado. `agreementNumber`, se vier e
+// for único no tenant, é gravado; senão o backend gera. Qualquer outro
+// campo desconhecido é recusado.
 export const createAgreementSchema = z
   .object({
     clientId: requiredId("Selecione o cliente"),
@@ -202,7 +202,15 @@ export const createAgreementSchema = z
     partners: agreementPartners.optional(),
     confirm: confirmField,
     type: z.unknown().optional(),
-    agreementNumber: z.unknown().optional(),
+    agreementNumber: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .trim()
+        .min(1, "Informe o número do acordo")
+        .max(40, "Número do acordo com no máximo 40 caracteres")
+        .optional(),
+    ),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -218,8 +226,7 @@ export const createAgreementSchema = z
   .transform((value) => {
     const data = { ...value };
     delete data.type;
-    delete data.agreementNumber;
-    return data as Omit<typeof value, "type" | "agreementNumber">;
+    return data as Omit<typeof value, "type">;
   });
 
 /** `partners` é gravado no vínculo do processo do acordo (o informado aqui
@@ -297,6 +304,16 @@ export const installmentPartnerPayoutSchema = z
       ctx.addIssue({ code: "custom", path: ["paidAt"], message: error });
   });
 
+/** Liga uma receita já lançada a um acordo, sem criar outro lançamento. */
+export const linkExistingRevenueSchema = z
+  .object({
+    financialEntryId: requiredId("Informe o lançamento"),
+    feeAmount: nonNegativeMoney.optional(),
+    succumbencyFeeAmount: nonNegativeMoney.optional(),
+    feeOverrideReason,
+  })
+  .strict();
+
 export const cancelAgreementSchema = z
   .object({
     reason: z
@@ -315,6 +332,9 @@ export type AgreementCreateInput = z.infer<typeof createAgreementSchema>;
 export type AgreementUpdateInput = z.infer<typeof updateAgreementSchema>;
 export type AgreementInstallmentUpdateInput = z.infer<
   typeof updateAgreementInstallmentSchema
+>;
+export type LinkExistingRevenueInput = z.infer<
+  typeof linkExistingRevenueSchema
 >;
 export type InstallmentPartnerPayoutInput = z.infer<
   typeof installmentPartnerPayoutSchema

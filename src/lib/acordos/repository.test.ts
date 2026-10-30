@@ -546,6 +546,73 @@ describe("deleteAgreement — BUG-006 (nunca apaga acordo com parcela recebida, 
     expect(agreement.delete).not.toHaveBeenCalled();
   });
 
+  it("acordo com todas as parcelas canceladas é apagado, inclusive o repasse", async () => {
+    const canceledAt = new Date("2026-10-20T15:00:00.000Z");
+    agreement.findFirst.mockResolvedValueOnce({
+      id: 1,
+      installments: [
+        {
+          id: 21,
+          financialEntryId: 10,
+          financialEntry: {
+            id: 10,
+            paidAt: null,
+            canceledAt,
+            canceledPaidAt: new Date("2026-10-01T15:00:00.000Z"),
+          },
+          _count: { partnerPayouts: 1 },
+        },
+      ],
+    });
+    financialEntry.deleteMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 1 });
+
+    await expect(deleteAgreement(1, TENANT, 9)).resolves.toBeUndefined();
+    expect(financialEntry.deleteMany).toHaveBeenNthCalledWith(1, {
+      where: { partnerPayoutInstallmentId: { in: [21] } },
+    });
+    expect(financialEntry.deleteMany).toHaveBeenNthCalledWith(2, {
+      where: { id: { in: [10] }, canceledAt: { not: null } },
+    });
+    expect(agreement.delete).toHaveBeenCalledWith({ where: { id: 1 } });
+  });
+
+  it("parcela ainda viva no meio de canceladas continua bloqueada", async () => {
+    agreement.findFirst.mockResolvedValueOnce({
+      id: 1,
+      installments: [
+        {
+          id: 21,
+          financialEntryId: 10,
+          financialEntry: {
+            id: 10,
+            paidAt: null,
+            canceledAt: new Date("2026-10-20T15:00:00.000Z"),
+            canceledPaidAt: null,
+          },
+          _count: { partnerPayouts: 0 },
+        },
+        {
+          id: 22,
+          financialEntryId: 11,
+          financialEntry: {
+            id: 11,
+            paidAt: new Date("2026-10-02T15:00:00.000Z"),
+            canceledAt: null,
+            canceledPaidAt: null,
+          },
+          _count: { partnerPayouts: 0 },
+        },
+      ],
+    });
+
+    await expect(deleteAgreement(1, TENANT, 9)).rejects.toThrow(
+      /parcelas recebidas/,
+    );
+    expect(financialEntry.deleteMany).not.toHaveBeenCalled();
+  });
+
   it("Fase 1.2: busca sempre filtrada por tenantId — nunca só por id (anti-IDOR)", async () => {
     agreement.findFirst.mockResolvedValueOnce(null);
 

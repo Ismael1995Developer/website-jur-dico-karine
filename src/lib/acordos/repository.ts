@@ -52,6 +52,7 @@ import type {
   AgreementFilters,
   AgreementInstallmentUpdateInput,
   AgreementUpdateInput,
+  LinkExistingRevenueInput,
 } from "./validation";
 import type {
   AgreementDTO,
@@ -626,7 +627,23 @@ function isAgreementNumberCollision(error: unknown): boolean {
  * quando o Postgres rejeita a violação de unicidade. */
 async function createAgreementWithUniqueNumber(
   data: Omit<Prisma.AgreementUncheckedCreateInput, "agreementNumber">,
+  requestedNumber?: string,
 ) {
+  if (requestedNumber) {
+    try {
+      return await prisma.agreement.create({
+        data: { ...data, agreementNumber: requestedNumber },
+      });
+    } catch (error) {
+      if (isAgreementNumberCollision(error)) {
+        throw new AgreementError(
+          `Já existe um acordo com o número ${requestedNumber}.`,
+          409,
+        );
+      }
+      throw error;
+    }
+  }
   for (let attempt = 0; attempt < AGREEMENT_NUMBER_MAX_ATTEMPTS; attempt += 1) {
     const agreementNumber = generateAgreementNumber();
     try {
@@ -736,15 +753,18 @@ export async function createAgreement(
 
   // Todo acordo novo nasce como receita — regra de negócio aplicada aqui,
   // não apenas escondida no formulário.
-  const agreement = await createAgreementWithUniqueNumber({
-    clientId: input.clientId,
-    processId: input.processId ?? null,
-    responsibleId: input.responsibleId ?? null,
-    type: "receita",
-    notes: input.notes ?? null,
-    tenantId,
-    createdById: actorId,
-  });
+  const agreement = await createAgreementWithUniqueNumber(
+    {
+      clientId: input.clientId,
+      processId: input.processId ?? null,
+      responsibleId: input.responsibleId ?? null,
+      type: "receita",
+      notes: input.notes ?? null,
+      tenantId,
+      createdById: actorId,
+    },
+    input.agreementNumber,
+  );
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -1214,6 +1234,132 @@ export async function updateAgreementInstallment(
   return toInstallmentDTO(updated);
 }
 
+/** Liga uma receita já existente ao acordo. Não cria outro lançamento. */
+export async function linkExistingRevenue(
+  agreementId: number,
+  tenantId: string,
+  input: LinkExistingRevenueInput,
+  actorId: number,
+): Promise<AgreementInstallmentDTO> {
+  const agreement = await prisma.agreement.findFirst({
+    where: { id: agreementId, tenantId },
+    include: {
+      installments: { select: { installmentNumber: true } },
+    },
+  });
+  if (!agreement) throw new AgreementError("Acordo não encontrado", 404);
+
+  const entry = await prisma.financialEntry.findFirst({
+    where: { id: input.financialEntryId, tenantId },
+    include: { agreementInstallment: { select: { id: true } } },
+  });
+  if (!entry) throw new AgreementError("Lançamento não encontrado", 404);
+  if (entry.type !== "receita") {
+    throw new AgreementError("Só uma receita pode ser vinculada a um acordo.");
+  }
+  if (entry.canceledAt) {
+    throw new AgreementError(
+      "Lançamento cancelado não entra em acordo. Reabra ou use outro lançamento.",
+      409,
+    );
+  }
+  if (entry.agreementInstallment) {
+    throw new AgreementError("Este lançamento já é parcela de um acordo.", 409);
+  }
+  if (entry.partnerLawyerId || entry.partnerPayoutInstallmentId) {
+    throw new AgreementError(
+      "Repasse a parceiro não vira parcela de acordo.",
+      409,
+    );
+  }
+  if (entry.installmentTotal > 1) {
+    throw new AgreementError(
+      "Lançamento de um título parcelado não pode ser vinculado sozinho. Use uma receita avulsa.",
+      409,
+    );
+  }
+  if (entry.clientId !== agreement.clientId) {
+    throw new AgreementError(
+      "A receita precisa ser do mesmo cliente do acordo.",
+      409,
+    );
+  }
+  if (
+    entry.processId &&
+    agreement.processId &&
+    entry.processId !== agreement.processId
+  ) {
+    throw new AgreementError(
+      "A receita está em outro processo, diferente do acordo.",
+      409,
+    );
+  }
+
+  const finalAmount = decimalToNumber(entry.amount);
+  const feeAmount = input.feeAmount ?? finalAmount;
+  const succumbencyFeeAmount = input.succumbencyFeeAmount ?? 0;
+  assertFeeWithinInstallment(feeAmount, finalAmount, input.feeOverrideReason);
+  const clientAmount = installmentClientAmount(finalAmount, feeAmount);
+  const installmentNumber =
+    agreement.installments.reduce(
+      (max, item) => Math.max(max, item.installmentNumber),
+      0,
+    ) + 1;
+
+  const installment = await prisma.$transaction(async (tx) => {
+    const created = await tx.agreementInstallment.create({
+      data: {
+        agreementId,
+        financialEntryId: entry.id,
+        installmentNumber,
+        baseAmount: finalAmount,
+        adjustmentAmount: 0,
+        discountAmount: 0,
+        isCustomized: false,
+        feeAmount,
+        succumbencyFeeAmount,
+        feeOverrideReason:
+          feeAmount > finalAmount + 0.005
+            ? (input.feeOverrideReason ?? null)
+            : null,
+      },
+    });
+    await syncClientCaseReceipt(tx, {
+      sourceType: CLIENT_CASE_RECEIPT_SOURCE.AGREEMENT_INSTALLMENT,
+      sourceId: created.id,
+      agreementInstallmentId: created.id,
+      clientId: agreement.clientId,
+      processId: agreement.processId,
+      clientAmount,
+      dueDate: entry.dueDate,
+      paidAt: entry.paidAt,
+      canceledAt: null,
+    });
+    await recordAudit(
+      {
+        actorId,
+        tenantId,
+        action: "UPDATE",
+        entityType: "Agreement",
+        entityId: agreementId,
+        changes: {
+          linkedFinancialEntryId: entry.id,
+          installmentNumber,
+          feeAmount,
+          succumbencyFeeAmount,
+        } as Prisma.InputJsonValue,
+      },
+      tx,
+    );
+    return tx.agreementInstallment.findUniqueOrThrow({
+      where: { id: created.id },
+      include: installmentInclude,
+    });
+  });
+
+  return toInstallmentDTO(installment);
+}
+
 export async function deleteAgreement(
   id: number,
   tenantId: string | null,
@@ -1225,7 +1371,12 @@ export async function deleteAgreement(
       installments: {
         include: {
           financialEntry: {
-            select: { id: true, paidAt: true, canceledPaidAt: true },
+            select: {
+              id: true,
+              paidAt: true,
+              canceledAt: true,
+              canceledPaidAt: true,
+            },
           },
           _count: { select: { partnerPayouts: true } },
         },
@@ -1234,24 +1385,30 @@ export async function deleteAgreement(
   });
   if (!agreement) throw new AgreementError("Acordo não encontrado", 404);
 
-  // Nunca apaga histórico financeiro que já se concretizou — exclusão total
-  // só é permitida quando NENHUMA parcela foi recebida (cadastro por engano).
-  // Havendo recebimento, o caminho correto é cancelar (preserva o que foi pago).
-  // Baixa preservada num cancelamento e repasse ao parceiro também contam.
-  const hasPaidInstallment = agreement.installments.some(
-    (item) =>
-      item.financialEntry.paidAt ||
-      item.financialEntry.canceledPaidAt ||
-      item._count.partnerPayouts > 0,
-  );
-  if (hasPaidInstallment) {
-    throw new AgreementError(
-      'Este acordo tem parcelas recebidas — use "Cancelar acordo" para preservar o histórico financeiro, em vez de excluir.',
-      409,
+  // Acordo com todas as parcelas canceladas pode ser apagado de verdade:
+  // o histórico não precisa ficar. Qualquer parcela ainda viva (aberta ou
+  // recebida) bloqueia, inclusive baixa preservada no cancelamento parcial
+  // e repasse ao parceiro.
+  const allCanceled =
+    agreement.installments.length > 0 &&
+    agreement.installments.every((item) => item.financialEntry.canceledAt);
+  if (!allCanceled) {
+    const hasPaidInstallment = agreement.installments.some(
+      (item) =>
+        item.financialEntry.paidAt ||
+        item.financialEntry.canceledPaidAt ||
+        item._count.partnerPayouts > 0,
     );
+    if (hasPaidInstallment) {
+      throw new AgreementError(
+        'Este acordo tem parcelas recebidas — use "Cancelar acordo" para preservar o histórico financeiro, em vez de excluir.',
+        409,
+      );
+    }
   }
 
   const entryIds = agreement.installments.map((item) => item.financialEntryId);
+  const installmentIds = agreement.installments.map((item) => item.id);
 
   await prisma.$transaction(async (tx) => {
     await recordAudit(
@@ -1264,20 +1421,27 @@ export async function deleteAgreement(
       },
       tx,
     );
+    if (allCanceled && installmentIds.length > 0) {
+      // Repasse aponta para a parcela com onDelete Restrict — sai antes.
+      await tx.financialEntry.deleteMany({
+        where: { partnerPayoutInstallmentId: { in: installmentIds } },
+      });
+    }
     await tx.agreementInstallment.deleteMany({ where: { agreementId: id } });
-    // BUG-006: delete condicional (só `paidAt: null`) + comparação de
-    // contagem — fecha a janela de corrida entre o `findUnique` acima e
-    // aqui. Se uma baixa concorrente pagou alguma parcela nesse intervalo,
-    // `deletedCount` fica menor que `entryIds.length`; lançamos e o
-    // Postgres desfaz TUDO desta transação (inclusive os
-    // `agreementInstallment` já apagados acima) — nunca deixa o acordo
-    // "meio excluído" nem apaga um lançamento que já foi recebido.
+    // BUG-006: delete condicional + comparação de contagem — fecha a janela
+    // de corrida entre a leitura acima e aqui. Acordo ainda vivo: só apaga
+    // lançamento sem baixa. Acordo todo cancelado: só apaga o que continua
+    // cancelado (uma reabertura concorrente aborta a transação).
     const { count: deletedCount } = await tx.financialEntry.deleteMany({
-      where: { id: { in: entryIds }, paidAt: null, canceledPaidAt: null },
+      where: allCanceled
+        ? { id: { in: entryIds }, canceledAt: { not: null } }
+        : { id: { in: entryIds }, paidAt: null, canceledPaidAt: null },
     });
     if (deletedCount < entryIds.length) {
       throw new AgreementError(
-        'Este acordo tem parcelas recebidas — use "Cancelar acordo" para preservar o histórico financeiro, em vez de excluir.',
+        allCanceled
+          ? "O acordo mudou durante a exclusão. Atualize e tente de novo."
+          : 'Este acordo tem parcelas recebidas — use "Cancelar acordo" para preservar o histórico financeiro, em vez de excluir.',
         409,
       );
     }
