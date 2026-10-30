@@ -7,7 +7,8 @@
  * Fica de fora o que a análise financeira não precisa: observações internas
  * (`notes`), motivo de cancelamento, número do processo, forma de pagamento
  * e ids internos (tenant, criador, recorrência, parceiro). Do cliente, só o
- * nome. A descrição é texto livre e vai como está.
+ * nome. Do acordo, só o necessário para conciliar a parcela: acordo, parcela,
+ * honorário e valor do cliente. A descrição é texto livre e vai como está.
  *
  * Não é controle de acesso: a mesma permissão (Financeiro › Ver) também
  * libera `GET /financeiro` completo.
@@ -40,6 +41,13 @@ export interface LeanFinanceEntry {
   clientName: string | null;
   installmentNumber: number;
   installmentTotal: number;
+  /** `null` quando o lançamento não é parcela de acordo. */
+  agreementId: number | null;
+  agreementInstallmentId: number | null;
+  feeAmount: number | null;
+  succumbencyFeeAmount: number | null;
+  /** Valor da parcela menos o honorário contratual. Sucumbência não entra. */
+  clientAmount: number | null;
 }
 
 export interface LeanEntryListResult {
@@ -70,6 +78,11 @@ export function toLeanEntry(entry: EntryDTO): LeanFinanceEntry {
     clientName: entry.clientName ?? null,
     installmentNumber: entry.installmentNumber,
     installmentTotal: entry.installmentTotal,
+    agreementId: entry.agreementId ?? null,
+    agreementInstallmentId: entry.agreementInstallmentId ?? null,
+    feeAmount: entry.feeAmount ?? null,
+    succumbencyFeeAmount: entry.succumbencyFeeAmount ?? null,
+    clientAmount: entry.clientAmount ?? null,
   };
 }
 

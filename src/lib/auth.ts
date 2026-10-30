@@ -401,6 +401,13 @@ export async function requirePermission(
       403,
     );
   }
+  // Chave de agente: VIEW lê o tenant inteiro (acordos de outro responsável
+  // inclusive). CREATE/EDIT/DELETE continuam no escopo gravado no cargo.
+  // Sem a permissão, o 403 acima permanece — não abre recurso que a chave
+  // não tem. Humano e ADMIN não passam por aqui (ADMIN já saiu com ALL).
+  if (user.kind === "AI" && action === "VIEW") {
+    return { user, scope: "ALL" };
+  }
   return { user, scope: grant.scope };
 }
 

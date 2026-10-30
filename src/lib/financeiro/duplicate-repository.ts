@@ -26,6 +26,9 @@ export async function duplicatePlanWarnings(
   },
 ): Promise<ConfirmationWarning[]> {
   const { candidate } = params;
+  // Plano novo de uma parcela não é "parcelamento": o aviso é DUPLICATE_PLAN.
+  // Acordo já gravado de uma parcela entra na busca (não filtramos
+  // installmentTotal) para o mesmo valor no mesmo mês não passar batido.
   if (candidate.length < 2) return [];
   const keys = candidate.map((item) => item.dueDate).sort();
   const range = dateOnlyRange(
@@ -40,7 +43,6 @@ export async function duplicatePlanWarnings(
       type: params.type,
       canceledAt: null,
       installmentGroupId: { not: null },
-      installmentTotal: { gt: 1 },
       dueDate: range,
     },
     select: {

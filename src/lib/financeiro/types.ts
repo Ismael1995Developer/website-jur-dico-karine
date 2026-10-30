@@ -88,6 +88,14 @@ export interface EntryDTO
   remainingAmount: number;
   clientName?: string | null;
   processNumber?: string | null;
+  /** Acordo desta parcela, quando o lançamento nasceu de um acordo. */
+  agreementId: number | null;
+  agreementInstallmentId: number | null;
+  /** Honorário contratual da parcela. `null` fora de acordo. */
+  feeAmount: number | null;
+  succumbencyFeeAmount: number | null;
+  /** Valor do cliente: valor da parcela menos o honorário contratual. */
+  clientAmount: number | null;
 }
 
 /** Ordenações da listagem — sempre com desempate por `id`. */

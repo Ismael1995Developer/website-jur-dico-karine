@@ -703,4 +703,41 @@ describe("getEntry — origem de despesa recorrente (F3, só leitura)", () => {
     expect(result?.recurrence).toBeNull();
     expect(financialRecurrence.findFirst).not.toHaveBeenCalled();
   });
+
+  it("parcela de acordo: acordo, honorário e valor do cliente (sucumbência não reduz)", async () => {
+    financialEntry.findFirst.mockResolvedValueOnce(
+      row({
+        type: "receita",
+        amount: 1000,
+        agreementInstallment: {
+          id: 44,
+          agreementId: 8,
+          installmentNumber: 2,
+          feeAmount: 400,
+          succumbencyFeeAmount: 50,
+        },
+      }),
+    );
+    const result = await getEntry(101, TENANT);
+    expect(result?.entry).toMatchObject({
+      agreementId: 8,
+      agreementInstallmentId: 44,
+      feeAmount: 400,
+      succumbencyFeeAmount: 50,
+      clientAmount: 600,
+    });
+    expect(result?.entry).not.toHaveProperty("agreementInstallment");
+  });
+
+  it("lançamento avulso: acordo e honorários nulos", async () => {
+    financialEntry.findFirst.mockResolvedValueOnce(row({}));
+    const result = await getEntry(101, TENANT);
+    expect(result?.entry).toMatchObject({
+      agreementId: null,
+      agreementInstallmentId: null,
+      feeAmount: null,
+      succumbencyFeeAmount: null,
+      clientAmount: null,
+    });
+  });
 });

@@ -85,17 +85,37 @@ const MAX_PAGE_SIZE = 100;
 const relInclude = {
   client: { select: { name: true } },
   process: { select: { processNumber: true } },
+  agreementInstallment: {
+    select: {
+      id: true,
+      agreementId: true,
+      installmentNumber: true,
+      feeAmount: true,
+      succumbencyFeeAmount: true,
+    },
+  },
 } satisfies Prisma.FinancialEntryInclude;
+
+type EntryInstallment = {
+  id: number;
+  agreementId: number;
+  installmentNumber: number;
+  feeAmount: Prisma.Decimal | number;
+  succumbencyFeeAmount: Prisma.Decimal | number;
+};
 
 type EntryWithRels = FinancialEntry & {
   client?: { name: string } | null;
   process?: { processNumber: string | null } | null;
+  agreementInstallment?: EntryInstallment | null;
 };
 
 /** BUG-013: permite injetar um `Prisma.TransactionClient` — usado pelo
  * orquestrador de atendimento (wizard.ts) para compor a criação do
  * lançamento na MESMA transação do cliente/processo/atendimento. */
 type FinanceDb = PrismaClient | Prisma.TransactionClient;
+
+const roundCents = (value: number) => Math.round(value * 100) / 100;
 
 function toEntryDTO(e: EntryWithRels, now = new Date()): EntryDTO {
   const {
@@ -106,6 +126,7 @@ function toEntryDTO(e: EntryWithRels, now = new Date()): EntryDTO {
     updatedAt,
     client,
     process,
+    agreementInstallment,
     amount,
     paidAmount,
     canceledPaidAt,
@@ -113,6 +134,12 @@ function toEntryDTO(e: EntryWithRels, now = new Date()): EntryDTO {
     competenceMonth,
     ...rest
   } = e;
+  const feeAmount = agreementInstallment
+    ? decimalToNumber(agreementInstallment.feeAmount)
+    : null;
+  const succumbencyFeeAmount = agreementInstallment
+    ? decimalToNumber(agreementInstallment.succumbencyFeeAmount)
+    : null;
   return {
     ...rest,
     competenceMonth: formatCompetenceMonth(competenceMonth),
@@ -137,6 +164,14 @@ function toEntryDTO(e: EntryWithRels, now = new Date()): EntryDTO {
     }),
     clientName: client?.name ?? null,
     processNumber: process?.processNumber ?? null,
+    agreementId: agreementInstallment?.agreementId ?? null,
+    agreementInstallmentId: agreementInstallment?.id ?? null,
+    feeAmount,
+    succumbencyFeeAmount,
+    clientAmount:
+      feeAmount == null
+        ? null
+        : roundCents(Math.max(0, decimalToNumber(amount) - feeAmount)),
   };
 }
 
@@ -172,8 +207,6 @@ const expenseAmountsSelect = {
   paidAt: true,
   paidAmount: true,
 } satisfies Prisma.FinancialEntrySelect;
-
-const roundCents = (value: number) => Math.round(value * 100) / 100;
 
 const isPercentagePayout = (entry: {
   partnerLawyer: { participationType: string } | null;
