@@ -477,6 +477,7 @@ describe.skipIf(!isLocalDb)(
         asOf: "2026-10-31",
         revenue: 3800.1,
         expenses: 830,
+        openingBalance: null,
         registeredResult: 2970.1,
       });
       expect(a).not.toHaveProperty("saldoEmCaixa");

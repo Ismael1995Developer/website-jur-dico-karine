@@ -336,6 +336,9 @@ export function PortfolioCards({ overview }: { overview: FinanceOverview }) {
       >
         <p className="text-gray-600">
           Até {formatDateBR(accumulated.asOf)}. {ACCUMULATED_HINT}
+          {accumulated.openingBalance != null
+            ? ` Inclui saldo inicial de ${formatBRL(accumulated.openingBalance)}.`
+            : ""}
         </p>
       </MetricCard>
     </div>

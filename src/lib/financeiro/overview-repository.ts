@@ -18,7 +18,7 @@
  * Cancelado (`canceledAt`) nunca entra — inclusive o legado "pago e
  * cancelado", que a tela não gera (cancelar limpa a baixa).
  *
- * Consultas: 8 fixas por chamada (nenhuma por parceiro/categoria/mês), todas
+ * Consultas: 9 fixas por chamada (nenhuma por parceiro/categoria/mês), todas
  * filtradas pelo tenant. O realizado é lido de uma vez até o fim do período
  * (acumulado, período, período anterior, fluxo e parceiros saem das mesmas
  * linhas).
@@ -36,6 +36,7 @@ import type { DbClient } from "@/lib/db-transaction";
 import { decimalToNumber, decimalToNumberOrNull } from "@/lib/money";
 import { overdueDueDateLimit, remainingAmount } from "./entry-status";
 import { FinanceError } from "./finance-repository";
+import { openingBalanceInAccumulated } from "./opening-balance";
 import {
   expensePaidAmount,
   nonPartnerPayoutExpenseWhere,
@@ -134,6 +135,7 @@ export async function getFinanceOverview(
     dueRevenue,
     dueExpenses,
     participations,
+    openingRow,
   ] = await Promise.all([
     // Realizado (receita) até o fim do período: acumulado, período, anterior,
     // fluxo e participação apurada dos parceiros.
@@ -222,6 +224,10 @@ export async function getFinanceOverview(
         fixedAmount: true,
         lawyer: { select: { name: true } },
       },
+    }),
+    db.tenantOpeningBalance.findUnique({
+      where: { tenantId },
+      select: { amount: true, asOf: true },
     }),
   ]);
 
@@ -376,6 +382,14 @@ export async function getFinanceOverview(
     expenses: fromCents(expenses),
     result: fromCents(revenue - expenses),
   });
+  const opening = openingRow
+    ? {
+        amount: decimalToNumber(openingRow.amount),
+        asOf: dateOnlyKey(openingRow.asOf) ?? "",
+      }
+    : null;
+  const openingApplies = opening != null && opening.asOf <= to;
+  const openingCents = toCents(openingBalanceInAccumulated(to, opening));
 
   return {
     period: { from, to, today },
@@ -439,8 +453,11 @@ export async function getFinanceOverview(
       asOf: to,
       revenue: fromCents(realizedRevenue.accumulated),
       expenses: fromCents(realizedExpenses.accumulated),
+      openingBalance: openingApplies ? opening.amount : null,
       registeredResult: fromCents(
-        realizedRevenue.accumulated - realizedExpenses.accumulated,
+        realizedRevenue.accumulated -
+          realizedExpenses.accumulated +
+          openingCents,
       ),
     },
     cashFlow: flowMonths.map((month) => ({
