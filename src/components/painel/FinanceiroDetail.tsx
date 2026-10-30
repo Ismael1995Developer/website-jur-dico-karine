@@ -119,13 +119,15 @@ export default function FinanceiroDetail({
     }
   };
 
-  const cancelEntry = async (id: number) => {
+  const cancelEntry = async (id: number, estorno = false) => {
     const reason = window.prompt(
-      data?.entry.recurrenceId
-        ? `${OCCURRENCE_CANCEL_NOTE}
+      estorno
+        ? "Motivo do estorno:"
+        : data?.entry.recurrenceId
+          ? `${OCCURRENCE_CANCEL_NOTE}
 
 Motivo do cancelamento:`
-        : "Motivo do cancelamento:",
+          : "Motivo do cancelamento:",
     );
     if (!reason || !reason.trim()) return;
     setBusy(true);
@@ -138,7 +140,12 @@ Motivo do cancelamento:`
       if (res.ok) load();
       else {
         const d = await res.json().catch(() => ({}));
-        alert(d.error || "Não foi possível cancelar.");
+        alert(
+          d.error ||
+            (estorno
+              ? "Não foi possível estornar."
+              : "Não foi possível cancelar."),
+        );
       }
     } finally {
       setBusy(false);
@@ -198,6 +205,8 @@ Motivo do cancelamento:`
   const { entry, title, recurrence } = data;
   const isRecurrent = entry.recurrenceId != null;
   const isReceita = entry.type === "receita";
+  const canReverseExpense =
+    !isReceita && (entry.status === "pago" || entry.status === "parcial");
   const isTitle = entry.installmentTotal > 1;
   const meta = ENTRY_STATUS_META[entry.status];
   const paidCount = title.filter((t) => t.status === "pago").length;
@@ -285,16 +294,28 @@ Motivo do cancelamento:`
           >
             <Pencil className="w-4 h-4" /> Editar
           </Link>
-          {entry.status !== "cancelado" && entry.status !== "pago" && (
+          {canReverseExpense && (
             <button
-              onClick={() => cancelEntry(entry.id)}
+              onClick={() => cancelEntry(entry.id, true)}
               disabled={busy}
-              title="Cancela sem excluir — preserva o histórico"
+              title="Estorna a despesa paga — sai do caixa e guarda a baixa"
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-200 text-amber-700 text-sm font-medium hover:bg-amber-50 transition-colors disabled:opacity-50"
             >
-              <Ban className="w-4 h-4" /> Cancelar
+              <Ban className="w-4 h-4" /> Estornar
             </button>
           )}
+          {entry.status !== "cancelado" &&
+            entry.status !== "pago" &&
+            !canReverseExpense && (
+              <button
+                onClick={() => cancelEntry(entry.id)}
+                disabled={busy}
+                title="Cancela sem excluir — preserva o histórico"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-200 text-amber-700 text-sm font-medium hover:bg-amber-50 transition-colors disabled:opacity-50"
+              >
+                <Ban className="w-4 h-4" /> Cancelar
+              </button>
+            )}
           {/* Ocorrência de despesa recorrente não é excluída: o período
               seria recriado pela sincronização — cancela-se (pula o mês). */}
           {!isRecurrent && (

@@ -200,11 +200,6 @@ export default function FinanceiroForm({
     clearErrors();
     setSubmitError(null);
     setClientError(null);
-    // Receita sempre precisa de cliente; despesa administrativa não (Épico 01).
-    if (values.type === "receita" && !clientId) {
-      setClientError("Selecione o cliente vinculado ao lançamento.");
-      return;
-    }
 
     const schema = isEdit ? updateEntrySchema : createEntrySchema;
     const payload = isEdit
@@ -325,11 +320,11 @@ export default function FinanceiroForm({
       )}
 
       <div className="bg-white rounded-xl border border-gray-200 p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {/* Cliente: obrigatório para receita; opcional para despesa
-            administrativa do escritório (Épico 01/03). */}
+        {/* Cliente opcional. Processo, quando informado, continua exigindo
+            cliente — a API recusa o vínculo sem ele. */}
         <div className="sm:col-span-2">
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            Cliente{type === "receita" ? " *" : " (opcional)"}
+            Cliente (opcional)
           </label>
           {clientId ? (
             <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-gray-50">
@@ -351,11 +346,7 @@ export default function FinanceiroForm({
               <input
                 value={clientQuery}
                 onChange={(e) => setClientQuery(e.target.value)}
-                placeholder={
-                  type === "despesa"
-                    ? "Buscar cliente… (deixe em branco para despesa do escritório)"
-                    : "Buscar cliente…"
-                }
+                placeholder="Buscar cliente… (deixe em branco se não houver)"
                 className={`${inputClass} pl-9`}
               />
               {clientResults.length > 0 && (

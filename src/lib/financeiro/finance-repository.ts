@@ -783,6 +783,19 @@ export async function createEntries(
   return created.map((e) => toEntryDTO(e));
 }
 
+/** Quanto o repasse já baixado ocupa do devido. Cancelado ou em aberto vale zero. */
+function settledPayout(entry: {
+  amount: { toNumber(): number } | number;
+  paidAmount: { toNumber(): number } | number | null;
+  paidAt: Date | null;
+  canceledAt: Date | null;
+}): number {
+  if (!entry.paidAt || entry.canceledAt) return 0;
+  return (
+    decimalToNumberOrNull(entry.paidAmount) ?? decimalToNumber(entry.amount)
+  );
+}
+
 export async function updateEntry(
   id: number,
   tenantId: string,
@@ -807,10 +820,8 @@ export async function updateEntry(
   });
   if (!existing) throw new FinanceError("Lançamento não encontrado", 404);
   const targetClientId = input.clientId ?? existing.clientId;
-  // Receita sempre precisa de cliente vinculado (regra preservada). Despesa
-  // administrativa pode não ter cliente algum (Épico 01).
-  if (existing.type === "receita" && !targetClientId)
-    throw new FinanceError("Vincule um cliente ao lançamento");
+  // Cliente é opcional na receita (correspondente) e na despesa. Processo
+  // continua exigindo cliente, logo abaixo.
   if (targetClientId) {
     const client = await prisma.client.findFirst({
       where: { id: targetClientId, tenantId },
@@ -866,6 +877,13 @@ export async function updateEntry(
       softCancelPatch(existing, input.cancelReason ?? null, actorId ?? null),
     );
   if (input.canceled === false) Object.assign(data, reopenPatch(existing));
+  if (
+    input.cancelReason !== undefined &&
+    input.canceled !== true &&
+    input.canceled !== false
+  ) {
+    data.cancelReason = input.cancelReason ?? null;
+  }
   if (input.paid === true) {
     data.paidAt = parseBrazilDate(input.paidAt!);
     // Valor pago menor que o valor => status "parcial" (derivado).
@@ -875,7 +893,7 @@ export async function updateEntry(
     data.canceledPaidAt = null;
     data.canceledPaidAmount = null;
   }
-  if (input.paid === false) {
+  if (input.paid === false || (input.paidAt === null && input.paid !== true)) {
     data.paidAt = null;
     data.paidAmount = null;
   }
@@ -897,12 +915,11 @@ export async function updateEntry(
       data,
       include: relInclude,
     });
+    const previousPayout = settledPayout(existing);
+    const nextPayout = settledPayout(updated);
     if (
       updated.partnerPayoutInstallmentId &&
-      (input.amount !== undefined ||
-        input.paidAmount !== undefined ||
-        input.paid === true ||
-        input.canceled === false)
+      nextPayout > previousPayout + 0.005
     ) {
       await assertPayoutEditWithinDue(tx, tenantId, {
         ...updated,
@@ -914,6 +931,7 @@ export async function updateEntry(
       (input.amount !== undefined ||
         input.paidAmount !== undefined ||
         input.paid !== undefined ||
+        input.paidAt === null ||
         input.canceled !== undefined)
     ) {
       await assertInstallmentPayoutsWithinDue(

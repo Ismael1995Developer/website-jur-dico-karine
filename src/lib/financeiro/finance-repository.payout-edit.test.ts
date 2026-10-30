@@ -92,26 +92,48 @@ describe("updateEntry — repasse a parceiro", () => {
   });
 
   it("acima do devido: o erro sobe e a edição não é concluída", async () => {
-    financialEntry.update.mockResolvedValue(payoutEntry({ amount: 900 }));
+    financialEntry.update.mockResolvedValue(
+      payoutEntry({ amount: 900, paidAmount: 900 }),
+    );
     assertPayoutEditWithinDue.mockRejectedValueOnce(
       Object.assign(new Error("passa do devido"), { status: 400 }),
     );
 
     await expect(
-      updateEntry(900, TENANT, { amount: 900 } as never, 1),
+      updateEntry(900, TENANT, { amount: 900, paidAmount: 900 } as never, 1),
     ).rejects.toMatchObject({ status: 400 });
   });
 
-  it("nova baixa, valor pago e reabertura de cancelado também revalidam", async () => {
+  it("reenviar o valor atual não revalida", async () => {
     financialEntry.update.mockResolvedValue(payoutEntry());
-    for (const input of [
-      { paid: true, paidAt: "2026-10-05" },
-      { paid: true, paidAt: "2026-10-05", paidAmount: 650 },
-      { canceled: false },
-    ]) {
-      await updateEntry(900, TENANT, input as never, 1);
-    }
-    expect(assertPayoutEditWithinDue).toHaveBeenCalledTimes(3);
+    await updateEntry(900, TENANT, { amount: 600 } as never, 1);
+    expect(assertPayoutEditWithinDue).not.toHaveBeenCalled();
+  });
+
+  it("subir o valor pago revalida", async () => {
+    financialEntry.update.mockResolvedValue(payoutEntry({ paidAmount: 650 }));
+    await updateEntry(
+      900,
+      TENANT,
+      { paid: true, paidAt: "2026-10-05", paidAmount: 650 } as never,
+      1,
+    );
+    expect(assertPayoutEditWithinDue).toHaveBeenCalledTimes(1);
+  });
+
+  it("reabrir um cancelado restaura a baixa e revalida", async () => {
+    financialEntry.findFirst.mockResolvedValue(
+      payoutEntry({
+        canceledAt: PAID_AT,
+        paidAt: null,
+        paidAmount: null,
+        canceledPaidAt: PAID_AT,
+        canceledPaidAmount: 600,
+      }),
+    );
+    financialEntry.update.mockResolvedValue(payoutEntry());
+    await updateEntry(900, TENANT, { canceled: false } as never, 1);
+    expect(assertPayoutEditWithinDue).toHaveBeenCalledTimes(1);
   });
 
   it("editar só descrição/observação não revalida (não bloqueia legado)", async () => {
@@ -185,6 +207,62 @@ describe("updateEntry — parcela de acordo com repasse", () => {
     await expect(
       updateEntry(700, TENANT, { paid: false } as never, 1),
     ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("motivo avulso não muda o cancelamento; paidAt null limpa a baixa", async () => {
+    financialEntry.findFirst.mockResolvedValue(
+      payoutEntry({
+        type: "receita",
+        clientId: null,
+        partnerLawyerId: null,
+        partnerPayoutInstallmentId: null,
+        agreementInstallment: null,
+      }),
+    );
+    financialEntry.update.mockResolvedValue(
+      payoutEntry({ type: "receita", clientId: null }),
+    );
+
+    await updateEntry(
+      900,
+      TENANT,
+      { cancelReason: "Texto corrigido" } as never,
+      1,
+    );
+    expect(financialEntry.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { cancelReason: "Texto corrigido" },
+      }),
+    );
+
+    await updateEntry(900, TENANT, { paidAt: null } as never, 1);
+    expect(financialEntry.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: { paidAt: null, paidAmount: null },
+      }),
+    );
+  });
+
+  it("receita sem cliente é aceita", async () => {
+    financialEntry.findFirst.mockResolvedValue(
+      payoutEntry({
+        type: "receita",
+        clientId: null,
+        partnerLawyerId: null,
+        partnerPayoutInstallmentId: null,
+      }),
+    );
+    financialEntry.update.mockResolvedValue(
+      payoutEntry({
+        type: "receita",
+        clientId: null,
+        description: "Correspondente",
+      }),
+    );
+    await expect(
+      updateEntry(900, TENANT, { description: "Correspondente" } as never, 1),
+    ).resolves.toMatchObject({ description: "Correspondente" });
+    expect(client.findFirst).not.toHaveBeenCalled();
   });
 
   it("só descrição: não passa pela regra", async () => {

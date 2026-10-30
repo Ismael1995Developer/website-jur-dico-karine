@@ -90,7 +90,7 @@ export const FINANCE_FIELD_HINTS: Record<string, string> = {
   partnerId: PARTNER_PAYOUT_HINT,
 };
 
-function refuseFuturePayment(paidAt: string | undefined, ctx: IssueCtx) {
+function refuseFuturePayment(paidAt: string | null | undefined, ctx: IssueCtx) {
   const error = futurePaymentError(paidAt);
   if (error) ctx.addIssue({ code: "custom", path: ["paidAt"], message: error });
 }
@@ -106,8 +106,8 @@ export const createEntrySchema = z
     dueDate: requiredDate("Informe o vencimento"),
     category: optStr(60),
     paymentMethod: optMethod,
-    /** Obrigatório só para receita — despesa administrativa (pró-labore,
-     * aluguel, softwares…) não tem cliente vinculado (Épico 01). */
+    /** Opcional. Trabalho de correspondente pode ser receita sem cliente.
+     * Processo continua exigindo cliente (validado no repositório). */
     clientId: optId,
     /** Só faz sentido junto de um cliente — validado no repositório. */
     processId: optId,
@@ -134,13 +134,6 @@ export const createEntrySchema = z
   })
   .strict()
   .superRefine((value, ctx) => {
-    if (value.type === "receita" && !value.clientId) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["clientId"],
-        message: "Selecione o cliente",
-      });
-    }
     const wantsPayment =
       value.status === "pago" ||
       value.status === "parcial" ||
@@ -214,7 +207,9 @@ export const updateEntrySchema = z
     clientId: optId,
     processId: optId.nullable().optional(),
     paid: z.boolean().optional(),
-    paidAt: optDate,
+    /** `null` limpa a baixa (o mesmo efeito de `paid: false`). A criação
+     * continua no `optDate` acima, que não aceita `null`. */
+    paidAt: z.union([z.null(), optDate]),
     paidAmount: z.preprocess(
       toMoney,
       z.number().positive("Informe o valor efetivamente pago").optional(),

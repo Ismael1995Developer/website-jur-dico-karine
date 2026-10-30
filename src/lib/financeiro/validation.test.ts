@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { futurePaymentError } from "./date-guards";
 import { createEntrySchema, updateEntrySchema } from "./validation";
 
 describe("createEntrySchema", () => {
@@ -117,17 +118,14 @@ describe("createEntrySchema", () => {
     }
   });
 
-  it("rejeita receita sem cliente", () => {
+  it("aceita receita sem cliente", () => {
     const r = createEntrySchema.safeParse({
       type: "receita",
-      description: "Honorários contratuais",
+      description: "Honorários de correspondente",
       amount: "5000",
       dueDate: "2026-08-05",
     });
-    expect(r.success).toBe(false);
-    if (!r.success) {
-      expect(r.error.issues.some((i) => i.path[0] === "clientId")).toBe(true);
-    }
+    expect(r.success).toBe(true);
   });
 });
 
@@ -149,5 +147,34 @@ describe("updateEntrySchema", () => {
   it("rejeita forma de pagamento inválida", () => {
     const r = updateEntrySchema.safeParse({ paymentMethod: "bitcoin" });
     expect(r.success).toBe(false);
+  });
+
+  it("paidAt null limpa a baixa; com paid true continua recusado", () => {
+    const cleared = updateEntrySchema.safeParse({ paidAt: null });
+    expect(cleared.success).toBe(true);
+    if (cleared.success) expect(cleared.data.paidAt).toBeNull();
+    expect(
+      updateEntrySchema.safeParse({ paid: true, paidAt: null }).success,
+    ).toBe(false);
+  });
+
+  it("pagamento no futuro devolve o texto da guarda de data", () => {
+    const paidAt = "2099-01-01";
+    const parsed = updateEntrySchema.safeParse({ paid: true, paidAt });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(parsed.error.issues.map((issue) => issue.message)).toContain(
+        futurePaymentError(paidAt),
+      );
+    }
+  });
+
+  it("aceita só o motivo, sem canceled", () => {
+    const parsed = updateEntrySchema.safeParse({
+      cancelReason: "Texto corrigido",
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success)
+      expect(parsed.data.cancelReason).toBe("Texto corrigido");
   });
 });
