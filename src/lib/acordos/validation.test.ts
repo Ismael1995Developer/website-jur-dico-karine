@@ -59,17 +59,17 @@ describe("createAgreementSchema", () => {
     expect(result.success).toBe(true);
   });
 
-  it("ignora silenciosamente 'type' e 'agreementNumber' enviados pelo cliente (não fazem parte do contrato)", () => {
+  it("descarta type e preserva agreementNumber quando ele vem no corpo", () => {
     const result = createAgreementSchema.safeParse({
       clientId: 1,
       type: "despesa",
-      agreementNumber: "QUALQUER-COISA",
+      agreementNumber: "ACD-99",
       installments: [baseInstallment],
     });
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.data).not.toHaveProperty("type");
-      expect(result.data).not.toHaveProperty("agreementNumber");
+      expect(result.data.agreementNumber).toBe("ACD-99");
     }
   });
 

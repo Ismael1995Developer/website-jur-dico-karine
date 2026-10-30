@@ -74,7 +74,7 @@ describe("campos desconhecidos em acordos (item 10)", () => {
     expect(unknownFields(nested.error!)).toEqual(["installments.0.status"]);
   });
 
-  it("criação: `type` e `agreementNumber` legados seguem aceitos e descartados", () => {
+  it("criação: `type` segue descartado e `agreementNumber` é preservado", () => {
     const parsed = createAgreementSchema.safeParse({
       clientId: 1,
       type: "despesa",
@@ -83,6 +83,7 @@ describe("campos desconhecidos em acordos (item 10)", () => {
     });
     expect(parsed.success).toBe(true);
     expect(parsed.data).not.toHaveProperty("type");
+    expect(parsed.data?.agreementNumber).toBe("X");
   });
 
   it("edição do acordo: percentual do parceiro não é do acordo → 400", () => {
