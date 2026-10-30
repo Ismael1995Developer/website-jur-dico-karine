@@ -111,6 +111,28 @@ describe("updateAgreementInstallment — repasses já baixados", () => {
     expect(agreementInstallment.findUniqueOrThrow).not.toHaveBeenCalled();
   });
 
+  it("motivo avulso grava a coluna sem cancelar", async () => {
+    await run({ cancelReason: "Texto corrigido" });
+    expect(financialEntry.update).toHaveBeenCalledWith({
+      where: { id: 900 },
+      data: { cancelReason: "Texto corrigido" },
+    });
+    expect(assertInstallmentPayoutsWithinDue).not.toHaveBeenCalled();
+  });
+
+  it("paidAt null limpa a baixa e revalida o repasse", async () => {
+    await run({ paidAt: null });
+    expect(financialEntry.update).toHaveBeenCalledWith({
+      where: { id: 900 },
+      data: { paidAt: null, paidAmount: null },
+    });
+    expect(assertInstallmentPayoutsWithinDue).toHaveBeenCalledWith(
+      tx,
+      "t1",
+      55,
+    );
+  });
+
   it("só observação da parcela: não passa pela regra", async () => {
     await run({ customNote: "ok" });
     expect(assertInstallmentPayoutsWithinDue).not.toHaveBeenCalled();

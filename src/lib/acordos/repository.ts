@@ -1119,6 +1119,13 @@ export async function updateAgreementInstallment(
     );
   if (input.canceled === false)
     Object.assign(entryData, reopenPatch(row.financialEntry));
+  if (
+    input.cancelReason !== undefined &&
+    input.canceled !== true &&
+    input.canceled !== false
+  ) {
+    entryData.cancelReason = input.cancelReason ?? null;
+  }
   if (input.paid === true) {
     entryData.paidAt = parseBrazilDate(input.paidAt!);
     // Valor pago menor que o valor da parcela => parcial (derivado).
@@ -1128,7 +1135,7 @@ export async function updateAgreementInstallment(
     entryData.canceledPaidAt = null;
     entryData.canceledPaidAmount = null;
   }
-  if (input.paid === false) {
+  if (input.paid === false || (input.paidAt === null && input.paid !== true)) {
     entryData.paidAt = null;
     entryData.paidAmount = null;
   }
@@ -1158,6 +1165,7 @@ export async function updateAgreementInstallment(
     if (
       row.agreement.tenantId &&
       (input.paid !== undefined ||
+        input.paidAt === null ||
         input.paidAmount !== undefined ||
         input.canceled !== undefined ||
         "feeAmount" in installmentData ||

@@ -251,7 +251,11 @@ export const updateAgreementInstallmentSchema = z
     succumbencyFeeAmount: nonNegativeMoney.optional(),
     feeOverrideReason,
     paid: z.boolean().optional(),
-    paidAt: z.preprocess(emptyToUndefined, date.optional()),
+    /** `null` limpa a baixa, como `paid: false`. */
+    paidAt: z.union([
+      z.null(),
+      z.preprocess(emptyToUndefined, date.optional()),
+    ]),
     paidAmount: money.optional(),
     canceled: z.boolean().optional(),
     cancelReason: optionalText(500),
