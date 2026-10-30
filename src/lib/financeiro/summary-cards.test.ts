@@ -107,6 +107,8 @@ function despesa(
     competenceMonth: null,
     partnerLawyer: null,
     agreementInstallment: null,
+    // Coluna com default false: lançamento antigo continua no caixa.
+    paidOutside: false,
     ...extra,
   };
 }
@@ -318,6 +320,26 @@ describe("repasse ao parceiro (item 15)", () => {
     expect(depois.periodo.despesas).toBe(1100);
     // O repasse de 1.560 já vinculado nunca entrou em nenhum dos dois.
     expect(antes.periodo.despesasPagas).toBe(2700);
+  });
+
+  it("repasse pago por fora quita o parceiro e não entra no caixa", async () => {
+    db.rows = [
+      despesa(1, 100, "2026-10-05", paid(100, "2026-10-05")),
+      despesa(2, 400, "2026-10-06", {
+        paidOutside: true,
+        partnerLawyer: JULIANO,
+        ...paid(400, "2026-10-06"),
+      }),
+    ];
+    const summary = await computeSummary(
+      TENANT,
+      undefined,
+      "2026-10-01",
+      "2026-10-31",
+      NOW,
+    );
+    expect(summary.periodo.despesas).toBe(100);
+    expect(summary.pago).toBe(100);
   });
 
   it("repasse em aberto fica no 'a pagar' (é obrigação), mas separado", async () => {
