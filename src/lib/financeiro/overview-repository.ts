@@ -170,6 +170,7 @@ export async function getFinanceOverview(
         ...base,
         type: "despesa",
         partnerLawyerId: { not: null },
+        paidOutside: false,
         paidAt: periodRange,
       },
       select: {
