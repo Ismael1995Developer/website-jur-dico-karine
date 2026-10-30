@@ -314,6 +314,25 @@ describe("requireStaff/requirePermission — BUG-009 (continuação): mustChange
     });
   });
 
+  it("humano com escopo SELF continua SELF no VIEW — o alargamento é só da chave de agente", async () => {
+    mockSession(1);
+    userMock.findUnique.mockResolvedValue({
+      ...baseUserRow,
+      kind: "HUMAN",
+      mustChangePassword: false,
+    });
+    repoMock.getEffectivePermissions.mockResolvedValue(
+      new Map([["agreements:view", { scope: "SELF", isOverride: false }]]),
+    );
+
+    await expect(
+      requirePermission("agreements", "VIEW"),
+    ).resolves.toMatchObject({
+      scope: "SELF",
+      user: { kind: "HUMAN" },
+    });
+  });
+
   it("mustChangePassword=true: requireAuth() puro NÃO bloqueia — é o que mantém /api/painel/perfil/senha acessível para o usuário conseguir trocar a senha", async () => {
     mockSession(1);
     userMock.findUnique.mockResolvedValue({

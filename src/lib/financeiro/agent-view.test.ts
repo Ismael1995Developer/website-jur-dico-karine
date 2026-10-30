@@ -265,6 +265,36 @@ describe("toLeanEntry — só o necessário para a análise", () => {
       clientName: "Maria Exemplo",
       installmentNumber: 1,
       installmentTotal: 1,
+      agreementId: null,
+      agreementInstallmentId: null,
+      feeAmount: null,
+      succumbencyFeeAmount: null,
+      clientAmount: null,
+    });
+  });
+
+  it("parcela de acordo: acordo, honorário e valor do cliente", async () => {
+    db.rows = [
+      entry(12, "2026-10-10", {
+        amount: new Prisma.Decimal("1000"),
+        agreementInstallment: {
+          id: 44,
+          agreementId: 8,
+          installmentNumber: 2,
+          feeAmount: new Prisma.Decimal("400"),
+          succumbencyFeeAmount: new Prisma.Decimal("50"),
+        },
+      }),
+    ];
+    const [lean] = (await listEntryPage(query({}), TENANT)).entries.map(
+      toLeanEntry,
+    );
+    expect(lean).toMatchObject({
+      agreementId: 8,
+      agreementInstallmentId: 44,
+      feeAmount: 400,
+      succumbencyFeeAmount: 50,
+      clientAmount: 600,
     });
   });
 

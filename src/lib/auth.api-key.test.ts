@@ -168,6 +168,34 @@ describe("agente de IA nunca administra (decisão de 2026-10-07)", () => {
     expect(repoMock.getEffectivePermissions).not.toHaveBeenCalled();
   });
 
+  it("VIEW com escopo não-ALL lê o tenant inteiro; escrita fica no escopo do cargo", async () => {
+    withApiKey();
+    repoMock.getEffectivePermissions.mockResolvedValue(
+      new Map([
+        ["agreements:view", { scope: "SELF", isOverride: false }],
+        ["agreements:edit", { scope: "ASSIGNED", isOverride: false }],
+      ]),
+    );
+
+    await expect(
+      requirePermission("agreements", "VIEW"),
+    ).resolves.toMatchObject({ scope: "ALL", user: { kind: "AI" } });
+    await expect(
+      requirePermission("agreements", "EDIT"),
+    ).resolves.toMatchObject({ scope: "ASSIGNED", user: { kind: "AI" } });
+  });
+
+  it("sem agreements:VIEW continua 403, mesmo sendo agente", async () => {
+    withApiKey();
+    repoMock.getEffectivePermissions.mockResolvedValue(new Map());
+
+    await expect(requirePermission("agreements", "VIEW")).rejects.toMatchObject(
+      {
+        status: 403,
+      },
+    );
+  });
+
   it("módulos liberados pelo cargo passam, com o escopo do cargo", async () => {
     withApiKey();
     repoMock.getEffectivePermissions.mockResolvedValue(
@@ -256,13 +284,16 @@ describe("matriz do agente aplicada às chamadas por chave", () => {
   );
 
   it.each(["SELF", "DEPARTMENT", "ALL"])(
-    "devolve o escopo marcado (%s) para a rota aplicar",
+    "VIEW do agente lê tudo; %s só vale na escrita",
     async (scope) => {
       withApiKey();
       repoMock.getEffectivePermissions.mockResolvedValue(
-        grants(["finance", "VIEW", scope]),
+        grants(["finance", "VIEW", scope], ["finance", "EDIT", scope]),
       );
       await expect(requirePermission("finance", "VIEW")).resolves.toMatchObject(
+        { scope: "ALL" },
+      );
+      await expect(requirePermission("finance", "EDIT")).resolves.toMatchObject(
         { scope },
       );
     },
