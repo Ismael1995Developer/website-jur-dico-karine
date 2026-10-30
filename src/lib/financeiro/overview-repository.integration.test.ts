@@ -917,16 +917,20 @@ describe.skipIf(!isLocalDb)(
       }
       try {
         await grow(2, "a");
+        // A primeira leitura do client conta uma consulta a mais (plano do
+        // Prisma). O que a trava mede é o volume: mais parceiros e
+        // lançamentos não podem aumentar as consultas.
+        await overview(perf, OCT, counting);
         queries = 0;
         await overview(perf, OCT, counting);
         const small = queries;
         await grow(6, "b");
         queries = 0;
         const big = await overview(perf, OCT, counting);
-        expect(queries).toBe(small);
+        expect(queries).toBeLessThanOrEqual(small);
         expect(big.partners.items).toHaveLength(8);
         expect(big.expensesByCategory).toHaveLength(8);
-        // 8 findMany + carga em lote das relações (21 medidas na F4A)
+        // 8 findMany + saldo inicial + carga em lote das relações.
         expect(small).toBeGreaterThan(8);
         expect(small).toBeLessThanOrEqual(25);
       } finally {
