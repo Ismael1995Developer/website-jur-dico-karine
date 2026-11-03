@@ -22,6 +22,16 @@ RUN npm ci --prefer-offline --no-audit --maxsockets=1 --loglevel=error || \
      npm cache clean --force && \
      npm ci --prefer-offline --no-audit --maxsockets=1 --loglevel=error)
 
+# Gateway de WhatsApp (Baileys). Processo separado, no mesmo container.
+FROM base AS gateway
+RUN apk add --no-cache python3 make g++
+WORKDIR /gateway
+COPY services/wpp-gateway/package.json services/wpp-gateway/package-lock.json ./
+RUN npm ci --prefer-offline --no-audit --loglevel=error
+COPY services/wpp-gateway/tsconfig.json services/wpp-gateway/tsconfig.build.json ./
+COPY services/wpp-gateway/src ./src
+RUN npm run build && npm prune --omit=dev
+
 # Rebuild do código fonte apenas quando necessário
 FROM base AS builder
 WORKDIR /app
@@ -93,8 +103,13 @@ RUN mkdir -p /app/public/uploads \
 # docker-compose.yml). Sem isso, o processo roda como usuário não-root
 # (nextjs) e não tem permissão para criar essa pasta em runtime, já que
 # /app pertence ao root — mesmo motivo do bloco de public/uploads acima.
-RUN mkdir -p /app/var/imports \
-    && chown -R nextjs:nodejs /app/var/imports
+RUN mkdir -p /app/var/imports /app/var/wpp-sessions \
+    && chown -R nextjs:nodejs /app/var/imports /app/var/wpp-sessions
+
+# Gateway compilado. O entrypoint sobe este processo antes do Next.
+COPY --from=gateway --chown=nextjs:nodejs /gateway/package.json /app/wpp-gateway/package.json
+COPY --from=gateway --chown=nextjs:nodejs /gateway/node_modules /app/wpp-gateway/node_modules
+COPY --from=gateway --chown=nextjs:nodejs /gateway/dist /app/wpp-gateway/dist
 
 USER nextjs
 

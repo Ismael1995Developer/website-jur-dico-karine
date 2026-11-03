@@ -44,5 +44,15 @@ else
   echo "[entrypoint] CF_ZONE_ID/CF_API_TOKEN ausentes — purge do Cloudflare desativado."
 fi
 
+if [ -n "$WPP_GATEWAY_TOKEN" ] && [ -f /app/wpp-gateway/dist/server.js ]; then
+  echo "[entrypoint] Iniciando gateway de WhatsApp..."
+  WPP_SESSIONS_DIR="${WPP_SESSIONS_DIR:-/app/var/wpp-sessions}" \
+    PORT=8080 \
+    NODE_ENV=production \
+    node /app/wpp-gateway/dist/server.js &
+else
+  echo "[entrypoint] WPP_GATEWAY_TOKEN ausente — WhatsApp desligado."
+fi
+
 echo "[entrypoint] Iniciando servidor Next.js..."
 exec node server.js

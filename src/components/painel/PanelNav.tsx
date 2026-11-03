@@ -17,6 +17,7 @@ import {
   FileSignature,
   LayoutDashboard,
   ClipboardList,
+  MessageCircle,
   Settings,
   Handshake,
   KanbanSquare,
@@ -79,6 +80,12 @@ const sections: NavSection[] = [
         href: "/painel/atendimentos",
         icon: ClipboardList,
         permission: { resource: "attendances", action: "VIEW" },
+      },
+      {
+        name: "Chat",
+        href: "/painel/chat",
+        icon: MessageCircle,
+        permission: { resource: "chat", action: "VIEW" },
       },
       {
         name: "Clientes",
