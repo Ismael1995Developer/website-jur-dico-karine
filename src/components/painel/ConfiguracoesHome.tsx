@@ -22,14 +22,23 @@ import {
   Columns3,
   Wallet,
   CreditCard,
+  MessageCircle,
   type LucideIcon,
 } from "lucide-react";
+import WhatsAppSettings from "@/components/painel/WhatsAppSettings";
 import { type OptionDTO, type OptionKind } from "@/lib/config/options";
 import type { LegalActionStageDTO } from "@/lib/acoes/types";
 import type { TagDTO } from "@/lib/tags/types";
 import { formatDateTimeBR } from "@/lib/datas";
 
-type SectionId = OptionKind | "tags" | "stages" | "djen" | "google" | "meta";
+type SectionId =
+  | OptionKind
+  | "tags"
+  | "stages"
+  | "djen"
+  | "google"
+  | "meta"
+  | "whatsapp";
 
 const TILES: {
   id: string;
@@ -121,6 +130,14 @@ const TILES: {
     icon: CalendarClock,
     tone: "bg-sky-50 text-sky-700",
     section: "google",
+  },
+  {
+    id: "whatsapp",
+    label: "WhatsApp",
+    description: "Conecte o número do escritório lendo o QR Code.",
+    icon: MessageCircle,
+    tone: "bg-emerald-50 text-emerald-600",
+    section: "whatsapp",
   },
   {
     id: "meta",
@@ -223,6 +240,8 @@ function SectionBody({ id }: { id: SectionId }) {
       return <GoogleCard />;
     case "meta":
       return <MetaAdsCard />;
+    case "whatsapp":
+      return <WhatsAppSettings />;
   }
 }
 

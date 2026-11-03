@@ -174,6 +174,12 @@ export const RESOURCE_CATALOG: ResourceDefinition[] = [
     scoped: true,
   },
   {
+    resource: "chat",
+    label: "Chat",
+    group: "Comercial",
+    actions: ["VIEW", "CREATE"],
+  },
+  {
     resource: "appointments",
     label: "Agendamentos",
     group: "Comercial",
