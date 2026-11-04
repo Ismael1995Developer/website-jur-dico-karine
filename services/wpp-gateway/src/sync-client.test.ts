@@ -24,7 +24,10 @@ interface MutableEnv {
 
 /** O `env` real é `as const` (readonly); a versão mockada aqui não é, mas o
  *  TS ainda resolve o tipo importado pelo módulo original — cast local. */
-async function setSyncEnv(url: string | undefined, secret: string | undefined): Promise<void> {
+async function setSyncEnv(
+  url: string | undefined,
+  secret: string | undefined,
+): Promise<void> {
   const mod = await import("./env");
   const env = mod.env as unknown as MutableEnv;
   env.syncWebhookUrl = url;
@@ -110,7 +113,9 @@ describe("SyncClient", () => {
     await vi.advanceTimersByTimeAsync(FLUSH_IDLE_MS + 50);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const body = JSON.parse((fetchMock.mock.calls[0]?.[1] as RequestInit).body as string);
+    const body = JSON.parse(
+      (fetchMock.mock.calls[0]?.[1] as RequestInit).body as string,
+    );
     expect(body.messages).toHaveLength(1);
     expect(body.messages[0].ackStatus).toBe(4);
   });
@@ -127,7 +132,9 @@ describe("SyncClient", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const body = JSON.parse((fetchMock.mock.calls[0]?.[1] as RequestInit).body as string);
+    const body = JSON.parse(
+      (fetchMock.mock.calls[0]?.[1] as RequestInit).body as string,
+    );
     expect(body.messages).toHaveLength(FLUSH_MAX_ITEMS);
   });
 
@@ -138,7 +145,9 @@ describe("SyncClient", () => {
     const client = new SyncClient("marketing");
 
     client.enqueueMessage(makeMessage());
-    await expect(vi.advanceTimersByTimeAsync(FLUSH_IDLE_MS + 50)).resolves.not.toThrow();
+    await expect(
+      vi.advanceTimersByTimeAsync(FLUSH_IDLE_MS + 50),
+    ).resolves.not.toThrow();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -169,7 +178,9 @@ describe("SyncClient", () => {
     // Nada se perde no fatiamento, e a conversa vai antes das mensagens dela.
     expect(bodies[0].chats).toHaveLength(1);
     expect(bodies.reduce((sum, b) => sum + b.messages.length, 0)).toBe(700);
-    const ids = new Set(bodies.flatMap((b) => b.messages.map((m: { id: string }) => m.id)));
+    const ids = new Set(
+      bodies.flatMap((b) => b.messages.map((m: { id: string }) => m.id)),
+    );
     expect(ids.size).toBe(700);
   });
 
@@ -185,7 +196,9 @@ describe("SyncClient", () => {
 
     await vi.advanceTimersByTimeAsync(RETRY_BASE_MS + 50);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    const body = JSON.parse((fetchMock.mock.calls[1]?.[1] as RequestInit).body as string);
+    const body = JSON.parse(
+      (fetchMock.mock.calls[1]?.[1] as RequestInit).body as string,
+    );
     expect(body.messages).toHaveLength(1);
     expect(body.messages[0].id).toBe("msg-1");
   });
@@ -214,12 +227,17 @@ describe("SyncClient", () => {
     client.ingest({ type: "qr", qr: "abc" });
     client.ingest({ type: "message", message: makeMessage() });
     client.ingest({ type: "chat", chat: makeChat() });
-    client.ingest({ type: "chat-deleted", chatId: "5554999999999@s.whatsapp.net" });
+    client.ingest({
+      type: "chat-deleted",
+      chatId: "5554999999999@s.whatsapp.net",
+    });
 
     await vi.advanceTimersByTimeAsync(FLUSH_IDLE_MS + 50);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const body = JSON.parse((fetchMock.mock.calls[0]?.[1] as RequestInit).body as string);
+    const body = JSON.parse(
+      (fetchMock.mock.calls[0]?.[1] as RequestInit).body as string,
+    );
     expect(body.messages).toHaveLength(1);
     expect(body.chats).toHaveLength(1);
     expect(body.deletedChatJids).toEqual(["5554999999999@s.whatsapp.net"]);

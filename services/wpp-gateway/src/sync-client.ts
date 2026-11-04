@@ -121,7 +121,10 @@ export class SyncClient {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = setTimeout(() => void this.flush(), FLUSH_IDLE_MS);
     if (!this.maxWaitTimer) {
-      this.maxWaitTimer = setTimeout(() => void this.flush(), FLUSH_MAX_WAIT_MS);
+      this.maxWaitTimer = setTimeout(
+        () => void this.flush(),
+        FLUSH_MAX_WAIT_MS,
+      );
     }
 
     if (this.bufferedItems() >= FLUSH_MAX_ITEMS) void this.flush();

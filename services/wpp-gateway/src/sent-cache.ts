@@ -135,10 +135,7 @@ export class SentMessageCache {
   private persist(): void {
     try {
       fs.mkdirSync(this.dir, { recursive: true });
-      fs.writeFileSync(
-        this.file,
-        JSON.stringify([...this.entries], replacer),
-      );
+      fs.writeFileSync(this.file, JSON.stringify([...this.entries], replacer));
     } catch {
       /* ignora falha de disco */
     }

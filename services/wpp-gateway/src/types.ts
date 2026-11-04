@@ -115,6 +115,8 @@ export interface WaMessage {
   /** Mídia: MIME e nome do arquivo (quando aplicável). */
   mimetype?: string;
   fileName?: string;
+  /** Foto ou vídeo que o WhatsApp só deixa abrir uma vez. */
+  viewOnce?: boolean;
   /** Status de entrega (só em mensagens `fromMe`): 1=pendente, 2=enviada ao
    *  servidor, 3=entregue (✓✓ cinza), 4=lida (✓✓ azul), 5=nota de voz ouvida. */
   ackStatus?: number;

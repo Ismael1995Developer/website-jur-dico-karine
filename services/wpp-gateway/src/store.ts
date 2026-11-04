@@ -220,7 +220,11 @@ export class SessionStore {
    * mensagem atualizada, ou `undefined` se ela não está mais no cache (ex.:
    * mais antiga que o limite por conversa).
    */
-  updateMessageStatus(jid: string, id: string, status: number): WaMessage | undefined {
+  updateMessageStatus(
+    jid: string,
+    id: string,
+    status: number,
+  ): WaMessage | undefined {
     const list = this.messages.get(jid);
     const msg = list?.find((m) => m.id === id);
     if (!msg) return undefined;

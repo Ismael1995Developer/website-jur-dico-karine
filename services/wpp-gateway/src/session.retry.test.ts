@@ -195,8 +195,8 @@ describe("recusa do servidor (status ERROR)", () => {
       },
     ]);
 
-    expect(
-      session.getStore().getMessageById(JID, "enviada-1")?.ackStatus,
-    ).toBe(0);
+    expect(session.getStore().getMessageById(JID, "enviada-1")?.ackStatus).toBe(
+      0,
+    );
   });
 });

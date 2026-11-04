@@ -942,6 +942,7 @@ export class WaSession {
       contactName,
       contactPhone,
       contactCount,
+      viewOnce,
     } = extractContent(msg);
     const pushName = msg.pushName ?? undefined;
     const ctx = extractContextInfo(msg);
@@ -972,6 +973,7 @@ export class WaSession {
       contactName,
       contactPhone,
       contactCount,
+      ...(viewOnce ? { viewOnce: true } : {}),
       ...quotedMeta,
     };
     // Cacheia toda mensagem (não só mídia) — necessário para citar/encaminhar/
@@ -1529,6 +1531,8 @@ export class WaSession {
       fileName?: string;
       caption?: string;
       quotedId?: string;
+      /** Só imagem e vídeo. O WhatsApp abre uma vez e some. */
+      viewOnce?: boolean;
     },
   ): Promise<WaMessage> {
     if (!this.sock || this.status !== "connected") {
@@ -1542,12 +1546,24 @@ export class WaSession {
     await this.throttle();
     const kind = mediaKind(opts.mimetype);
     const caption = opts.caption?.trim() || undefined;
+    const viewOnce =
+      Boolean(opts.viewOnce) && (kind === "image" || kind === "video");
 
     let content: AnyMessageContent;
     if (kind === "image") {
-      content = { image: opts.buffer, caption, mimetype: opts.mimetype };
+      content = {
+        image: opts.buffer,
+        caption,
+        mimetype: opts.mimetype,
+        ...(viewOnce ? { viewOnce: true } : {}),
+      };
     } else if (kind === "video") {
-      content = { video: opts.buffer, caption, mimetype: opts.mimetype };
+      content = {
+        video: opts.buffer,
+        caption,
+        mimetype: opts.mimetype,
+        ...(viewOnce ? { viewOnce: true } : {}),
+      };
     } else if (kind === "audio") {
       content = { audio: opts.buffer, mimetype: opts.mimetype || "audio/mpeg" };
     } else {
@@ -1576,6 +1592,7 @@ export class WaSession {
       type: kind,
       mimetype: opts.mimetype,
       fileName: opts.fileName,
+      ...(viewOnce ? { viewOnce: true } : {}),
       ...quotedMeta,
     };
     this.store.addMessage(waMsg);
@@ -2178,16 +2195,21 @@ export function extractContent(msg: WAMessage): {
   contactName?: string;
   contactPhone?: string;
   contactCount?: number;
+  viewOnce?: boolean;
 } {
   const m = msg.message;
   if (!m) return { text: "", type: "other" };
 
-  const inner =
-    m.ephemeralMessage?.message ??
+  const viewOnceInner =
     m.viewOnceMessage?.message ??
     m.viewOnceMessageV2?.message ??
     m.viewOnceMessageV2Extension?.message;
-  if (inner) return extractContent({ ...msg, message: inner });
+  const inner = m.ephemeralMessage?.message ?? viewOnceInner;
+  if (inner) {
+    const extracted = extractContent({ ...msg, message: inner });
+    if (viewOnceInner) return { ...extracted, viewOnce: true };
+    return extracted;
+  }
 
   if (m.conversation) return { text: m.conversation, type: "text" };
   if (m.extendedTextMessage?.text) {

@@ -168,9 +168,7 @@ describe("pausa de envio por conta", () => {
     const { session, socket } = await connected("marketing");
     session.setConfig({ sendPaused: true });
     incoming(socket, "r-1", "bom dia");
-    expect(session.getStore().getMessageById(JID, "r-1")?.text).toBe(
-      "bom dia",
-    );
+    expect(session.getStore().getMessageById(JID, "r-1")?.text).toBe("bom dia");
   });
 
   it("nada fica em fila: ao retomar, o que foi recusado não sai sozinho", async () => {
@@ -207,9 +205,7 @@ describe("pausa de envio por conta", () => {
     // consumido pela tentativa pausada) — e só ela.
     session.setConfig({ sendPaused: false });
     incoming(socket, "r-2", "alguém?");
-    await vi.waitFor(() =>
-      expect(socket.sendMessage).toHaveBeenCalledTimes(1),
-    );
+    await vi.waitFor(() => expect(socket.sendMessage).toHaveBeenCalledTimes(1));
     expect(socket.sendMessage.mock.calls[0]?.[1]).toEqual({
       text: "Já respondemos!",
     });

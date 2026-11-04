@@ -33,4 +33,15 @@ export interface WhatsAppMessage {
   text: string;
   type: string;
   senderName?: string;
+  /** 2 enviada, 3 entregue, 4+ visto. */
+  ackStatus?: number;
+  viewOnce?: boolean;
+  mimetype?: string;
+  fileName?: string;
+}
+
+export interface WhatsAppQuickReply {
+  id: number;
+  title: string;
+  text: string;
 }

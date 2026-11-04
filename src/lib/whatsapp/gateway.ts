@@ -8,6 +8,7 @@ import type {
 
 const TENANT_SESSION_ID = /^c[a-z0-9]{20,32}$/;
 const CHAT_JID = /^[0-9]+@(s\.whatsapp\.net|g\.us|lid)$/;
+const MESSAGE_ID = /^[A-Za-z0-9]{6,64}$/;
 
 export class GatewayError extends Error {
   status: number;
@@ -50,6 +51,13 @@ export function assertChatJid(jid: string): string {
   return jid;
 }
 
+export function assertMessageId(id: string): string {
+  if (!MESSAGE_ID.test(id)) {
+    throw new GatewayError(400, "Mensagem inválida.");
+  }
+  return id;
+}
+
 interface RawState {
   status: WhatsAppConnectionStatus;
   phone?: string;
@@ -76,6 +84,31 @@ interface RawMessage {
   text?: string;
   type?: string;
   senderName?: string;
+  ackStatus?: number;
+  viewOnce?: boolean;
+  mimetype?: string;
+  fileName?: string;
+}
+
+function toMessage(
+  message: RawMessage,
+  fallbackText?: string,
+): WhatsAppMessage {
+  return {
+    id: message.id,
+    chatId: message.chatId,
+    fromMe: Boolean(message.fromMe),
+    timestamp: message.timestamp ?? Math.floor(Date.now() / 1000),
+    text: message.text ?? fallbackText ?? "",
+    type: message.type ?? "text",
+    ...(message.senderName ? { senderName: message.senderName } : {}),
+    ...(typeof message.ackStatus === "number"
+      ? { ackStatus: message.ackStatus }
+      : {}),
+    ...(message.viewOnce ? { viewOnce: true } : {}),
+    ...(message.mimetype ? { mimetype: message.mimetype } : {}),
+    ...(message.fileName ? { fileName: message.fileName } : {}),
+  };
 }
 
 function gatewayConfig(): { base: string; token: string } {
@@ -202,15 +235,7 @@ export async function listMessages(
   const body = await gwJson<{ messages: RawMessage[] }>(
     `/sessions/${id}/messages?jid=${encodeURIComponent(chat)}&limit=${size}`,
   );
-  return (body.messages ?? []).map((message) => ({
-    id: message.id,
-    chatId: message.chatId,
-    fromMe: Boolean(message.fromMe),
-    timestamp: message.timestamp ?? 0,
-    text: message.text ?? "",
-    type: message.type ?? "other",
-    ...(message.senderName ? { senderName: message.senderName } : {}),
-  }));
+  return (body.messages ?? []).map((message) => toMessage(message));
 }
 
 export async function markRead(tenantId: string, jid: string): Promise<void> {
@@ -238,14 +263,129 @@ export async function sendText(
       sender: { ...sender, type: "agent" },
     }),
   });
-  const message = body.message;
+  return toMessage(
+    {
+      ...body.message,
+      fromMe: true,
+      senderName: body.message.senderName ?? sender.userName,
+    },
+    text,
+  );
+}
+
+async function gwBuffer(
+  path: string,
+  init: RequestInit & { headers: Record<string, string> },
+): Promise<Response> {
+  const { base, token } = gatewayConfig();
+  let response: Response;
+  try {
+    response = await fetch(`${base}${path}`, {
+      ...init,
+      headers: { "x-gateway-token": token, ...init.headers },
+      cache: "no-store",
+    });
+  } catch {
+    throw new GatewayError(503, "WhatsApp indisponível no momento.");
+  }
+  if (!response.ok) {
+    let body: { error?: string; errorCode?: string } = {};
+    try {
+      body = (await response.json()) as { error?: string; errorCode?: string };
+    } catch {
+      /* corpo binário */
+    }
+    throw new GatewayError(
+      response.status,
+      publicGatewayMessage(response.status, body.error ?? "", token),
+      body.errorCode,
+    );
+  }
+  return response;
+}
+
+export async function sendMedia(
+  tenantId: string,
+  jid: string,
+  file: { buffer: Buffer; mimetype: string; fileName?: string },
+  options: { caption?: string; viewOnce?: boolean },
+): Promise<WhatsAppMessage> {
+  const id = assertTenantSession(tenantId);
+  const chat = assertChatJid(jid);
+  const headers: Record<string, string> = {
+    "content-type": "application/octet-stream",
+    "x-wa-jid": encodeURIComponent(chat),
+    "x-wa-mime": encodeURIComponent(
+      file.mimetype || "application/octet-stream",
+    ),
+  };
+  if (file.fileName)
+    headers["x-wa-filename"] = encodeURIComponent(file.fileName);
+  if (options.caption)
+    headers["x-wa-caption"] = encodeURIComponent(options.caption);
+  if (options.viewOnce) headers["x-wa-view-once"] = "1";
+  const response = await gwBuffer(`/sessions/${id}/send-media`, {
+    method: "POST",
+    headers,
+    body: new Uint8Array(file.buffer),
+  });
+  const body = (await response.json()) as { message: RawMessage };
+  return toMessage(body.message, options.caption);
+}
+
+export async function sendVoice(
+  tenantId: string,
+  jid: string,
+  audio: Buffer,
+): Promise<WhatsAppMessage> {
+  const id = assertTenantSession(tenantId);
+  const chat = assertChatJid(jid);
+  const response = await gwBuffer(`/sessions/${id}/send-voice`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/octet-stream",
+      "x-wa-jid": encodeURIComponent(chat),
+    },
+    body: new Uint8Array(audio),
+  });
+  const body = (await response.json()) as { message: RawMessage };
+  return toMessage(body.message);
+}
+
+export async function forwardMessage(
+  tenantId: string,
+  messageId: string,
+  toJid: string,
+): Promise<WhatsAppMessage> {
+  const id = assertTenantSession(tenantId);
+  const mid = assertMessageId(messageId);
+  const chat = assertChatJid(toJid);
+  const body = await gwJson<{ message: RawMessage }>(
+    `/sessions/${id}/forward`,
+    {
+      method: "POST",
+      body: JSON.stringify({ mid, toJid: chat }),
+    },
+  );
+  return toMessage(body.message);
+}
+
+export async function downloadMedia(
+  tenantId: string,
+  messageId: string,
+): Promise<{ buffer: ArrayBuffer; mimetype: string; fileName?: string }> {
+  const id = assertTenantSession(tenantId);
+  const mid = assertMessageId(messageId);
+  const response = await gwBuffer(
+    `/sessions/${id}/media?mid=${encodeURIComponent(mid)}`,
+    { method: "GET", headers: {} },
+  );
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const name = disposition.match(/filename\*=UTF-8''([^;]+)/)?.[1];
   return {
-    id: message.id,
-    chatId: message.chatId,
-    fromMe: true,
-    timestamp: message.timestamp ?? Math.floor(Date.now() / 1000),
-    text: message.text ?? text,
-    type: message.type ?? "text",
-    senderName: message.senderName ?? sender.userName,
+    buffer: await response.arrayBuffer(),
+    mimetype:
+      response.headers.get("content-type") || "application/octet-stream",
+    ...(name ? { fileName: decodeURIComponent(name) } : {}),
   };
 }
