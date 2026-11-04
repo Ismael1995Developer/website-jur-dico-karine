@@ -6,7 +6,8 @@ import type {
   WhatsAppStatus,
 } from "./types";
 
-const TENANT_SESSION_ID = /^c[a-z0-9]{20,32}$/;
+/** Mesmo critério de services/wpp-gateway/src/session-id.ts. */
+const TENANT_SESSION_ID = /^[a-z0-9][a-z0-9_-]{2,40}$/;
 const CHAT_JID = /^[0-9]+@(s\.whatsapp\.net|g\.us|lid)$/;
 const MESSAGE_ID = /^[A-Za-z0-9]{6,64}$/;
 

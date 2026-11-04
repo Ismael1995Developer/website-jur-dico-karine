@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   GatewayError,
+  assertTenantSession,
   getStatus,
   publicGatewayMessage,
   sendText,
@@ -19,6 +20,20 @@ describe("publicGatewayMessage", () => {
       "Falha ao falar com o WhatsApp.",
     );
     expect(publicGatewayMessage(409, "QR expirou.", TOKEN)).toBe("QR expirou.");
+    expect(publicGatewayMessage(404, "unknown session", TOKEN)).toBe(
+      "unknown session",
+    );
+  });
+});
+
+describe("assertTenantSession", () => {
+  it("aceita karine e um cuid, e recusa caminho e ponto", () => {
+    expect(assertTenantSession("karine")).toBe("karine");
+    expect(assertTenantSession("c" + "a".repeat(24))).toBe(
+      "c" + "a".repeat(24),
+    );
+    expect(() => assertTenantSession("../x")).toThrow(GatewayError);
+    expect(() => assertTenantSession("a.b")).toThrow(GatewayError);
   });
 });
 

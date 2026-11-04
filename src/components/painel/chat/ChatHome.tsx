@@ -147,8 +147,19 @@ export default function ChatHome({
       setForbidden(true);
       return;
     }
-    if (!response.ok) return;
-    setStatus((await response.json()) as WhatsAppStatus);
+    const body = (await response.json().catch(() => null)) as
+      | (WhatsAppStatus & { error?: string })
+      | null;
+    if (!response.ok || !body?.status) {
+      setError(
+        typeof body?.error === "string"
+          ? body.error
+          : "Não foi possível ler o WhatsApp.",
+      );
+      return;
+    }
+    setStatus(body);
+    setError(null);
   }, []);
 
   const loadChats = useCallback(async () => {
@@ -435,6 +446,11 @@ export default function ChatHome({
               ? "Conecte o número do escritório em Configurações para ver as conversas."
               : "Peça a um administrador para conectar o WhatsApp em Configurações."}
           </p>
+          {error ? (
+            <p className="mx-auto mt-3 max-w-md text-sm text-red-600">
+              {error}
+            </p>
+          ) : null}
           {canConnect ? (
             <Link
               href="/painel/configuracoes"
