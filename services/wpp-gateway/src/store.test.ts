@@ -229,9 +229,9 @@ describe("addMessage", () => {
     const store = new SessionStore(dir);
     store.addMessage(makeMessage({ id: "m1" }));
     expect(store.addMessage(makeMessage({ id: "m1" }))).toBe(false);
-    expect(
-      store.getMessages("5554999999999@s.whatsapp.net", 10),
-    ).toHaveLength(1);
+    expect(store.getMessages("5554999999999@s.whatsapp.net", 10)).toHaveLength(
+      1,
+    );
   });
 
   it("ordena por timestamp mesmo se inseridas fora de ordem", () => {
@@ -318,7 +318,11 @@ describe("updateMessageStatus", () => {
   it("undefined se a mensagem não existe", () => {
     const store = new SessionStore(dir);
     expect(
-      store.updateMessageStatus("5554999999999@s.whatsapp.net", "inexistente", 3),
+      store.updateMessageStatus(
+        "5554999999999@s.whatsapp.net",
+        "inexistente",
+        3,
+      ),
     ).toBeUndefined();
   });
 });

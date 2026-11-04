@@ -48,7 +48,9 @@ export function transcodeToOggOpus(input: Buffer): Promise<Buffer> {
       if (code === 0 && chunks.length > 0) {
         resolve(Buffer.concat(chunks));
       } else {
-        reject(new Error(`ffmpeg falhou (code ${code}): ${stderr.slice(0, 300)}`));
+        reject(
+          new Error(`ffmpeg falhou (code ${code}): ${stderr.slice(0, 300)}`),
+        );
       }
     });
 

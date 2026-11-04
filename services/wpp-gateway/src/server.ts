@@ -58,91 +58,109 @@ app.get("/health", async () => ({ ok: true, uptime: process.uptime() }));
 
 app.get("/sessions", async () => ({ sessions: manager.states() }));
 
-app.post<{ Params: { id: string } }>("/sessions/:id/start", async (req, reply) => {
-  if (!ensureAllowed(req.params.id, reply)) return;
-  const session = manager.get(req.params.id);
-  try {
-    return { state: await session.start() };
-  } catch (err) {
-    const state = session.state();
-    return reply.code(409).send({
-      error: state.error?.message ?? (err as Error).message,
-      errorCode: state.error?.code,
-      retryable: state.error?.retryable ?? true,
-      state,
-    });
-  }
-});
+app.post<{ Params: { id: string } }>(
+  "/sessions/:id/start",
+  async (req, reply) => {
+    if (!ensureAllowed(req.params.id, reply)) return;
+    const session = manager.get(req.params.id);
+    try {
+      return { state: await session.start() };
+    } catch (err) {
+      const state = session.state();
+      return reply.code(409).send({
+        error: state.error?.message ?? (err as Error).message,
+        errorCode: state.error?.code,
+        retryable: state.error?.retryable ?? true,
+        state,
+      });
+    }
+  },
+);
 
 /**
  * Reset explícito: apaga as credenciais SÓ desta sessão e sobe um socket novo,
  * respondendo quando houver QR, conexão ou erro (nunca fica pendurado). É o
  * caminho de saída de um erro definitivo, como o 405 antes do QR.
  */
-app.post<{ Params: { id: string } }>("/sessions/:id/reset", async (req, reply) => {
-  if (!ensureAllowed(req.params.id, reply)) return;
-  const session = manager.get(req.params.id);
-  try {
-    const state = await session.reset();
-    if (state.status === "error") {
+app.post<{ Params: { id: string } }>(
+  "/sessions/:id/reset",
+  async (req, reply) => {
+    if (!ensureAllowed(req.params.id, reply)) return;
+    const session = manager.get(req.params.id);
+    try {
+      const state = await session.reset();
+      if (state.status === "error") {
+        return reply.code(409).send({
+          error: state.error?.message ?? "Falha ao resetar a sessão.",
+          errorCode: state.error?.code,
+          retryable: state.error?.retryable ?? true,
+          state,
+        });
+      }
+      return { state };
+    } catch (err) {
+      const state = session.state();
       return reply.code(409).send({
-        error: state.error?.message ?? "Falha ao resetar a sessão.",
+        error: state.error?.message ?? (err as Error).message,
         errorCode: state.error?.code,
         retryable: state.error?.retryable ?? true,
         state,
       });
     }
-    return { state };
-  } catch (err) {
-    const state = session.state();
-    return reply.code(409).send({
-      error: state.error?.message ?? (err as Error).message,
-      errorCode: state.error?.code,
-      retryable: state.error?.retryable ?? true,
-      state,
-    });
-  }
-});
+  },
+);
 
-app.post<{ Params: { id: string } }>("/sessions/:id/logout", async (req, reply) => {
-  if (!ensureAllowed(req.params.id, reply)) return;
-  await manager.get(req.params.id).logout();
-  return { ok: true };
-});
+app.post<{ Params: { id: string } }>(
+  "/sessions/:id/logout",
+  async (req, reply) => {
+    if (!ensureAllowed(req.params.id, reply)) return;
+    await manager.get(req.params.id).logout();
+    return { ok: true };
+  },
+);
 
 // Redispara o envio do snapshot local (conversas/contatos/mensagens) pro
 // webhook de sync, sem exigir uma reconexão completa — útil pra fechar uma
 // lacuna de sincronização sem derrubar a sessão ao vivo (o CD do gateway é
 // manual justamente porque recriar o container derruba sessões conectadas).
-app.post<{ Params: { id: string } }>("/sessions/:id/sync/resync", async (req, reply) => {
-  if (!ensureAllowed(req.params.id, reply)) return;
-  manager.get(req.params.id).resync();
-  return { ok: true };
-});
-
-app.get<{ Params: { id: string } }>("/sessions/:id/status", async (req, reply) => {
-  if (!ensureAllowed(req.params.id, reply)) return;
-  return { state: manager.get(req.params.id).state() };
-});
-
-app.get<{ Params: { id: string } }>("/sessions/:id/chats", async (req, reply) => {
-  if (!ensureAllowed(req.params.id, reply)) return;
-  return { chats: manager.get(req.params.id).getStore().getChats() };
-});
-
-app.get<{ Params: { id: string }; Querystring: { jid?: string; limit?: string } }>(
-  "/sessions/:id/messages",
+app.post<{ Params: { id: string } }>(
+  "/sessions/:id/sync/resync",
   async (req, reply) => {
     if (!ensureAllowed(req.params.id, reply)) return;
-    const { jid, limit } = req.query;
-    if (!jid) return reply.code(400).send({ error: "jid obrigatório" });
-    const messages = manager
-      .get(req.params.id)
-      .getStore()
-      .getMessages(jid, limit ? Number(limit) : 50);
-    return { messages };
+    manager.get(req.params.id).resync();
+    return { ok: true };
   },
 );
+
+app.get<{ Params: { id: string } }>(
+  "/sessions/:id/status",
+  async (req, reply) => {
+    if (!ensureAllowed(req.params.id, reply)) return;
+    return { state: manager.get(req.params.id).state() };
+  },
+);
+
+app.get<{ Params: { id: string } }>(
+  "/sessions/:id/chats",
+  async (req, reply) => {
+    if (!ensureAllowed(req.params.id, reply)) return;
+    return { chats: manager.get(req.params.id).getStore().getChats() };
+  },
+);
+
+app.get<{
+  Params: { id: string };
+  Querystring: { jid?: string; limit?: string };
+}>("/sessions/:id/messages", async (req, reply) => {
+  if (!ensureAllowed(req.params.id, reply)) return;
+  const { jid, limit } = req.query;
+  if (!jid) return reply.code(400).send({ error: "jid obrigatório" });
+  const messages = manager
+    .get(req.params.id)
+    .getStore()
+    .getMessages(jid, limit ? Number(limit) : 50);
+  return { messages };
+});
 
 app.post<{ Params: { id: string }; Body: { jid?: string } }>(
   "/sessions/:id/read",
@@ -162,7 +180,8 @@ app.post<{ Params: { id: string }; Body: { jid?: string } }>(
     const { jid } = req.body ?? {};
     if (!jid) return reply.code(400).send({ error: "jid obrigatório" });
     const chat = manager.get(req.params.id).markChatUnread(jid);
-    if (!chat) return reply.code(404).send({ error: "conversa não encontrada" });
+    if (!chat)
+      return reply.code(404).send({ error: "conversa não encontrada" });
     return { chat };
   },
 );
@@ -192,7 +211,8 @@ app.put<{ Params: { id: string }; Body: { jid?: string; name?: string } }>(
       return reply.code(400).send({ error: "jid e name obrigatórios" });
     }
     const chat = manager.get(req.params.id).setCustomName(jid, name);
-    if (!chat) return reply.code(404).send({ error: "conversa não encontrada" });
+    if (!chat)
+      return reply.code(404).send({ error: "conversa não encontrada" });
     return { chat };
   },
 );
@@ -232,10 +252,13 @@ app.post<{
 }>("/sessions/:id/send", async (req, reply) => {
   if (!ensureAllowed(req.params.id, reply)) return;
   const { jid, text, quotedId, sender } = req.body ?? {};
-  if (!jid || !text) return reply.code(400).send({ error: "jid e text obrigatórios" });
+  if (!jid || !text)
+    return reply.code(400).send({ error: "jid e text obrigatórios" });
   try {
     return {
-      message: await manager.get(req.params.id).send(jid, text, quotedId, sender),
+      message: await manager
+        .get(req.params.id)
+        .send(jid, text, quotedId, sender),
     };
   } catch (err) {
     return replySendFailure(reply, err);
@@ -271,7 +294,9 @@ app.post<{
       .send({ error: "jid, mid e mode ('me'|'everyone') obrigatórios" });
   }
   try {
-    const message = await manager.get(req.params.id).deleteMessage(jid, mid, mode);
+    const message = await manager
+      .get(req.params.id)
+      .deleteMessage(jid, mid, mode);
     return { message };
   } catch (err) {
     return replySendFailure(reply, err);
@@ -361,7 +386,9 @@ app.put<{
     patch.sendPaused = body.sendPaused;
     logger.warn(
       { session: req.params.id, sendPaused: body.sendPaused },
-      body.sendPaused ? "envio pausado nesta conta" : "envio retomado nesta conta",
+      body.sendPaused
+        ? "envio pausado nesta conta"
+        : "envio retomado nesta conta",
     );
   }
   return { config: manager.get(req.params.id).setConfig(patch) };
@@ -404,10 +431,16 @@ app.post<{ Params: { id: string } }>(
     const fileName = decodeHeader(req.headers["x-wa-filename"]);
     const caption = decodeHeader(req.headers["x-wa-caption"]);
     const quotedId = decodeHeader(req.headers["x-wa-quoted-id"]);
+    const viewOnce = decodeHeader(req.headers["x-wa-view-once"]) === "1";
     try {
-      const message = await manager
-        .get(req.params.id)
-        .sendMedia(jid, { buffer, mimetype, fileName, caption, quotedId });
+      const message = await manager.get(req.params.id).sendMedia(jid, {
+        buffer,
+        mimetype,
+        fileName,
+        caption,
+        quotedId,
+        viewOnce,
+      });
       return { message };
     } catch (err) {
       return replySendFailure(reply, err);
@@ -439,37 +472,40 @@ app.post<{ Params: { id: string } }>(
 );
 
 // --- SSE: stream de eventos da sessão (qr | status | message | chat). ---
-app.get<{ Params: { id: string } }>("/sessions/:id/events", async (req, reply) => {
-  if (!ensureAllowed(req.params.id, reply)) return;
-  const session = manager.get(req.params.id);
+app.get<{ Params: { id: string } }>(
+  "/sessions/:id/events",
+  async (req, reply) => {
+    if (!ensureAllowed(req.params.id, reply)) return;
+    const session = manager.get(req.params.id);
 
-  reply.hijack();
-  const raw = reply.raw;
-  raw.writeHead(200, {
-    "Content-Type": "text/event-stream",
-    "Cache-Control": "no-cache, no-transform",
-    Connection: "keep-alive",
-    "X-Accel-Buffering": "no",
-  });
+    reply.hijack();
+    const raw = reply.raw;
+    raw.writeHead(200, {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    });
 
-  const send = (event: SessionEvent) => {
-    raw.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
-  };
+    const send = (event: SessionEvent) => {
+      raw.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+    };
 
-  // Estado inicial imediato. NÃO inicia a sessão aqui: o stream é passivo (só
-  // espelha o estado). Sessões já pareadas voltam via manager.resume() no boot;
-  // conectar uma conta nova é sempre explícito (POST /sessions/:id/start).
-  send({ type: "status", state: session.state() });
+    // Estado inicial imediato. NÃO inicia a sessão aqui: o stream é passivo (só
+    // espelha o estado). Sessões já pareadas voltam via manager.resume() no boot;
+    // conectar uma conta nova é sempre explícito (POST /sessions/:id/start).
+    send({ type: "status", state: session.state() });
 
-  const onEvent = (event: SessionEvent) => send(event);
-  session.emitter.on("event", onEvent);
-  const ping = setInterval(() => raw.write(`: ping\n\n`), 25000);
+    const onEvent = (event: SessionEvent) => send(event);
+    session.emitter.on("event", onEvent);
+    const ping = setInterval(() => raw.write(`: ping\n\n`), 25000);
 
-  req.raw.on("close", () => {
-    clearInterval(ping);
-    session.emitter.off("event", onEvent);
-  });
-});
+    req.raw.on("close", () => {
+      clearInterval(ping);
+      session.emitter.off("event", onEvent);
+    });
+  },
+);
 
 async function main(): Promise<void> {
   await manager.resume();

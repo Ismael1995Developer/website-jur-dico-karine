@@ -473,13 +473,16 @@ describe("reset", () => {
 
   it("reset de particular não afeta solar, marketing nem myfamily", async () => {
     const particular = newSession("particular");
-    const outras = ["solar", "marketing", "myfamily"].map((id) => newSession(id));
+    const outras = ["solar", "marketing", "myfamily"].map((id) =>
+      newSession(id),
+    );
     await Promise.all([particular.start(), ...outras.map((s) => s.start())]);
     for (const session of outras) {
       fs.writeFileSync(path.join(tmpRoot, session.id, "creds.json"), "{}");
     }
     const socketsDasOutras = sockets.slice(1);
-    for (const socket of socketsDasOutras) socket.emitConnection({ connection: "open" });
+    for (const socket of socketsDasOutras)
+      socket.emitConnection({ connection: "open" });
 
     const resetting = particular.reset();
     await vi.advanceTimersByTimeAsync(0);
@@ -487,10 +490,13 @@ describe("reset", () => {
     await resetting;
 
     for (const session of outras) {
-      expect(fs.existsSync(path.join(tmpRoot, session.id, "creds.json"))).toBe(true);
+      expect(fs.existsSync(path.join(tmpRoot, session.id, "creds.json"))).toBe(
+        true,
+      );
       expect(session.state().status).toBe("connected");
     }
-    for (const socket of socketsDasOutras) expect(socket.end).not.toHaveBeenCalled();
+    for (const socket of socketsDasOutras)
+      expect(socket.end).not.toHaveBeenCalled();
   });
 });
 

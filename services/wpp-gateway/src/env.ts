@@ -29,7 +29,8 @@ loadDotEnv();
 
 function required(name: string): string {
   const value = process.env[name];
-  if (!value) throw new Error(`Variável de ambiente obrigatória ausente: ${name}`);
+  if (!value)
+    throw new Error(`Variável de ambiente obrigatória ausente: ${name}`);
   return value;
 }
 
@@ -38,9 +39,7 @@ export const env = {
   token: required("WPP_GATEWAY_TOKEN"),
   sessionsDir: path.resolve(process.env.WPP_SESSIONS_DIR ?? "./sessions"),
   // Ids extras (testes). Em produção fica vazio: a sessão é o cuid do tenant.
-  allowedSessions: (
-    process.env.WPP_ALLOWED_SESSIONS ?? ""
-  )
+  allowedSessions: (process.env.WPP_ALLOWED_SESSIONS ?? "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),
