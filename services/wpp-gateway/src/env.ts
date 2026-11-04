@@ -36,6 +36,8 @@ function required(name: string): string {
 
 export const env = {
   port: Number(process.env.PORT ?? 8080),
+  // 127.0.0.1 no container do site. 0.0.0.0 quando o gateway é outro container.
+  host: process.env.WPP_GATEWAY_HOST || "0.0.0.0",
   token: required("WPP_GATEWAY_TOKEN"),
   sessionsDir: path.resolve(process.env.WPP_SESSIONS_DIR ?? "./sessions"),
   // Ids extras (testes). Em produção fica vazio: a sessão é o cuid do tenant.

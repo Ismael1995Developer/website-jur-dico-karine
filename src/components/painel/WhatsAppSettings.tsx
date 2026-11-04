@@ -11,9 +11,20 @@ export default function WhatsAppSettings() {
 
   const load = useCallback(() => {
     fetch("/api/painel/whatsapp/status")
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: WhatsAppStatus | null) => {
-        if (body) setStatus(body);
+      .then(async (response) => {
+        const body = (await response.json().catch(() => null)) as
+          | (WhatsAppStatus & { error?: string })
+          | null;
+        if (!response.ok || !body?.status) {
+          setError(
+            typeof body?.error === "string"
+              ? body.error
+              : "Não foi possível ler o WhatsApp.",
+          );
+          return;
+        }
+        setStatus(body);
+        setError(null);
       })
       .catch(() => setError("Não foi possível ler o WhatsApp."));
   }, []);

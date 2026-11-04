@@ -509,7 +509,7 @@ app.get<{ Params: { id: string } }>(
 
 async function main(): Promise<void> {
   await manager.resume();
-  await app.listen({ port: env.port, host: "0.0.0.0" });
+  await app.listen({ port: env.port, host: env.host });
   logger.info({ port: env.port }, "wpp-gateway no ar");
 }
 

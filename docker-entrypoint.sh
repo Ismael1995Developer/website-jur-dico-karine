@@ -44,14 +44,36 @@ else
   echo "[entrypoint] CF_ZONE_ID/CF_API_TOKEN ausentes — purge do Cloudflare desativado."
 fi
 
-if [ -n "$WPP_GATEWAY_TOKEN" ] && [ -f /app/wpp-gateway/dist/server.js ]; then
+# O Next e o gateway estão no mesmo container. Sem token o painel responde
+# "indisponível" e o QR nunca aparece. Gera um segredo só deste boot e exporta
+# antes dos dois processos. nohup evita o SIGHUP do exec abaixo.
+if [ -z "$WPP_GATEWAY_TOKEN" ]; then
+  WPP_GATEWAY_TOKEN=$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")
+  echo "[entrypoint] WPP_GATEWAY_TOKEN ausente — gerado para este boot."
+fi
+export WPP_GATEWAY_TOKEN
+
+if [ -f /app/wpp-gateway/dist/server.js ]; then
   echo "[entrypoint] Iniciando gateway de WhatsApp..."
   WPP_SESSIONS_DIR="${WPP_SESSIONS_DIR:-/app/var/wpp-sessions}" \
+    WPP_GATEWAY_HOST="${WPP_GATEWAY_HOST:-127.0.0.1}" \
     PORT=8080 \
     NODE_ENV=production \
-    node /app/wpp-gateway/dist/server.js &
+    nohup node /app/wpp-gateway/dist/server.js >/proc/1/fd/1 2>/proc/1/fd/2 &
+  i=0
+  until curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; do
+    i=$((i + 1))
+    if [ "$i" -ge 20 ]; then
+      echo "[entrypoint] ⚠️ Gateway de WhatsApp não respondeu — o QR não vai aparecer."
+      break
+    fi
+    sleep 0.5
+  done
+  if [ "$i" -lt 20 ]; then
+    echo "[entrypoint] Gateway de WhatsApp no ar."
+  fi
 else
-  echo "[entrypoint] WPP_GATEWAY_TOKEN ausente — WhatsApp desligado."
+  echo "[entrypoint] Gateway de WhatsApp ausente na imagem."
 fi
 
 echo "[entrypoint] Iniciando servidor Next.js..."
