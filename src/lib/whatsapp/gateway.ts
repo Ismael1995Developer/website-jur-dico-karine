@@ -111,9 +111,14 @@ function toMessage(
   };
 }
 
+/** Leitura dinâmica: o build de produção não pode gravar o token vazio na imagem. */
+function readEnv(name: string): string {
+  return process.env[name] ?? "";
+}
+
 function gatewayConfig(): { base: string; token: string } {
-  const token = process.env.WPP_GATEWAY_TOKEN ?? "";
-  const base = (process.env.WPP_GATEWAY_URL ?? "http://127.0.0.1:8080").replace(
+  const token = readEnv("WPP_GATEWAY_TOKEN");
+  const base = (readEnv("WPP_GATEWAY_URL") || "http://127.0.0.1:8080").replace(
     /\/$/,
     "",
   );
