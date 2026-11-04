@@ -39,6 +39,13 @@ jobs:
       - name: Verificar tipos (TypeScript)
         run: npm run typecheck
 
+      # Pacote próprio: o typecheck do Next não instala as deps do Baileys.
+      - name: Verificar tipos do gateway
+        working-directory: services/wpp-gateway
+        run: |
+          npm ci
+          npx tsc --noEmit -p tsconfig.build.json
+
       - name: Executar ESLint
         run: npm run lint
 
