@@ -22,6 +22,61 @@ import {
   type DashboardPeriods,
 } from "./date";
 import type { DashboardData, DashboardFinance } from "./types";
+import { refreshGoogleShadowsIfStale } from "@/lib/agenda/google-pull";
+
+/** Categorias de compromisso que não têm tabela própria (só AgendaEvent). */
+const COMPROMISSO_CATEGORIES = new Set(["REUNIAO", "PERICIA", "OUTRO"]);
+
+export interface AgendaEventCounts {
+  prazosHoje: number;
+  audienciasHoje: number;
+  agendamentosHoje: number;
+  compromissosHoje: number;
+  prazos7dias: number;
+  audiencias30dias: number;
+}
+
+/**
+ * Conta os eventos da Agenda (criados aqui ou vindos do Google) por
+ * categoria e janela. Função pura — o Dashboard contava só as tabelas de
+ * prazo/audiência/agendamento, enquanto o link de cada card abre a Agenda,
+ * que mostra também esses eventos: o número não batia com a lista.
+ */
+export function countAgendaEvents(
+  rows: { category: string; start: Date }[],
+  periods: Pick<
+    DashboardPeriods,
+    "todayStart" | "tomorrowStart" | "next7Start" | "next30Start"
+  >,
+): AgendaEventCounts {
+  const counts: AgendaEventCounts = {
+    prazosHoje: 0,
+    audienciasHoje: 0,
+    agendamentosHoje: 0,
+    compromissosHoje: 0,
+    prazos7dias: 0,
+    audiencias30dias: 0,
+  };
+  for (const { category, start } of rows) {
+    const t = start.getTime();
+    if (t < periods.todayStart.getTime()) continue;
+    const today = t < periods.tomorrowStart.getTime();
+    const in7 = t < periods.next7Start.getTime();
+    const in30 = t < periods.next30Start.getTime();
+    if (category === "PRAZO") {
+      if (today) counts.prazosHoje++;
+      if (in7) counts.prazos7dias++;
+    } else if (category === "AUDIENCIA") {
+      if (today) counts.audienciasHoje++;
+      if (in30) counts.audiencias30dias++;
+    } else if (category === "AGENDAMENTO") {
+      if (today) counts.agendamentosHoje++;
+    } else if (COMPROMISSO_CATEGORIES.has(category) && today) {
+      counts.compromissosHoje++;
+    }
+  }
+  return counts;
+}
 
 /**
  * Fase 1.2C — `tenantId` sempre o PRIMEIRO campo do `where`, nunca opcional:
@@ -158,9 +213,22 @@ export async function getDashboard(
     gte: periods.monthStart,
     lt: periods.nextMonthStart,
   };
+  // Prazo (Deadline.dueDate) e prazo de ação (LegalAction.dueDate) são
+  // DATE-ONLY (src/lib/datas.ts): o dia civil começa à meia-noite UTC. A
+  // faixa em meia-noite de SP (03:00Z) deixava o legado gravado às 00:00Z
+  // FORA de "Prazos hoje" e DENTRO de "Prazos vencidos" — e o número não
+  // batia com a lista da Agenda/Ações, que já usa o dia civil.
+  const todayDateOnly = dateOnlyRange(periods.todayKey, periods.todayKey);
+  const next7DateOnly = dateOnlyRange(periods.todayKey, periods.next7EndKey);
+  const startOfTodayDateOnly = startOfDateOnlyDay(periods.todayKey);
   const activeAction = {
     stage: { key: { notIn: [...TERMINAL_ACTION_STAGE_KEYS] } },
   } satisfies Prisma.LegalActionWhereInput;
+
+  // Atualiza os eventos vindos do Google antes de contar (no máximo a cada
+  // 5 min; nunca segura o Dashboard por mais de 4 s). Antes a leitura do
+  // Google só acontecia quando alguém abria a tela Agenda.
+  await refreshGoogleShadowsIfStale().catch(() => false);
 
   const [
     clientesAtivos,
@@ -187,6 +255,7 @@ export async function getDashboard(
     mesProcessos,
     mesAcoes,
     mesAcordos,
+    agendaEvents,
   ] = await Promise.all([
     prisma.client.count({ where: { tenantId, isActive: true } }),
     prisma.process.count({ where: { tenantId, status: "em_andamento" } }),
@@ -194,14 +263,14 @@ export async function getDashboard(
       where: {
         process: { tenantId },
         completedAt: null,
-        dueDate: { gte: periods.todayStart, lt: periods.next7Start },
+        dueDate: next7DateOnly,
       },
     }),
     prisma.deadline.count({
       where: {
         process: { tenantId },
         completedAt: null,
-        dueDate: { lt: periods.todayStart },
+        dueDate: { lt: startOfTodayDateOnly },
       },
     }),
     prisma.hearing.count({
@@ -220,7 +289,7 @@ export async function getDashboard(
       where: {
         process: { tenantId },
         completedAt: null,
-        dueDate: { gte: periods.todayStart },
+        dueDate: { gte: startOfTodayDateOnly },
       },
       orderBy: { dueDate: "asc" },
       take: 6,
@@ -247,7 +316,11 @@ export async function getDashboard(
       take: 5,
     }),
     prisma.deadline.count({
-      where: { process: { tenantId }, completedAt: null, dueDate: todayRange },
+      where: {
+        process: { tenantId },
+        completedAt: null,
+        dueDate: todayDateOnly,
+      },
     }),
     prisma.hearing.count({
       where: { process: { tenantId }, status: "agendada", date: todayRange },
@@ -261,7 +334,7 @@ export async function getDashboard(
       },
     }),
     prisma.legalAction.count({
-      where: { ...activeAction, tenantId, dueDate: todayRange },
+      where: { ...activeAction, tenantId, dueDate: todayDateOnly },
     }),
     prisma.process.count({ where: { tenantId, status: "pre_protocolo" } }),
     // Mesma definição de "vencido" de src/lib/reminders/repository.ts
@@ -281,7 +354,19 @@ export async function getDashboard(
     prisma.process.count({ where: { tenantId, createdAt: monthRange } }),
     prisma.legalAction.count({ where: { tenantId, createdAt: monthRange } }),
     prisma.agreement.count({ where: { tenantId, createdAt: monthRange } }),
+    // Eventos da Agenda (Reunião/Perícia/Outro criados aqui + os vindos do
+    // Google) dos próximos 30 dias. O módulo de Agenda ainda não grava
+    // `tenantId` nesses eventos — os sem tenant contam, como na tela Agenda.
+    prisma.agendaEvent.findMany({
+      where: {
+        OR: [{ tenantId }, { tenantId: null }],
+        status: { notIn: ["CONCLUIDO", "CANCELADO"] },
+        start: { gte: periods.todayStart, lt: periods.next30Start },
+      },
+      select: { category: true, start: true },
+    }),
   ]);
+  const agenda = countAgendaEvents(agendaEvents, periods);
 
   return {
     meta: {
@@ -298,9 +383,9 @@ export async function getDashboard(
     kpis: {
       clientesAtivos,
       processosAtivos,
-      prazos7dias,
+      prazos7dias: prazos7dias + agenda.prazos7dias,
       prazosVencidos,
-      audienciasProximas,
+      audienciasProximas: audienciasProximas + agenda.audiencias30dias,
       leadsQuentes,
       agendamentosNovos,
     },
@@ -343,10 +428,11 @@ export async function getDashboard(
       lastSeenAt: lead.lastSeenAt.toISOString(),
     })),
     foco: {
-      prazos: prazosHoje,
-      audiencias: audienciasHoje,
+      prazos: prazosHoje + agenda.prazosHoje,
+      audiencias: audienciasHoje + agenda.audienciasHoje,
       atendimentos: atendimentosHoje,
-      agendamentos: agendamentosHoje,
+      agendamentos: agendamentosHoje + agenda.agendamentosHoje,
+      compromissos: agenda.compromissosHoje,
       acoes: acoesHoje,
       protocolosPendentes,
       lembretesVencidos,

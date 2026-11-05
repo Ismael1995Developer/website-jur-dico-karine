@@ -161,10 +161,29 @@ export async function exchangeCode(code: string): Promise<boolean> {
   const data = (await res.json()) as { refresh_token?: string };
   if (!data.refresh_token) return false;
   await setSetting(GOOGLE_KEYS.refreshToken, encryptSecret(data.refresh_token));
+  tokenCache = null;
   return true;
 }
 
-/** Obtém um access token novo a partir do refresh token salvo. */
+/**
+ * Cache do access token em memória (vale ~1h no Google). Sem ele, CADA
+ * chamada — cada evento de um "Sincronizar agora", cada abertura da Agenda —
+ * pedia um token novo ao Google, multiplicando latência e esbarrando no
+ * limite de requisições do endpoint de token. A chave inclui o refresh token
+ * cifrado: reconectar ou trocar credenciais invalida o cache sozinho.
+ */
+let tokenCache: { key: string; token: string; expiresAt: number } | null = null;
+const TOKEN_SAFETY_MARGIN_MS = 60_000;
+
+export const GOOGLE_REVOKED_MESSAGE =
+  "O acesso ao Google Agenda foi revogado ou expirou. Clique em Conectar para autorizar de novo.";
+
+/** Só para testes. */
+export function resetGoogleTokenCache(): void {
+  tokenCache = null;
+}
+
+/** Obtém um access token (do cache ou novo, a partir do refresh token salvo). */
 async function getAccessToken(): Promise<string | null> {
   const s = await getSettings([
     GOOGLE_KEYS.clientId,
@@ -178,6 +197,14 @@ async function getAccessToken(): Promise<string | null> {
   ) {
     return null;
   }
+  const key = `${s[GOOGLE_KEYS.clientId]}|${s[GOOGLE_KEYS.refreshToken]}`;
+  if (
+    tokenCache &&
+    tokenCache.key === key &&
+    tokenCache.expiresAt > Date.now()
+  ) {
+    return tokenCache.token;
+  }
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -188,9 +215,31 @@ async function getAccessToken(): Promise<string | null> {
       grant_type: "refresh_token",
     }),
   });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { access_token?: string };
-  return data.access_token ?? null;
+  if (!res.ok) {
+    tokenCache = null;
+    // invalid_grant = refresh token revogado/expirado (senha trocada, acesso
+    // removido na conta Google, app OAuth em modo "teste" após 7 dias). A
+    // tela de Configurações seguia mostrando "Conectado" sem explicar a falha.
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    await recordReadSync(
+      body.error === "invalid_grant"
+        ? GOOGLE_REVOKED_MESSAGE
+        : `Falha ao renovar o acesso ao Google (HTTP ${res.status}).`,
+    );
+    return null;
+  }
+  const data = (await res.json()) as {
+    access_token?: string;
+    expires_in?: number;
+  };
+  if (!data.access_token) return null;
+  tokenCache = {
+    key,
+    token: data.access_token,
+    expiresAt:
+      Date.now() + (data.expires_in ?? 3600) * 1000 - TOKEN_SAFETY_MARGIN_MS,
+  };
+  return data.access_token;
 }
 
 interface GoogleEventsPage {
@@ -241,13 +290,26 @@ function mapGoogleEvent(
 const MAX_PAGES = 10;
 const PAGE_SIZE = "250";
 
+export interface GoogleEventsRead {
+  events: GoogleCalendarEvent[];
+  /** true = leitura COMPLETA (todas as páginas, sem erro). Só nesse caso a
+   * ausência de um evento significa que ele foi apagado no Google. */
+  complete: boolean;
+}
+
 export async function getUpcomingGoogleEvents(): Promise<
   GoogleCalendarEvent[]
 > {
+  return (await readUpcomingGoogleEvents()).events;
+}
+
+export async function readUpcomingGoogleEvents(): Promise<GoogleEventsRead> {
   const accessToken = await getAccessToken();
   if (!accessToken) {
-    await recordReadSync("Google Agenda não conectado.");
-    return [];
+    // getAccessToken já registra o motivo quando o Google recusou o token.
+    const { connected } = await getGoogleStatus();
+    if (!connected) await recordReadSync("Google Agenda não conectado.");
+    return { events: [], complete: false };
   }
 
   const { calendarId } = await getGoogleStatus();
@@ -271,10 +333,11 @@ export async function getUpcomingGoogleEvents(): Promise<
         { headers: { Authorization: `Bearer ${accessToken}` } },
       );
       if (!res.ok) {
+        if (res.status === 401) tokenCache = null;
         await recordReadSync(
           `Falha ao ler eventos do Google (HTTP ${res.status}).`,
         );
-        return events;
+        return { events, complete: false };
       }
 
       const data = (await res.json()) as GoogleEventsPage;
@@ -283,16 +346,21 @@ export async function getUpcomingGoogleEvents(): Promise<
         if (mapped) events.push(mapped);
       }
 
-      if (!data.nextPageToken) break;
+      if (!data.nextPageToken) {
+        await recordReadSync(null);
+        return { events, complete: true };
+      }
       pageToken = data.nextPageToken;
     }
+    // Bateu no teto de páginas: lista truncada, não dá para concluir nada
+    // sobre eventos ausentes.
     await recordReadSync(null);
-    return events;
+    return { events, complete: false };
   } catch (err) {
     await recordReadSync(
       err instanceof Error ? err.message : "Falha ao ler eventos do Google.",
     );
-    return events;
+    return { events, complete: false };
   }
 }
 
@@ -333,26 +401,50 @@ function addDaysToYmd(ymd: string, days: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-function buildEventBody(input: CalendarEventInput) {
+/**
+ * Corpo do evento para a API. `mode: "patch"` manda `null` explícito nos
+ * campos vazios: num PATCH, campo omitido = "mantém o que está no Google".
+ * Sem isso, (a) apagar a descrição/local aqui não apagava lá, e (b) trocar
+ * um evento de "com hora" para "dia inteiro" (ou o contrário) falhava, porque
+ * o `start.dateTime` antigo continuava junto do `start.date` novo.
+ */
+export function buildEventBody(
+  input: CalendarEventInput,
+  mode: "insert" | "patch" = "insert",
+) {
+  const clear = mode === "patch" ? null : undefined;
   const base = {
     summary: input.summary,
-    description: input.description ?? undefined,
-    location: input.location ?? undefined,
+    description: input.description || clear,
+    location: input.location || clear,
+    // Republicar um evento que alguém apagou direto no Google: o PATCH num
+    // evento "cancelled" responde 200 mas o deixa invisível.
+    ...(mode === "patch" ? { status: "confirmed" } : {}),
   };
   if (input.allDay) {
     const startYmd = ymdInSaoPaulo(input.start);
-    // No Google, o `end.date` de um evento de dia inteiro é EXCLUSIVO.
+    // Prazo de vários dias: o fim local é INCLUSIVO; no Google o `end.date`
+    // de um evento de dia inteiro é EXCLUSIVO (dia seguinte ao último).
+    const lastYmd = input.end ? ymdInSaoPaulo(input.end) : startYmd;
+    const endYmd = addDaysToYmd(lastYmd > startYmd ? lastYmd : startYmd, 1);
     return {
       ...base,
-      start: { date: startYmd },
-      end: { date: addDaysToYmd(startYmd, 1) },
+      start: { date: startYmd, dateTime: clear, timeZone: clear },
+      end: { date: endYmd, dateTime: clear, timeZone: clear },
     };
   }
-  const end = input.end ?? new Date(input.start.getTime() + 3600_000);
+  const end =
+    input.end && input.end.getTime() > input.start.getTime()
+      ? input.end
+      : new Date(input.start.getTime() + 3600_000);
   return {
     ...base,
-    start: { dateTime: input.start.toISOString(), timeZone: TIME_ZONE },
-    end: { dateTime: end.toISOString(), timeZone: TIME_ZONE },
+    start: {
+      dateTime: input.start.toISOString(),
+      timeZone: TIME_ZONE,
+      date: clear,
+    },
+    end: { dateTime: end.toISOString(), timeZone: TIME_ZONE, date: clear },
   };
 }
 
@@ -361,9 +453,17 @@ function buildEventBody(input: CalendarEventInput) {
  * informado, faz PATCH (atualiza sem duplicar); se o evento sumiu (404/410),
  * recria. Retorna o id do evento, ou `null` se não conectado / falha.
  */
+function eventsUrl(calendarId: string): string {
+  return `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(
+    calendarId,
+  )}/events`;
+}
+
 export async function upsertCalendarEvent(
   input: CalendarEventInput,
   existingEventId?: string | null,
+  /** Agenda onde o evento existente foi publicado (registro.googleCalendarId). */
+  existingCalendarId?: string | null,
 ): Promise<string | null> {
   const accessToken = await getAccessToken();
   if (!accessToken) return null;
@@ -373,26 +473,39 @@ export async function upsertCalendarEvent(
     Authorization: `Bearer ${accessToken}`,
     "Content-Type": "application/json",
   };
-  const baseUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(
-    calendarId,
-  )}/events`;
-  const body = JSON.stringify(buildEventBody(input));
+  const baseUrl = eventsUrl(calendarId);
+  const insertBody = JSON.stringify(buildEventBody(input, "insert"));
+
+  // O admin trocou a agenda de destino nas Configurações: o PATCH na agenda
+  // nova dava 404 e recriava lá — mas o evento antigo ficava órfão na agenda
+  // anterior. Agora remove o antigo (best-effort) e cria na agenda atual.
+  if (
+    existingEventId &&
+    existingCalendarId &&
+    existingCalendarId !== calendarId
+  ) {
+    await deleteCalendarEvent(existingEventId, existingCalendarId).catch(
+      () => false,
+    );
+    existingEventId = null;
+  }
 
   let res: Response;
   if (existingEventId) {
     res = await fetch(`${baseUrl}/${encodeURIComponent(existingEventId)}`, {
       method: "PATCH",
       headers,
-      body,
+      body: JSON.stringify(buildEventBody(input, "patch")),
     });
     // Evento removido no Google → recria do zero.
     if (res.status === 404 || res.status === 410) {
-      res = await fetch(baseUrl, { method: "POST", headers, body });
+      res = await fetch(baseUrl, { method: "POST", headers, body: insertBody });
     }
   } else {
-    res = await fetch(baseUrl, { method: "POST", headers, body });
+    res = await fetch(baseUrl, { method: "POST", headers, body: insertBody });
   }
 
+  if (res.status === 401) tokenCache = null;
   if (!res.ok) return null;
   const data = (await res.json().catch(() => ({}))) as { id?: string };
   return data.id ?? existingEventId ?? null;
@@ -450,17 +563,24 @@ export async function createStandaloneEvent(
   return { id: data.id, meetLink: data.hangoutLink ?? video?.uri ?? null };
 }
 
-/** Remove um evento do Google Agenda. Trata 404/410 como sucesso (já sumiu). */
-export async function deleteCalendarEvent(eventId: string): Promise<boolean> {
+/**
+ * Remove um evento do Google Agenda. Trata 404/410 como sucesso (já sumiu).
+ * `calendarId`: agenda onde o evento foi publicado — sem ele, depois de trocar
+ * a agenda nas Configurações o DELETE ia para a agenda nova, dava 404 (tratado
+ * como sucesso) e o evento continuava na agenda antiga.
+ */
+export async function deleteCalendarEvent(
+  eventId: string,
+  calendarId?: string | null,
+): Promise<boolean> {
   const accessToken = await getAccessToken();
   if (!accessToken) return false;
 
-  const { calendarId } = await getGoogleStatus();
+  const target = calendarId || (await getGoogleStatus()).calendarId;
   const res = await fetch(
-    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(
-      calendarId,
-    )}/events/${encodeURIComponent(eventId)}`,
+    `${eventsUrl(target)}/${encodeURIComponent(eventId)}`,
     { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } },
   );
+  if (res.status === 401) tokenCache = null;
   return res.ok || res.status === 404 || res.status === 410;
 }

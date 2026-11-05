@@ -19,13 +19,23 @@ const dashboardModels = vi.hoisted(() => ({
   legalAction: { count: vi.fn() },
   agreement: { count: vi.fn() },
   entityReminder: { count: vi.fn() },
+  agendaEvent: { findMany: vi.fn() },
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: { financialEntry, ...dashboardModels },
 }));
+const refreshGoogle = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("@/lib/agenda/google-pull", () => ({
+  refreshGoogleShadowsIfStale: refreshGoogle,
+}));
 
-import { computeDashboardFinance, getDashboard } from "./repository";
+import {
+  computeDashboardFinance,
+  countAgendaEvents,
+  getDashboard,
+} from "./repository";
+import { startOfDateOnlyDay } from "@/lib/datas";
 
 describe("computeDashboardFinance", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -244,6 +254,7 @@ describe("getDashboard", () => {
     dashboardModels.hearing.findMany.mockResolvedValue([]);
     dashboardModels.lead.findMany.mockResolvedValue([]);
     dashboardModels.booking.findMany.mockResolvedValue([]);
+    dashboardModels.agendaEvent.findMany.mockResolvedValue([]);
   });
 
   it("usa as mesmas regras dos módulos e limita hoje/mês nos dois lados", async () => {
@@ -292,6 +303,7 @@ describe("getDashboard", () => {
       audiencias: 9,
       atendimentos: 13,
       agendamentos: 12,
+      compromissos: 0,
       acoes: 15,
       protocolosPendentes: 18,
       lembretesVencidos: 19,
@@ -307,9 +319,22 @@ describe("getDashboard", () => {
       where: {
         process: { tenantId: TENANT },
         completedAt: null,
-        dueDate: { gte: periods.todayStart, lt: periods.next7Start },
+        // Prazo é date-only: recorte por dia civil (meia-noite UTC), não
+        // pela meia-noite de SP — senão o legado 00:00Z de hoje caía fora.
+        dueDate: {
+          gte: new Date("2026-08-05T00:00:00.000Z"),
+          lt: new Date("2026-08-12T00:00:00.000Z"),
+        },
       },
     });
+    expect(dashboardModels.deadline.count).toHaveBeenNthCalledWith(2, {
+      where: {
+        process: { tenantId: TENANT },
+        completedAt: null,
+        dueDate: { lt: startOfDateOnlyDay("2026-08-05") },
+      },
+    });
+    expect(refreshGoogle).toHaveBeenCalledTimes(1);
     expect(dashboardModels.attendance.count).toHaveBeenNthCalledWith(1, {
       where: {
         tenantId: TENANT,
@@ -318,6 +343,62 @@ describe("getDashboard", () => {
     });
     expect(dashboardModels.lead.count).toHaveBeenCalledWith({
       where: { tenantId: TENANT, temperature: "hot", isBot: false },
+    });
+  });
+});
+
+describe("countAgendaEvents — eventos da Agenda (inclusive Google) no Dashboard", () => {
+  const periods = dashboardPeriods(new Date("2026-11-05T15:00:00.000Z"));
+  const at = (iso: string) => new Date(iso);
+
+  it("separa por categoria e janela; ignora o que já passou", () => {
+    const counts = countAgendaEvents(
+      [
+        { category: "AUDIENCIA", start: at("2026-11-05T17:00:00.000Z") }, // hoje
+        { category: "AUDIENCIA", start: at("2026-11-20T17:00:00.000Z") }, // 30d
+        { category: "PRAZO", start: at("2026-11-05T15:00:00.000Z") }, // hoje
+        { category: "PRAZO", start: at("2026-11-10T15:00:00.000Z") }, // 7d
+        { category: "REUNIAO", start: at("2026-11-05T20:00:00.000Z") }, // hoje
+        { category: "PERICIA", start: at("2026-11-06T13:00:00.000Z") }, // amanhã
+        { category: "AGENDAMENTO", start: at("2026-11-05T12:00:00.000Z") }, // hoje
+        { category: "REUNIAO", start: at("2026-11-05T02:00:00.000Z") }, // ontem 23h SP
+      ],
+      periods,
+    );
+    expect(counts).toEqual({
+      prazosHoje: 1,
+      audienciasHoje: 1,
+      agendamentosHoje: 1,
+      compromissosHoje: 1,
+      prazos7dias: 2,
+      audiencias30dias: 2,
+    });
+  });
+
+  it("soma nos cards do Dashboard", async () => {
+    vi.clearAllMocks();
+    financialEntry.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
+    financialEntry.findMany.mockResolvedValue([]);
+    for (const model of Object.values(dashboardModels)) {
+      if ("count" in model) model.count.mockResolvedValue(0);
+      if ("findMany" in model) model.findMany.mockResolvedValue([]);
+    }
+    dashboardModels.agendaEvent.findMany.mockResolvedValue([
+      { category: "AUDIENCIA", start: at("2026-11-05T17:00:00.000Z") },
+      { category: "REUNIAO", start: at("2026-11-05T20:00:00.000Z") },
+    ]);
+    const result = await getDashboard(
+      TENANT,
+      new Date("2026-11-05T15:00:00.000Z"),
+    );
+    expect(result.foco.audiencias).toBe(1);
+    expect(result.foco.compromissos).toBe(1);
+    expect(result.kpis.audienciasProximas).toBe(1);
+    expect(
+      dashboardModels.agendaEvent.findMany.mock.calls[0][0].where,
+    ).toMatchObject({
+      OR: [{ tenantId: TENANT }, { tenantId: null }],
+      status: { notIn: ["CONCLUIDO", "CANCELADO"] },
     });
   });
 });

@@ -63,6 +63,8 @@ export interface DashboardFoco {
   audiencias: number;
   atendimentos: number;
   agendamentos: number;
+  /** Reuniões, perícias e outros compromissos da Agenda (inclui Google). */
+  compromissos: number;
   acoes: number;
   /** Processos em pré-processo (aguardando protocolo/CNJ). */
   protocolosPendentes: number;

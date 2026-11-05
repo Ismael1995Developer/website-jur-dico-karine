@@ -24,6 +24,12 @@ import {
   kanbanStatusToBookingUpdate,
 } from "./kanban-status";
 import { updateAgendaEventStatus } from "./agenda-event-repository";
+import {
+  pushAndNotifyBooking,
+  reconcileBooking,
+  reconcileDeadline,
+  reconcileHearing,
+} from "./google-sync";
 import type { AgendaStatus } from "./labels";
 
 const TAKE = 300;
@@ -154,6 +160,21 @@ export interface MoveResult {
   error?: string;
 }
 
+/**
+ * Espelha no Google a mudança feita pelo Kanban, igual às rotas de edição
+ * (prazo concluído sai, audiência não-agendada sai, agendamento cancelado
+ * sai). Antes o Kanban só mexia no banco: o evento ficava no Google e, como
+ * o registro já não aparecia nas listas da Agenda, voltava duplicado como
+ * evento "do Google". Best-effort: falha no Google nunca desfaz o movimento.
+ */
+async function mirrorToGoogle(fn: () => Promise<void>): Promise<void> {
+  try {
+    await fn();
+  } catch (err) {
+    console.error("Kanban: status salvo, mas falha ao sincronizar:", err);
+  }
+}
+
 /** Aplica o novo status do Kanban no modelo nativo do card. Rejeita (ok:false)
  * quando a coluna de destino não é representável nesse tipo de item. */
 export async function moveKanbanItem(
@@ -171,6 +192,7 @@ export async function moveKanbanItem(
         };
       }
       await prisma.deadline.update({ where: { id }, data });
+      await mirrorToGoogle(() => reconcileDeadline(id));
       return { ok: true };
     }
     case "audiencia": {
@@ -179,6 +201,7 @@ export async function moveKanbanItem(
         return { ok: false, error: "Coluna não aplicável a audiências." };
       }
       await prisma.hearing.update({ where: { id }, data });
+      await mirrorToGoogle(() => reconcileHearing(id));
       return { ok: true };
     }
     case "agendamento": {
@@ -186,7 +209,18 @@ export async function moveKanbanItem(
       if (!data) {
         return { ok: false, error: "Coluna não aplicável a agendamentos." };
       }
+      const previous = await prisma.booking.findUnique({
+        where: { id },
+        select: { status: true },
+      });
       await prisma.booking.update({ where: { id }, data });
+      // Confirmou agora pelo Kanban: publica no Google E avisa o escritório,
+      // igual à tela de agendamento (decisão de 05/11/2026).
+      const becameConfirmed =
+        previous?.status !== "CONFIRMADO" && data.status === "CONFIRMADO";
+      await mirrorToGoogle(() =>
+        becameConfirmed ? pushAndNotifyBooking(id) : reconcileBooking(id),
+      );
       return { ok: true };
     }
     case "agenda_event": {
