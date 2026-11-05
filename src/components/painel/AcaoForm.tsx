@@ -14,6 +14,12 @@ import type { LegalActionDTO, LegalActionStageDTO } from "@/lib/acoes/types";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/Select";
 import { BrDateInput } from "@/components/ui/BrDateInput";
+import {
+  ACTION_TYPE_GROUPS,
+  isListedActionType,
+} from "@/lib/acoes/action-types";
+
+const OTHER_ACTION_TYPE = "__outro__";
 
 const inputClass =
   "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
@@ -37,6 +43,8 @@ export default function AcaoForm({
   const [client, setClient] = useState<ComboboxOption | null>(null);
   const [title, setTitle] = useState("");
   const [actionType, setActionType] = useState("");
+  // "Outro tipo": texto livre (também para tipos antigos fora da lista).
+  const [customActionType, setCustomActionType] = useState(false);
   const [contractSignedAt, setContractSignedAt] = useState("");
   const [processId, setProcessId] = useState("");
   const [responsibleId, setResponsibleId] = useState("");
@@ -67,11 +75,17 @@ export default function AcaoForm({
     ])
       .then(([usersResult, stagesResult]) => {
         setUsers(usersResult?.users ?? []);
-        setStages(
-          (stagesResult?.stages ?? []).filter(
-            (stage: LegalActionStageDTO) => stage.active,
-          ),
-        );
+        const activeStages: LegalActionStageDTO[] = (
+          stagesResult?.stages ?? []
+        ).filter((stage: LegalActionStageDTO) => stage.active);
+        setStages(activeStages);
+        // Etapa inicial pré-selecionada (a "Nova", como o servidor faria) —
+        // antes, um placeholder "Nova" duplicava a etapa real na lista.
+        const initial =
+          activeStages.find((stage) => stage.key === "NOVA") ?? activeStages[0];
+        if (initial) {
+          setStageId((current) => current || String(initial.id));
+        }
       })
       .catch(() => {});
   }, []);
@@ -110,6 +124,7 @@ export default function AcaoForm({
         });
         setTitle(action.title);
         setActionType(action.actionType);
+        setCustomActionType(!isListedActionType(action.actionType));
         setContractSignedAt(isoInput(action.contractSignedAt));
         setProcessId(action.processId ? String(action.processId) : "");
         setResponsibleId(
@@ -270,13 +285,42 @@ export default function AcaoForm({
         </label>
         <label>
           <span className="mb-1 block text-sm font-medium">Tipo da ação *</span>
-          <input
-            value={actionType}
-            onChange={(e) => setActionType(e.target.value)}
-            placeholder="Ex.: Reclamatória trabalhista"
-            maxLength={80}
-            className={inputClass}
-          />
+          <Select
+            value={customActionType ? OTHER_ACTION_TYPE : actionType}
+            onChange={(e) => {
+              const next = e.target.value;
+              if (next === OTHER_ACTION_TYPE) {
+                setCustomActionType(true);
+                if (isListedActionType(actionType)) setActionType("");
+              } else {
+                setCustomActionType(false);
+                setActionType(next);
+              }
+            }}
+            placeholder="Selecione o tipo da ação"
+          >
+            {ACTION_TYPE_GROUPS.map((group) => (
+              <optgroup key={group.area} label={group.area}>
+                {group.types.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+            <option value={OTHER_ACTION_TYPE}>Outro tipo (digitar)…</option>
+          </Select>
+          {customActionType && (
+            <input
+              value={actionType}
+              onChange={(e) => setActionType(e.target.value)}
+              placeholder="Descreva o tipo da ação"
+              aria-label="Outro tipo da ação"
+              maxLength={80}
+              autoFocus={!editing}
+              className={`${inputClass} mt-2`}
+            />
+          )}
         </label>
         <label>
           <span className="mb-1 block text-sm font-medium">
@@ -286,6 +330,7 @@ export default function AcaoForm({
             value={contractSignedAt}
             onChange={(value) => setContractSignedAt(value)}
             className={inputClass}
+            withCalendar
           />
         </label>
         <label className="sm:col-span-2">
@@ -343,7 +388,7 @@ export default function AcaoForm({
             <Select
               value={stageId}
               onChange={(e) => setStageId(e.target.value)}
-              placeholder="Nova"
+              placeholder=""
             >
               {stages.map((stage) => (
                 <option key={stage.id} value={stage.id}>
@@ -372,6 +417,7 @@ export default function AcaoForm({
             value={dueDate}
             onChange={(value) => setDueDate(value)}
             className={inputClass}
+            withCalendar
           />
         </label>
         <label className="sm:col-span-2">

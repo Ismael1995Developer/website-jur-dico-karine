@@ -19,8 +19,10 @@
  */
 
 import * as React from "react";
+import { CalendarDays } from "lucide-react";
 import { formatDateBR, readDateTyping } from "@/lib/datas";
 import { cn } from "@/lib/utils";
+import { DateCalendar } from "./DateCalendar";
 
 export const BR_DATE_INVALID_MESSAGE =
   "Data inválida: informe uma data que exista, no formato DD/MM/AAAA.";
@@ -41,6 +43,9 @@ export interface BrDateInputProps extends NativeInputProps {
   error?: string;
   /** Classe extra do texto de erro. */
   errorClassName?: string;
+  /** Mostra o botão de calendário (popover) dentro do campo. O campo passa
+   * a ocupar a largura do contêiner — use em formulários de largura total. */
+  withCalendar?: boolean;
 }
 
 /** Texto do campo e o valor a avisar ao pai depois de uma digitação/colagem
@@ -84,6 +89,9 @@ export function BrDateInput({
   className,
   placeholder = "DD/MM/AAAA",
   onBlur,
+  withCalendar = false,
+  disabled,
+  readOnly,
   "aria-describedby": describedBy,
   ...rest
 }: BrDateInputProps) {
@@ -99,46 +107,155 @@ export function BrDateInput({
 
   const message = error ?? brDateOwnError(text, touched);
 
-  return (
-    <>
-      <input
-        {...rest}
-        id={inputId}
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder={placeholder}
-        value={text}
-        aria-invalid={message ? true : undefined}
-        aria-describedby={
-          [describedBy, message ? errorId : null].filter(Boolean).join(" ") ||
-          undefined
-        }
-        onChange={(event) => {
-          const next = resolveBrDateChange(event.target.value, value);
-          setText(next.text);
-          if (next.emit !== null) onChange(next.emit);
-        }}
-        onBlur={(event) => {
-          setTouched(true);
-          onBlur?.(event);
-        }}
-        className={cn(
-          className,
-          message &&
-            "border-red-500 focus:border-red-500 focus:ring-red-500/25",
-        )}
-      />
-      {message && (
-        <span
-          id={errorId}
-          aria-live="polite"
-          className={cn("block text-xs text-red-600", errorClassName)}
-        >
-          {message}
-        </span>
+  const input = (
+    <input
+      {...rest}
+      id={inputId}
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      placeholder={placeholder}
+      value={text}
+      disabled={disabled}
+      readOnly={readOnly}
+      aria-invalid={message ? true : undefined}
+      aria-describedby={
+        [describedBy, message ? errorId : null].filter(Boolean).join(" ") ||
+        undefined
+      }
+      onChange={(event) => {
+        const next = resolveBrDateChange(event.target.value, value);
+        setText(next.text);
+        if (next.emit !== null) onChange(next.emit);
+      }}
+      onBlur={(event) => {
+        setTouched(true);
+        onBlur?.(event);
+      }}
+      className={cn(
+        className,
+        withCalendar && "pr-10",
+        message && "border-red-500 focus:border-red-500 focus:ring-red-500/25",
       )}
-    </>
+    />
+  );
+
+  const errorText = message && (
+    <span
+      id={errorId}
+      aria-live="polite"
+      className={cn("block text-xs text-red-600", errorClassName)}
+    >
+      {message}
+    </span>
+  );
+
+  if (!withCalendar) {
+    return (
+      <>
+        {input}
+        {errorText}
+      </>
+    );
+  }
+
+  return (
+    <CalendarField
+      value={value}
+      disabled={disabled || readOnly}
+      onPick={(picked) => {
+        setText(formatDateBR(picked, ""));
+        setTouched(false);
+        if (picked !== value) onChange(picked);
+      }}
+      inputId={inputId}
+    >
+      {input}
+      {errorText}
+    </CalendarField>
+  );
+}
+
+/** Contêiner do campo com o botão e o popover do calendário. */
+function CalendarField({
+  value,
+  disabled,
+  onPick,
+  inputId,
+  children,
+}: {
+  value: string;
+  disabled?: boolean;
+  onPick: (value: string) => void;
+  inputId: string;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const buttonRef = React.useRef<HTMLButtonElement>(null);
+  const popoverId = `${inputId}-calendario`;
+
+  React.useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [open]);
+
+  function pick(next: string) {
+    onPick(next);
+    setOpen(false);
+    buttonRef.current?.focus();
+  }
+
+  return (
+    <div ref={rootRef} className="relative w-full">
+      <div className="relative">
+        {React.Children.toArray(children)[0]}
+        <button
+          ref={buttonRef}
+          type="button"
+          disabled={disabled}
+          aria-label="Abrir calendário"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls={open ? popoverId : undefined}
+          onClick={() => setOpen((o) => !o)}
+          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-gray-400 hover:text-primary-dark focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <CalendarDays className="h-4 w-4" />
+        </button>
+      </div>
+      {React.Children.toArray(children).slice(1)}
+      {open && (
+        <div
+          id={popoverId}
+          role="dialog"
+          aria-label="Escolher data"
+          className="absolute left-0 top-full z-50 mt-1 rounded-xl border border-gray-200 bg-white shadow-lg"
+        >
+          <DateCalendar
+            value={value}
+            autoFocus
+            onSelect={pick}
+            onClear={() => pick("")}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 

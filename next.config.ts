@@ -176,7 +176,7 @@ const nextConfig: NextConfig = {
                 "style-src 'self' 'unsafe-inline'; " +
                 "img-src 'self' data: https:; " +
                 "font-src 'self' data:; " +
-                "connect-src 'self' http://127.0.0.1:7242 https://www.google-analytics.com https://www.googletagmanager.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://cloudflareinsights.com https://static.cloudflareinsights.com; " +
+                "connect-src 'self' http://127.0.0.1:7242 https://viacep.com.br https://www.google-analytics.com https://www.googletagmanager.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://cloudflareinsights.com https://static.cloudflareinsights.com; " +
                 "frame-src 'self' https://www.googletagmanager.com https://calendar.app.google; " +
                 "object-src 'none'; " +
                 "base-uri 'self'; " +
@@ -189,7 +189,7 @@ const nextConfig: NextConfig = {
                 "style-src 'self' 'unsafe-inline'; " +
                 "img-src 'self' data: https:; " +
                 "font-src 'self' data:; " +
-                "connect-src 'self' https://www.google-analytics.com https://www.googletagmanager.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://cloudflareinsights.com https://static.cloudflareinsights.com; " +
+                "connect-src 'self' https://viacep.com.br https://www.google-analytics.com https://www.googletagmanager.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://cloudflareinsights.com https://static.cloudflareinsights.com; " +
                 "frame-src 'self' https://www.googletagmanager.com https://calendar.app.google; " +
                 "object-src 'none'; " +
                 "base-uri 'self'; " +
