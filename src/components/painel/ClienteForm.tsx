@@ -19,7 +19,12 @@ import {
   FileText,
   ChevronDown,
   Loader2,
+  CheckCircle2,
 } from "lucide-react";
+import {
+  clientCompletion,
+  type SectionProgress,
+} from "@/lib/clientes/completion";
 import { createClientSchema } from "@/lib/clientes/validation";
 import { maskCpf, maskCnpj } from "@/lib/clientes/cpf-cnpj";
 import { MARITAL_STATUSES, type ClientDTO } from "@/lib/clientes/types";
@@ -178,6 +183,7 @@ export default function ClienteForm({ clienteId }: { clienteId?: number }) {
     control,
     handleSubmit,
     watch,
+    getValues,
     setValue,
     setError,
     clearErrors,
@@ -189,8 +195,34 @@ export default function ClienteForm({ clienteId }: { clienteId?: number }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const [cepStatus, setCepStatus] = useState<
+    "idle" | "loading" | "found" | "notFound"
+  >("idle");
+
   const tipo = watch("type");
   const acquisitionChannel = watch("acquisitionChannel");
+  const completion = clientCompletion(watch());
+
+  async function lookupCep(masked: string) {
+    if (cepDigits(masked).length !== 8) {
+      setCepStatus("idle");
+      return;
+    }
+    setCepStatus("loading");
+    const addr = await fetchAddressByCep(masked);
+    // O usuário pode ter alterado o CEP enquanto a busca rodava.
+    if (cepDigits(getValues("zipCode")) !== cepDigits(masked)) return;
+    if (!addr) {
+      setCepStatus("notFound");
+      return;
+    }
+    const opts = { shouldDirty: true } as const;
+    if (addr.address) setValue("address", addr.address, opts);
+    if (addr.neighborhood) setValue("neighborhood", addr.neighborhood, opts);
+    if (addr.city) setValue("city", addr.city, opts);
+    if (addr.state) setValue("state", addr.state, opts);
+    setCepStatus("found");
+  }
 
   useEffect(() => {
     if (!isEdit) return;
@@ -299,8 +331,19 @@ export default function ClienteForm({ clienteId }: { clienteId?: number }) {
         ))}
       </div>
 
+      {/* Progresso do preenchimento */}
+      <CompletionBar
+        percent={completion.percent}
+        filled={completion.filled}
+        total={completion.total}
+      />
+
       {/* Identificação */}
-      <Section title="Identificação" icon={UserSquare2}>
+      <Section
+        title="Identificação"
+        icon={UserSquare2}
+        progress={completion.sections.identificacao}
+      >
         <Field
           full
           label={tipo === "PJ" ? "Razão social" : "Nome completo"}
@@ -347,7 +390,11 @@ export default function ClienteForm({ clienteId }: { clienteId?: number }) {
       </Section>
 
       {/* Contato */}
-      <Section title="Contato" icon={Phone}>
+      <Section
+        title="Contato"
+        icon={Phone}
+        progress={completion.sections.contato}
+      >
         <Field full label="E-mail" error={errors.email?.message}>
           <input
             {...register("email")}
@@ -387,7 +434,12 @@ export default function ClienteForm({ clienteId }: { clienteId?: number }) {
 
       {/* Dados pessoais (PF) */}
       {tipo === "PF" && (
-        <Section title="Dados pessoais" icon={UserSquare2} defaultOpen={false}>
+        <Section
+          title="Dados pessoais"
+          icon={UserSquare2}
+          defaultOpen={false}
+          progress={completion.sections.pessoais}
+        >
           <Field label="Data de nascimento" error={errors.birthDate?.message}>
             {/* DD/MM/AAAA na tela; o formulário guarda YYYY-MM-DD. */}
             <Controller
@@ -401,6 +453,7 @@ export default function ClienteForm({ clienteId }: { clienteId?: number }) {
                   onBlur={field.onBlur}
                   aria-label="Data de nascimento"
                   className={inputClass}
+                  withCalendar
                 />
               )}
             />
@@ -438,31 +491,42 @@ export default function ClienteForm({ clienteId }: { clienteId?: number }) {
       )}
 
       {/* Endereço */}
-      <Section title="Endereço" icon={MapPin} defaultOpen={false}>
+      <Section
+        title="Endereço"
+        icon={MapPin}
+        defaultOpen={false}
+        progress={completion.sections.endereco}
+      >
         <Field label="CEP" error={errors.zipCode?.message}>
           <input
             {...register("zipCode")}
             onChange={(e) => {
               const masked = maskCep(e.target.value);
-              setValue("zipCode", masked);
+              setValue("zipCode", masked, { shouldDirty: true });
               // Ao completar o CEP, busca o endereço (ViaCEP) e preenche.
-              if (cepDigits(masked).length === 8) {
-                void fetchAddressByCep(masked).then((addr) => {
-                  if (!addr) return;
-                  if (addr.address) setValue("address", addr.address);
-                  if (addr.neighborhood)
-                    setValue("neighborhood", addr.neighborhood);
-                  if (addr.city) setValue("city", addr.city);
-                  if (addr.state) setValue("state", addr.state);
-                });
-              }
+              void lookupCep(masked);
             }}
             inputMode="numeric"
+            autoComplete="postal-code"
             className={inputClass}
             placeholder="00000-000"
           />
-          <p className="text-xs text-gray-400 mt-1">
-            O endereço é preenchido automaticamente pelo CEP.
+          <p
+            aria-live="polite"
+            className={`text-xs mt-1 flex items-center gap-1 ${
+              cepStatus === "notFound" ? "text-amber-700" : "text-gray-400"
+            }`}
+          >
+            {cepStatus === "loading" && (
+              <>
+                <Loader2 className="w-3 h-3 animate-spin" /> Buscando endereço…
+              </>
+            )}
+            {cepStatus === "found" && "Endereço preenchido pelo CEP."}
+            {cepStatus === "notFound" &&
+              "CEP não encontrado — preencha o endereço manualmente."}
+            {cepStatus === "idle" &&
+              "O endereço é preenchido automaticamente pelo CEP."}
           </p>
         </Field>
         <Field label="Logradouro" error={errors.address?.message}>
@@ -584,35 +648,103 @@ export default function ClienteForm({ clienteId }: { clienteId?: number }) {
   );
 }
 
+function CompletionBar({
+  percent,
+  filled,
+  total,
+}: {
+  percent: number;
+  filled: number;
+  total: number;
+}) {
+  const done = percent === 100;
+  return (
+    // top: logo abaixo do header fixo do painel (h-16).
+    <div className="sticky top-[4.5rem] z-20 rounded-xl border border-gray-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur">
+      <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+        <span className="flex items-center gap-1.5 font-medium text-gray-800">
+          {done && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+          {done ? "Cadastro completo" : "Preenchimento do cadastro"}
+        </span>
+        <span className="tabular-nums text-gray-500">
+          {filled} de {total} campos · <strong>{percent}%</strong>
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label="Preenchimento do cadastro"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="h-2 w-full overflow-hidden rounded-full bg-gray-100"
+      >
+        <div
+          className={`h-full rounded-full transition-all duration-300 ${
+            done ? "bg-emerald-500" : "bg-primary"
+          }`}
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+      {!done && (
+        <p className="mt-1.5 text-xs text-gray-400">
+          Quanto mais completo o cadastro, menos retrabalho na hora de gerar
+          documentos e petições.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Section({
   title,
   icon: Icon,
   children,
   defaultOpen = true,
+  progress,
 }: {
   title: string;
   icon: typeof UserSquare2;
   children: ReactNode;
   defaultOpen?: boolean;
+  progress?: SectionProgress;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const panelId = useId();
+  const complete = progress != null && progress.filled === progress.total;
   return (
-    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+    // Sem overflow-hidden: o calendário dos campos de data abre por cima
+    // das seções seguintes.
+    <div className="bg-white rounded-xl border border-gray-200">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary/25"
+        className={`w-full flex items-center justify-between px-4 py-3 text-left hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary/25 ${
+          open ? "rounded-t-xl" : "rounded-xl"
+        }`}
       >
         <span className="flex items-center gap-2 font-medium text-gray-900">
           <Icon className="w-4 h-4 text-primary" />
           {title}
         </span>
-        <ChevronDown
-          className={`w-4 h-4 text-gray-400 transition-transform ${open ? "" : "-rotate-90"}`}
-        />
+        <span className="flex items-center gap-2">
+          {progress && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
+                complete
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-gray-100 text-gray-500"
+              }`}
+            >
+              {complete && <CheckCircle2 className="h-3 w-3" />}
+              {progress.filled}/{progress.total}
+            </span>
+          )}
+          <ChevronDown
+            className={`w-4 h-4 text-gray-400 transition-transform ${open ? "" : "-rotate-90"}`}
+          />
+        </span>
       </button>
       {open && (
         <div
