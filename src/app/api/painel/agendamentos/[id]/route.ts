@@ -233,11 +233,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       const becameConfirmed =
         prev?.status !== "CONFIRMADO" && booking.status === "CONFIRMADO";
       if (booking.status === "CANCELADO") {
+        // removeBookingEvent só desfaz o vínculo se o Google confirmou a
+        // exclusão — zerar sempre deixava o evento órfão quando o Google
+        // estava fora do ar/desconectado.
         await removeBookingEvent(numId);
-        await prisma.booking.update({
-          where: { id: numId },
-          data: { googleEventId: null },
-        });
       } else if (becameConfirmed) {
         // Confirmou agora → cria o evento + avisa o escritório.
         await pushAndNotifyBooking(numId);

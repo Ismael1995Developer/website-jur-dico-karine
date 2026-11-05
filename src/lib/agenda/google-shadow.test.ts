@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
+  SHADOW_REMOVED_STATUS,
+  googleShadowEnd,
   parseGoogleDate,
   resolveShadowCategory,
+  shadowNeedsUpdate,
   type ExistingShadow,
 } from "./google-shadow";
 
@@ -67,5 +70,88 @@ describe("resolveShadowCategory", () => {
       existing,
     );
     expect(r).toEqual({ category: "PERICIA", categorySource: "MANUAL" });
+  });
+});
+
+describe("googleShadowEnd — fim exclusivo do Google em evento de dia inteiro", () => {
+  it("evento de um dia só (end = dia seguinte) fica sem fim", () => {
+    expect(
+      googleShadowEnd({ start: "2026-11-18", end: "2026-11-19", allDay: true }),
+    ).toBeNull();
+  });
+
+  it("evento de 18 a 20 termina no dia 20 (não no 21)", () => {
+    expect(
+      googleShadowEnd({
+        start: "2026-11-18",
+        end: "2026-11-21",
+        allDay: true,
+      })?.toISOString(),
+    ).toBe("2026-11-20T15:00:00.000Z");
+  });
+
+  it("evento com hora mantém o fim como veio", () => {
+    expect(
+      googleShadowEnd({
+        start: "2026-11-18T10:00:00-03:00",
+        end: "2026-11-18T11:00:00-03:00",
+        allDay: false,
+      })?.toISOString(),
+    ).toBe("2026-11-18T14:00:00.000Z");
+  });
+});
+
+describe("shadowNeedsUpdate — não regrava sombra sem mudança", () => {
+  const event = {
+    id: "g1",
+    title: "Almoço com cliente",
+    start: "2026-11-18T12:00:00-03:00",
+    end: "2026-11-18T13:00:00-03:00",
+    allDay: false,
+    location: null,
+    description: null,
+    meetLink: null,
+    eventType: null,
+    htmlLink: null,
+    organizerEmail: null,
+  };
+  const synced = {
+    id: 1,
+    googleEventId: "g1",
+    categorySource: "MANUAL",
+    category: "REUNIAO",
+    title: "Almoço com cliente",
+    description: null,
+    start: new Date("2026-11-18T15:00:00.000Z"),
+    end: new Date("2026-11-18T16:00:00.000Z"),
+    allDay: false,
+    location: null,
+    modality: null,
+    googleCalendarId: "primary",
+    status: "A_FAZER",
+    syncStatus: "OK",
+  };
+
+  it("igual ao Google → não precisa gravar", () => {
+    expect(shadowNeedsUpdate(event, "primary", synced)).toBe(false);
+  });
+
+  it("horário mudou no Google → grava", () => {
+    expect(
+      shadowNeedsUpdate(
+        { ...event, start: "2026-11-18T14:00:00-03:00" },
+        "primary",
+        synced,
+      ),
+    ).toBe(true);
+  });
+
+  it("sombra marcada como apagada que voltou ao Google → grava (restaura)", () => {
+    expect(
+      shadowNeedsUpdate(event, "primary", {
+        ...synced,
+        syncStatus: SHADOW_REMOVED_STATUS,
+      }),
+    ).toBe(true);
   });
 });

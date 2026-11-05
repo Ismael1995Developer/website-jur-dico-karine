@@ -28,6 +28,7 @@ import {
   Scale,
   ShieldAlert,
   UserSquare2,
+  Users,
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -315,14 +316,14 @@ export default function DashboardHome() {
               icon={CalendarClock}
               label="Prazos hoje"
               value={data.foco.prazos}
-              title="Prazos não concluídos com vencimento hoje em São Paulo"
+              title="Prazos não concluídos com vencimento hoje (processos e Agenda, inclusive Google)"
             />
             <Stat
               href={`/painel/agenda?${todayAgenda}&category=AUDIENCIA`}
               icon={Gavel}
               label="Audiências hoje"
               value={data.foco.audiencias}
-              title="Audiências agendadas para hoje em São Paulo"
+              title="Audiências agendadas para hoje (processos e Agenda, inclusive Google)"
             />
             <Stat
               href={`/painel/atendimentos?from=${periods.today}&to=${periods.today}`}
@@ -336,7 +337,14 @@ export default function DashboardHome() {
               icon={CalendarDays}
               label="Agendamentos hoje"
               value={data.foco.agendamentos}
-              title="Agendamentos novos ou confirmados para hoje"
+              title="Agendamentos novos ou confirmados para hoje (inclusive Google)"
+            />
+            <Stat
+              href={`/painel/agenda?${todayAgenda}`}
+              icon={Users}
+              label="Compromissos hoje"
+              value={data.foco.compromissos}
+              title="Reuniões, perícias e outros compromissos de hoje (inclusive Google)"
             />
             <Stat
               href={`/painel/acoes?dueFrom=${periods.today}&dueTo=${periods.today}`}
@@ -368,7 +376,7 @@ export default function DashboardHome() {
               icon={CalendarClock}
               label="Prazos (7 dias)"
               value={kpis.prazos7dias}
-              title="Prazos não concluídos de hoje até os próximos sete dias"
+              title="Prazos não concluídos de hoje até os próximos sete dias (inclusive Agenda/Google)"
             />
             <Stat
               href="/painel/agenda?view=lista&category=PRAZO&late=true"
@@ -382,7 +390,7 @@ export default function DashboardHome() {
               icon={Gavel}
               label="Audiências (30 dias)"
               value={kpis.audienciasProximas}
-              title="Audiências agendadas nos próximos 30 dias"
+              title="Audiências agendadas nos próximos 30 dias (inclusive Agenda/Google)"
             />
             <Stat
               href="/painel/crm?temperature=hot"
