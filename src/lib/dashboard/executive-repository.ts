@@ -47,6 +47,7 @@ import {
 } from "@/lib/financeiro/payment-where";
 import { overdueDueDateLimit } from "@/lib/financeiro/entry-status";
 import { dateKeyInSaoPaulo, toDateOnlyRange } from "./date";
+import { tenantOrLegacy } from "./scope";
 import {
   monthsInPeriod,
   resolveDashboardPeriod,
@@ -254,6 +255,8 @@ export async function computeExecutiveCommercial(
   tenantId: string,
 ): Promise<ExecutiveCommercial> {
   const currentCreated = { gte: range.start, lt: range.end };
+  // Processos e ações sem tenant (legado) são do escritório — ver scope.ts.
+  const ownTenant = tenantOrLegacy(tenantId);
   const previousCreated = { gte: range.previousStart, lt: range.previousEnd };
   const convertedFilter = {
     convertedFromLeadId: { not: null },
@@ -289,7 +292,7 @@ export async function computeExecutiveCommercial(
         isBot: false,
       },
     }),
-    prisma.process.count({ where: { tenantId, status: "em_andamento" } }),
+    prisma.process.count({ where: { ...ownTenant, status: "em_andamento" } }),
     prisma.agreement.count({ where: { tenantId, createdAt: currentCreated } }),
     prisma.agreement.count({
       where: {
@@ -302,9 +305,11 @@ export async function computeExecutiveCommercial(
       },
     }),
     prisma.attendance.count({ where: { tenantId, createdAt: currentCreated } }),
-    prisma.process.count({ where: { tenantId, createdAt: currentCreated } }),
+    prisma.process.count({
+      where: { ...ownTenant, createdAt: currentCreated },
+    }),
     prisma.legalAction.count({
-      where: { tenantId, createdAt: currentCreated },
+      where: { ...ownTenant, createdAt: currentCreated },
     }),
   ]);
 

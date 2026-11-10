@@ -92,9 +92,14 @@ export default function DashboardHome() {
   const [period, setPeriod] = useState<DashboardPeriodValue>(initialPeriod);
   const [execData, setExecData] = useState<ExecutiveDashboardData | null>(null);
   const [execLoading, setExecLoading] = useState(true);
+  // Incrementa a cada recarga do bloco principal (foco, "Atualizar"): o bloco
+  // executivo recarrega junto — antes só mudava ao trocar o período.
+  const [execTick, setExecTick] = useState(0);
 
   const load = useCallback((showConfirmation = false) => {
     if (requestRef.current) return requestRef.current;
+    // Primeira carga: o efeito do período já busca o bloco executivo.
+    if (dataRef.current) setExecTick((tick) => tick + 1);
     if (dataRef.current) setRefreshing(true);
     else setState("loading");
     setErrorMessage(null);
@@ -153,7 +158,7 @@ export default function DashboardHome() {
   }, [load]);
 
   // Camada executiva: recarrega só este bloco quando o período muda — nunca
-  // a página inteira (Épico 02.2).
+  // a página inteira (Épico 02.2) — e junto com cada recarga do principal.
   useEffect(() => {
     let cancelled = false;
     setExecLoading(true);
@@ -176,7 +181,7 @@ export default function DashboardHome() {
     return () => {
       cancelled = true;
     };
-  }, [period]);
+  }, [period, execTick]);
 
   if (state === "forbidden") {
     return (

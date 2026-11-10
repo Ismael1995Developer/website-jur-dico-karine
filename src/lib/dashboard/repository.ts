@@ -22,6 +22,7 @@ import {
   type DashboardPeriods,
 } from "./date";
 import type { DashboardData, DashboardFinance } from "./types";
+import { tenantOrLegacy } from "./scope";
 import { refreshGoogleShadowsIfStale } from "@/lib/agenda/google-pull";
 
 /** Categorias de compromisso que não têm tabela própria (só AgendaEvent). */
@@ -221,6 +222,8 @@ export async function getDashboard(
   const todayDateOnly = dateOnlyRange(periods.todayKey, periods.todayKey);
   const next7DateOnly = dateOnlyRange(periods.todayKey, periods.next7EndKey);
   const startOfTodayDateOnly = startOfDateOnlyDay(periods.todayKey);
+  // Processos e ações sem tenant (legado) são do escritório — ver scope.ts.
+  const ownTenant = tenantOrLegacy(tenantId);
   const activeAction = {
     stage: { key: { notIn: [...TERMINAL_ACTION_STAGE_KEYS] } },
   } satisfies Prisma.LegalActionWhereInput;
@@ -258,24 +261,24 @@ export async function getDashboard(
     agendaEvents,
   ] = await Promise.all([
     prisma.client.count({ where: { tenantId, isActive: true } }),
-    prisma.process.count({ where: { tenantId, status: "em_andamento" } }),
+    prisma.process.count({ where: { ...ownTenant, status: "em_andamento" } }),
     prisma.deadline.count({
       where: {
-        process: { tenantId },
+        process: ownTenant,
         completedAt: null,
         dueDate: next7DateOnly,
       },
     }),
     prisma.deadline.count({
       where: {
-        process: { tenantId },
+        process: ownTenant,
         completedAt: null,
         dueDate: { lt: startOfTodayDateOnly },
       },
     }),
     prisma.hearing.count({
       where: {
-        process: { tenantId },
+        process: ownTenant,
         status: "agendada",
         date: { gte: periods.todayStart, lt: periods.next30Start },
       },
@@ -287,7 +290,7 @@ export async function getDashboard(
     computeDashboardFinance(periods, tenantId),
     prisma.deadline.findMany({
       where: {
-        process: { tenantId },
+        process: ownTenant,
         completedAt: null,
         dueDate: { gte: startOfTodayDateOnly },
       },
@@ -297,7 +300,7 @@ export async function getDashboard(
     }),
     prisma.hearing.findMany({
       where: {
-        process: { tenantId },
+        process: ownTenant,
         status: "agendada",
         date: { gte: periods.todayStart },
       },
@@ -317,13 +320,13 @@ export async function getDashboard(
     }),
     prisma.deadline.count({
       where: {
-        process: { tenantId },
+        process: ownTenant,
         completedAt: null,
         dueDate: todayDateOnly,
       },
     }),
     prisma.hearing.count({
-      where: { process: { tenantId }, status: "agendada", date: todayRange },
+      where: { process: ownTenant, status: "agendada", date: todayRange },
     }),
     prisma.attendance.count({ where: { tenantId, createdAt: todayRange } }),
     prisma.booking.count({
@@ -334,9 +337,9 @@ export async function getDashboard(
       },
     }),
     prisma.legalAction.count({
-      where: { ...activeAction, tenantId, dueDate: todayDateOnly },
+      where: { ...activeAction, ...ownTenant, dueDate: todayDateOnly },
     }),
-    prisma.process.count({ where: { tenantId, status: "pre_protocolo" } }),
+    prisma.process.count({ where: { ...ownTenant, status: "pre_protocolo" } }),
     // Mesma definição de "vencido" de src/lib/reminders/repository.ts
     // (buildWhere com `overdue`): não resolvido e dueAt/snoozedUntil <= agora.
     prisma.entityReminder.count({
@@ -351,8 +354,10 @@ export async function getDashboard(
     }),
     prisma.client.count({ where: { tenantId, createdAt: monthRange } }),
     prisma.attendance.count({ where: { tenantId, createdAt: monthRange } }),
-    prisma.process.count({ where: { tenantId, createdAt: monthRange } }),
-    prisma.legalAction.count({ where: { tenantId, createdAt: monthRange } }),
+    prisma.process.count({ where: { ...ownTenant, createdAt: monthRange } }),
+    prisma.legalAction.count({
+      where: { ...ownTenant, createdAt: monthRange },
+    }),
     prisma.agreement.count({ where: { tenantId, createdAt: monthRange } }),
     // Eventos da Agenda (Reunião/Perícia/Outro criados aqui + os vindos do
     // Google) dos próximos 30 dias. O módulo de Agenda ainda não grava

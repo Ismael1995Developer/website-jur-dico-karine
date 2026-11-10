@@ -317,7 +317,8 @@ describe("getDashboard", () => {
     });
     expect(dashboardModels.deadline.count).toHaveBeenNthCalledWith(1, {
       where: {
-        process: { tenantId: TENANT },
+        // Processo legado sem tenant é do escritório (scope.ts).
+        process: { OR: [{ tenantId: TENANT }, { tenantId: null }] },
         completedAt: null,
         // Prazo é date-only: recorte por dia civil (meia-noite UTC), não
         // pela meia-noite de SP — senão o legado 00:00Z de hoje caía fora.
@@ -329,7 +330,8 @@ describe("getDashboard", () => {
     });
     expect(dashboardModels.deadline.count).toHaveBeenNthCalledWith(2, {
       where: {
-        process: { tenantId: TENANT },
+        // Processo legado sem tenant é do escritório (scope.ts).
+        process: { OR: [{ tenantId: TENANT }, { tenantId: null }] },
         completedAt: null,
         dueDate: { lt: startOfDateOnlyDay("2026-08-05") },
       },
