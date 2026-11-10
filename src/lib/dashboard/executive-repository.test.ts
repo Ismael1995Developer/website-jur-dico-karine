@@ -247,15 +247,44 @@ describe("computeExecutiveCommercial", () => {
     for (const mockFn of [
       client.count,
       lead.count,
-      process.count,
       agreement.count,
       attendance.count,
-      legalAction.count,
     ]) {
       for (const call of mockFn.mock.calls) {
         expect(call[0].where).toMatchObject({ tenantId: TENANT });
       }
     }
+    // Processos e ações: escritório OU legado sem tenant (ver scope.ts).
+    for (const mockFn of [process.count, legalAction.count]) {
+      expect(mockFn).toHaveBeenCalled();
+      for (const call of mockFn.mock.calls) {
+        expect(call[0].where).toMatchObject({
+          OR: [{ tenantId: TENANT }, { tenantId: null }],
+        });
+        expect(call[0].where).not.toHaveProperty("tenantId");
+      }
+    }
+  });
+
+  it("ações cadastradas contam as criadas sem tenant (92 no quadro × 0 no Dashboard)", async () => {
+    // Antes: `legalAction.count({ where: { tenantId, createdAt } })` — as
+    // ações da tela de Ações nasciam com tenantId nulo e nunca entravam.
+    const range = resolveDashboardPeriod({ kind: "month" }, NOW);
+    client.count.mockResolvedValue(0);
+    lead.count.mockResolvedValue(0);
+    process.count.mockResolvedValue(0);
+    agreement.count.mockResolvedValue(0);
+    attendance.count.mockResolvedValue(0);
+    legalAction.count.mockResolvedValue(0);
+
+    await computeExecutiveCommercial(range, TENANT);
+
+    expect(legalAction.count).toHaveBeenCalledWith({
+      where: {
+        OR: [{ tenantId: TENANT }, { tenantId: null }],
+        createdAt: { gte: range.start, lt: range.end },
+      },
+    });
   });
 });
 

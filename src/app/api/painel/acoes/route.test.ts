@@ -29,6 +29,9 @@ const repoMock = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/acoes/repository", () => repoMock);
 
+const tenantMock = vi.hoisted(() => ({ resolveTenantContext: vi.fn() }));
+vi.mock("@/lib/tenant/context", () => tenantMock);
+
 const { GET, POST } = await import("./route");
 
 function makeGetRequest() {
@@ -111,5 +114,54 @@ describe("GET/POST /api/painel/acoes — RBAC (BUG-003)", () => {
     const res = await POST(makePostRequest({ title: "x" }));
     expect(res.status).toBe(403);
     expect(repoMock.createLegalAction).not.toHaveBeenCalled();
+  });
+
+  const validBody = {
+    title: "Ação nova",
+    actionType: "Reclamatória trabalhista",
+    clientId: 7,
+  };
+
+  it("POST grava o escritório da ação (Dashboard passa a contá-la)", async () => {
+    authMock.requirePermission.mockResolvedValue({
+      user: { id: 3, apiKeyTenantId: null },
+      scope: "ALL",
+    });
+    tenantMock.resolveTenantContext.mockResolvedValue({ tenantId: "karine" });
+    repoMock.createLegalAction.mockResolvedValue({ id: 99 });
+
+    const res = await POST(makePostRequest(validBody));
+
+    expect(res.status).toBe(201);
+    expect(tenantMock.resolveTenantContext).toHaveBeenCalledWith(3, {
+      pinnedTenantId: null,
+    });
+    expect(repoMock.createLegalAction).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Ação nova", clientId: 7 }),
+      3,
+      undefined,
+      { tenantId: "karine" },
+    );
+  });
+
+  it("POST sem workspace resolvível: cria como antes (tenantId nulo), não bloqueia", async () => {
+    authMock.requirePermission.mockResolvedValue({
+      user: { id: 3, apiKeyTenantId: null },
+      scope: "ALL",
+    });
+    tenantMock.resolveTenantContext.mockRejectedValue(
+      new FakeAuthError("Usuário sem nenhum workspace (tenant) ativo.", 403),
+    );
+    repoMock.createLegalAction.mockResolvedValue({ id: 100 });
+
+    const res = await POST(makePostRequest(validBody));
+
+    expect(res.status).toBe(201);
+    expect(repoMock.createLegalAction).toHaveBeenCalledWith(
+      expect.any(Object),
+      3,
+      undefined,
+      { tenantId: null },
+    );
   });
 });

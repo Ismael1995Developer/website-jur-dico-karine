@@ -6,6 +6,7 @@ import {
   type ScopeContext,
 } from "@/lib/permissions/scope-filters";
 import { handleApiError } from "@/lib/api";
+import { resolveTenantContext } from "@/lib/tenant/context";
 import { createLegalAction, listLegalActions } from "@/lib/acoes/repository";
 import { canManageActionStages } from "@/lib/acoes/stage-repository";
 import {
@@ -54,7 +55,16 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
-    const action = await createLegalAction(parsed.data, user.id);
+    // Grava o escritório da ação (antes ficava nulo e o Dashboard não a
+    // contava). Tolerante: sem workspace resolvível, cria como antes.
+    const tenantId = await resolveTenantContext(user.id, {
+      pinnedTenantId: user.apiKeyTenantId,
+    })
+      .then((tenant) => tenant.tenantId)
+      .catch(() => null);
+    const action = await createLegalAction(parsed.data, user.id, undefined, {
+      tenantId,
+    });
     return NextResponse.json({ action }, { status: 201 });
   } catch (error) {
     return handleApiError(error);

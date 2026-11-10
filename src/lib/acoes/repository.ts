@@ -245,6 +245,10 @@ export function requiredChecklistGuard(actionId: number): ChecklistPlanGuard {
  * schema público de criação não tem workflowInstanceId. */
 export interface LegalActionInternalOptions {
   workflowInstanceId?: number | null;
+  /** Escritório da ação (AuditLog/Dashboard). Nulo = comportamento antigo:
+   * o Dashboard conta ações sem tenant como do escritório (ver
+   * src/lib/dashboard/scope.ts). */
+  tenantId?: string | null;
   /** Etapa inicial por key (padrão: NOVA). */
   stageKey?: string;
 }
@@ -326,6 +330,7 @@ export async function createLegalAction(
         description: input.description ?? null,
         notes: input.notes ?? null,
         workflowInstanceId: internal.workflowInstanceId ?? null,
+        tenantId: internal.tenantId ?? null,
         createdById: actorId,
         checklist: { create: checklist },
         documents: { connect: input.documentIds.map((id) => ({ id })) },
