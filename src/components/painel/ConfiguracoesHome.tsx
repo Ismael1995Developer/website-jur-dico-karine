@@ -23,9 +23,11 @@ import {
   Wallet,
   CreditCard,
   MessageCircle,
+  Inbox,
   type LucideIcon,
 } from "lucide-react";
 import WhatsAppSettings from "@/components/painel/WhatsAppSettings";
+import SijSettingsCard from "@/components/painel/publicacoes/SijSettingsCard";
 import { type OptionDTO, type OptionKind } from "@/lib/config/options";
 import type { LegalActionStageDTO } from "@/lib/acoes/types";
 import type { TagDTO } from "@/lib/tags/types";
@@ -36,6 +38,7 @@ type SectionId =
   | "tags"
   | "stages"
   | "djen"
+  | "sij"
   | "google"
   | "meta"
   | "whatsapp";
@@ -122,6 +125,15 @@ const TILES: {
     icon: Scale,
     tone: "bg-emerald-50 text-emerald-700",
     section: "djen",
+  },
+  {
+    id: "sij",
+    label: "SIJ — caixa de publicações",
+    description:
+      "Importação das publicações e regras de sugestão de etapa no Kanban.",
+    icon: Inbox,
+    tone: "bg-indigo-50 text-indigo-700",
+    section: "sij",
   },
   {
     id: "google",
@@ -236,6 +248,8 @@ function SectionBody({ id }: { id: SectionId }) {
       return <ActionStageSettings />;
     case "djen":
       return <DjenCard />;
+    case "sij":
+      return <SijSettingsCard />;
     case "google":
       return <GoogleCard />;
     case "meta":

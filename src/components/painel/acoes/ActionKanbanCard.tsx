@@ -18,6 +18,7 @@ import {
   CalendarDays,
   CalendarOff,
   GripVertical,
+  Inbox,
   MoreHorizontal,
   Scale,
   UserRound,
@@ -194,6 +195,19 @@ export function ActionCardBody({
           <span className="truncate font-mono tabular-nums">
             {process ?? "Pré-processo — aguardando protocolo"}
           </span>
+        </Link>
+      )}
+
+      {(action.pendingSuggestions ?? 0) > 0 && (
+        <Link
+          href={`/painel/atualizacoes?processo=${action.processId}`}
+          className="mt-1.5 inline-flex items-center gap-1 rounded border border-sky-200 bg-sky-50 px-1.5 py-[3px] text-[11px] text-sky-800 hover:bg-sky-100"
+          title="Publicação do SIJ sugere mudar esta ação de etapa — decida na caixa de publicações"
+        >
+          <Inbox className="h-3 w-3 shrink-0" />
+          {action.pendingSuggestions === 1
+            ? "1 sugestão de etapa"
+            : `${action.pendingSuggestions} sugestões de etapa`}
         </Link>
       )}
 

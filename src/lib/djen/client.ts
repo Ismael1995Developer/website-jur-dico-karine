@@ -6,6 +6,11 @@
 
 import { OFFICE } from "@/lib/documentos/office";
 import { getSettings } from "@/lib/integracoes/settings";
+import {
+  contentKind,
+  stripHtml,
+  type PublicationContentKind,
+} from "@/lib/publicacoes/text";
 
 const BASE = "https://comunicaapi.pje.jus.br/api/v1/comunicacao";
 
@@ -29,7 +34,7 @@ export interface Publicacao {
   lookupSource: "OAB";
   originType: "TRIBUNAL" | "NAO_IDENTIFICADA";
   originLabel: string;
-  contentKind: "PUBLICACAO" | "INTIMACAO" | "MOVIMENTACAO";
+  contentKind: PublicationContentKind;
 }
 
 /** Extrai número e UF da OAB do escritório (ex.: "OAB/RS 137.760"). */
@@ -58,25 +63,6 @@ export async function getConfiguredOab(): Promise<OabConfig> {
     };
   }
   return { ...parseOab(), fonte: "escritorio" };
-}
-
-function stripHtml(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function contentKind(tipo: string): Publicacao["contentKind"] {
-  const normalized = tipo
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-  if (normalized.includes("intim")) return "INTIMACAO";
-  if (normalized.includes("moviment")) return "MOVIMENTACAO";
-  return "PUBLICACAO";
 }
 
 interface RawItem {

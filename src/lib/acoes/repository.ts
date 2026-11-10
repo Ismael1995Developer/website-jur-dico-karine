@@ -50,6 +50,10 @@ const actionInclude = {
     orderBy: [{ position: "asc" as const }, { id: "asc" as const }],
   },
   documents: { select: { id: true, title: true } },
+  // Sugestões de etapa vindas de publicações (SIJ) aguardando decisão.
+  _count: {
+    select: { publicationSuggestions: { where: { status: "PENDENTE" } } },
+  },
 } satisfies Prisma.LegalActionInclude;
 
 type ActionWithRelations = Prisma.LegalActionGetPayload<{
@@ -85,6 +89,8 @@ function toDTO(action: ActionWithRelations): LegalActionDTO {
     })),
     documents: action.documents,
     workflowInstanceId: action.workflowInstanceId ?? null,
+    // `?.`: registros montados à mão (testes, includes parciais) não têm _count.
+    pendingSuggestions: action._count?.publicationSuggestions ?? 0,
     // Prazo da ação é DIA CIVIL: atrasada só a partir do dia seguinte em SP
     // (antes, `dueDate < agora` marcava atraso ao meio-dia do vencimento).
     isLate:

@@ -54,6 +54,8 @@ export interface LegalActionDTO {
   /** Preenchido = TAREFA de um caso do workflow (conclusão/cancelamento só
    * pelo caso); nulo = ação avulsa, com o comportamento de sempre. */
   workflowInstanceId: number | null;
+  /** Sugestões de etapa PENDENTES vindas de publicações (caixa do SIJ). */
+  pendingSuggestions?: number;
   history?: LegalActionHistoryDTO[];
   isLate: boolean;
   createdAt: string;
