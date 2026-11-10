@@ -378,6 +378,14 @@ function ActionStageSettings() {
   const [stages, setStages] = useState<LegalActionStageDTO[] | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  // A API recusa, por exemplo, desativar etapa com ações (sumiriam do
+  // Kanban) ou nome duplicado — a mensagem precisa aparecer.
+  const [stageError, setStageError] = useState<string | null>(null);
+  async function reportFailure(response: Response) {
+    if (response.ok) return setStageError(null);
+    const body = await response.json().catch(() => null);
+    setStageError(body?.error ?? "Não foi possível salvar a etapa.");
+  }
 
   const load = useCallback(() => {
     fetch("/api/painel/acoes/etapas")
@@ -398,7 +406,7 @@ function ActionStageSettings() {
       .replace(/[^A-Z0-9]+/g, "_")
       .replace(/^_|_$/g, "");
     setBusy(true);
-    await fetch("/api/painel/acoes/etapas", {
+    const response = await fetch("/api/painel/acoes/etapas", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -408,7 +416,8 @@ function ActionStageSettings() {
         sortOrder: (stages?.length ?? 0) * 10 + 100,
       }),
     });
-    setName("");
+    await reportFailure(response);
+    if (response.ok) setName("");
     setBusy(false);
     load();
   }
@@ -417,11 +426,12 @@ function ActionStageSettings() {
     stage: LegalActionStageDTO,
     patch: Partial<LegalActionStageDTO>,
   ) {
-    await fetch(`/api/painel/acoes/etapas/${stage.id}`, {
+    const response = await fetch(`/api/painel/acoes/etapas/${stage.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch),
     });
+    await reportFailure(response);
     load();
   }
 
@@ -473,6 +483,14 @@ function ActionStageSettings() {
             </li>
           ))}
         </ul>
+      )}
+      {stageError && (
+        <p
+          className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+          role="alert"
+        >
+          {stageError}
+        </p>
       )}
       <div className="flex gap-2">
         <input

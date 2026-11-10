@@ -44,7 +44,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         { status: 400 },
       );
     }
-    const action = await moveLegalAction(id, parsed.data.stageId, user.id);
+    const action = await moveLegalAction(
+      id,
+      parsed.data.stageId,
+      user.id,
+      undefined,
+      parsed.data.fromStageId,
+    );
     return NextResponse.json({ action });
   } catch (error) {
     return handleApiError(error);

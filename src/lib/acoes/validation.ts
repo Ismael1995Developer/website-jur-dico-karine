@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ACTION_STAGE_COLORS } from "./constants";
 
 const emptyToUndefined = (value: unknown) =>
   typeof value === "string" && value.trim() === "" ? undefined : value;
@@ -108,24 +109,53 @@ export const updateLegalActionSchema = createLegalActionSchema
 
 export const moveLegalActionSchema = z.object({
   stageId: requiredId("Selecione a etapa"),
+  /** Etapa em que o cliente VIU a ação. Se outra pessoa já a moveu, o
+   * movimento é recusado (409) em vez de sobrescrever em silêncio. Opcional
+   * para não quebrar chamadores antigos (API de agentes, scripts). */
+  fromStageId: optionalId,
 });
 
+const stageName = z
+  .string()
+  .trim()
+  .min(2, "O nome da etapa precisa de pelo menos 2 caracteres")
+  .max(80, "Nome da etapa muito longo");
+
 export const createLegalActionStageSchema = z.object({
-  name: z.string().trim().min(2).max(80),
+  name: stageName,
+  /** Opcional: gerada a partir do nome quando ausente. */
   key: z
     .string()
     .trim()
     .min(2)
     .max(80)
-    .regex(/^[A-Z0-9_]+$/, "Use apenas letras maiúsculas, números e _"),
-  color: z.string().trim().min(2).max(30).default("gray"),
-  sortOrder: z.coerce.number().int().min(0).max(10000).default(0),
+    .regex(/^[A-Z0-9_]+$/, "Use apenas letras maiúsculas, números e _")
+    .optional(),
+  color: z.enum(ACTION_STAGE_COLORS).default("gray"),
+  sortOrder: z.coerce.number().int().min(0).max(10000).optional(),
+  /** Índice (0 = primeira) entre as etapas ativas. Tem precedência sobre
+   * `sortOrder` e renumera as demais. */
+  position: z.coerce.number().int().min(0).max(1000).optional(),
 });
 
-export const updateLegalActionStageSchema = createLegalActionStageSchema
-  .omit({ key: true })
-  .partial()
-  .extend({ active: z.boolean().optional() });
+export const updateLegalActionStageSchema = z.object({
+  name: stageName.optional(),
+  color: z.enum(ACTION_STAGE_COLORS).optional(),
+  sortOrder: z.coerce.number().int().min(0).max(10000).optional(),
+  active: z.boolean().optional(),
+});
+
+export const reorderLegalActionStagesSchema = z.object({
+  stageIds: z
+    .array(z.number().int().positive())
+    .min(1)
+    .max(200)
+    .refine((ids) => new Set(ids).size === ids.length, "Etapa repetida"),
+});
+
+export const deleteLegalActionStageSchema = z.object({
+  transferToStageId: optionalId,
+});
 
 export type LegalActionFilters = z.infer<typeof legalActionFiltersSchema>;
 export type LegalActionCreateInput = z.infer<typeof createLegalActionSchema>;

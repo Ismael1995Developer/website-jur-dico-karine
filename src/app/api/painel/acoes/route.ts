@@ -7,6 +7,7 @@ import {
 } from "@/lib/permissions/scope-filters";
 import { handleApiError } from "@/lib/api";
 import { createLegalAction, listLegalActions } from "@/lib/acoes/repository";
+import { canManageActionStages } from "@/lib/acoes/stage-repository";
 import {
   createLegalActionSchema,
   legalActionFiltersSchema,
@@ -31,9 +32,13 @@ export async function GET(req: NextRequest) {
       departmentPeerIds:
         scope === "DEPARTMENT" ? await getDepartmentPeerIds(user.id) : [],
     };
-    return NextResponse.json(
-      await listLegalActions(parsed.data, legalActionScopeWhere(scope, ctx)),
-    );
+    return NextResponse.json({
+      ...(await listLegalActions(
+        parsed.data,
+        legalActionScopeWhere(scope, ctx),
+      )),
+      canManageStages: canManageActionStages(user),
+    });
   } catch (error) {
     return handleApiError(error);
   }

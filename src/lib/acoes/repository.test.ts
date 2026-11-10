@@ -426,3 +426,22 @@ describe("tarefa do workflow — guardas do CRUD/Kanban genérico", () => {
     ]);
   });
 });
+
+describe("moveLegalAction — concorrência no Kanban", () => {
+  it("etapa vista pelo cliente divergiu ⇒ 409, nada gravado", async () => {
+    // actionRow() está na etapa 1; o cliente achava que estava na 3.
+    await expect(moveLegalAction(42, 2, 9, undefined, 3)).rejects.toMatchObject(
+      { status: 409 },
+    );
+    expect(db.legalAction.update).not.toHaveBeenCalled();
+    expect(db.legalActionStageHistory.create).not.toHaveBeenCalled();
+  });
+
+  it("etapa vista confere ⇒ move normalmente", async () => {
+    await moveLegalAction(42, 2, 9, undefined, 1);
+    expect(db.legalAction.update).toHaveBeenCalledWith({
+      where: { id: 42 },
+      data: { stageId: 2 },
+    });
+  });
+});
