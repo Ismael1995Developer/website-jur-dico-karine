@@ -307,6 +307,11 @@ model User {
   caseAssignments              CaseAssignment[]     @relation("CaseAssignmentUser")
   createdCaseAssignments       CaseAssignment[]     @relation("CaseAssignmentCreatedBy")
 
+  // Publicações judiciais importadas (SIJ) — triagem e sugestões de etapa
+  handledCourtPublications CourtPublication[]      @relation("CourtPublicationHandledBy")
+  decidedPubSuggestions    PublicationSuggestion[] @relation("PublicationSuggestionDecidedBy")
+  triggeredIntegrationRuns IntegrationSyncRun[]    @relation("IntegrationSyncRunTriggeredBy")
+
   @@index([status])
   @@index([roleId])
   @@index([primaryDepartmentId])
@@ -853,6 +858,9 @@ model Process {
   // judiciais registrados para ele.
   workflowInstances WorkflowInstance[]
   judicialEvents    JudicialEvent[]
+
+  // Publicações/intimações importadas de provedores (SIJ) vinculadas a ele.
+  courtPublications CourtPublication[]
 
   @@unique([tenantId, externalCode])
   @@index([clientId])
@@ -2026,6 +2034,9 @@ model LegalActionStage {
   historyFrom LegalActionStageHistory[] @relation("LegalActionHistoryFrom")
   historyTo   LegalActionStageHistory[] @relation("LegalActionHistoryTo")
 
+  publicationSuggestionsFrom PublicationSuggestion[] @relation("PublicationSuggestionFrom")
+  publicationSuggestionsTo   PublicationSuggestion[] @relation("PublicationSuggestionTo")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2081,6 +2092,8 @@ model LegalAction {
   checklist    LegalActionChecklistItem[]
   stageHistory LegalActionStageHistory[]
   documents    GeneratedDocument[]        @relation("LegalActionDocuments")
+
+  publicationSuggestions PublicationSuggestion[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2489,6 +2502,9 @@ model JudicialEvent {
 
   transitions WorkflowTransition[]
 
+  // Publicação importada que originou este evento (promoção manual).
+  courtPublication CourtPublication?
+
   @@unique([processId, dedupeKey])
   @@index([processId, occurredAt])
   @@index([status])
@@ -2536,4 +2552,133 @@ model CaseAssignment {
   // "Meus casos" (usuário interno) e casos de um parceiro externo.
   @@index([userId])
   @@index([lawyerId])
+}
+
+/// Publicação/intimação importada de um provedor externo (hoje só SIJ —
+/// contrato real em docs/integrations/sij.md). Model próprio, e não
+/// JudicialEvent, porque a publicação pode chegar de processo ainda NÃO
+/// cadastrado (`processId` nulo) e precisa de triagem humana.
+///
+/// Idempotência: `@@unique([provider, externalId])`. A sincronização só
+/// atualiza metadados do provedor; `status`/`processId`/triagem são da
+/// pessoa e nunca são sobrescritos por uma nova execução.
+/// Status (CHECK): NOVA | VINCULADA | TRATADA | DESCARTADA.
+model CourtPublication {
+  id Int @id @default(autoincrement())
+
+  provider   String // SIJ (CHECK)
+  externalId String // id do item no provedor (UUID no SIJ)
+
+  /// CNJ em 20 dígitos (mesma convenção de Process.processNumber); nulo se
+  /// o provedor mandar algo que não seja um CNJ.
+  processNumber String?
+  processId     Int?
+  process       Process? @relation(fields: [processId], references: [id], onDelete: SetNull)
+
+  /// DATE-ONLY (meio-dia de São Paulo — ver src/lib/datas.ts): data de
+  /// disponibilização no diário.
+  availableAt     DateTime
+  tribunal        String?
+  orgao           String?
+  classe          String?
+  tipoComunicacao String?
+  tipoDocumento   String?
+  link            String?
+  text            String
+  textHash        String
+  /// Item bruto do provedor — preserva a origem para reprocessar/auditar.
+  payload         Json
+  /// `visualizado` no provedor — só informativo (o filtro do SIJ é falho).
+  remoteViewed    Boolean?
+
+  /// Classificação automática (src/lib/publicacoes/classify.ts).
+  category String
+
+  status      String    @default("NOVA")
+  handledById Int?
+  handledBy   User?     @relation("CourtPublicationHandledBy", fields: [handledById], references: [id], onDelete: SetNull)
+  handledAt   DateTime?
+  handleNote  String?
+
+  /// Evento judicial criado a partir desta publicação (promoção manual).
+  judicialEventId Int?           @unique
+  judicialEvent   JudicialEvent? @relation(fields: [judicialEventId], references: [id], onDelete: SetNull)
+
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  suggestions PublicationSuggestion[]
+
+  @@unique([provider, externalId])
+  @@index([status, availableAt])
+  @@index([processId])
+  @@index([processNumber])
+}
+
+/// Sugestão de mudança de etapa de uma ação do Kanban, gerada por uma
+/// publicação. NUNCA aplicada sozinha: aceitar = moveLegalAction com
+/// `fromStageId` (409 se a ação já saiu dessa etapa → OBSOLETA).
+/// Status (CHECK): PENDENTE | ACEITA | RECUSADA | OBSOLETA.
+model PublicationSuggestion {
+  id Int @id @default(autoincrement())
+
+  publicationId Int
+  publication   CourtPublication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  actionId      Int
+  action        LegalAction      @relation(fields: [actionId], references: [id], onDelete: Cascade)
+
+  fromStageId Int
+  fromStage   LegalActionStage @relation("PublicationSuggestionFrom", fields: [fromStageId], references: [id], onDelete: Restrict)
+  toStageId   Int
+  toStage     LegalActionStage @relation("PublicationSuggestionTo", fields: [toStageId], references: [id], onDelete: Restrict)
+
+  /// Categoria da publicação que disparou a regra (ex.: SENTENCA).
+  ruleKey String
+
+  status      String    @default("PENDENTE")
+  decidedById Int?
+  decidedBy   User?     @relation("PublicationSuggestionDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([publicationId, actionId])
+  @@index([actionId, status])
+  @@index([status])
+}
+
+/// Execução de sincronização com um provedor externo (hoje só SIJ). Nunca
+/// guarda token — só metadados. Um índice único parcial (SQL manual) garante
+/// no máximo UMA execução RUNNING por provedor (cron × botão).
+/// Status (CHECK): RUNNING | OK | PARTIAL | FAILED.
+model IntegrationSyncRun {
+  id       Int    @id @default(autoincrement())
+  provider String // SIJ
+  trigger  String // CRON | MANUAL (CHECK)
+
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  status     String    @default("RUNNING")
+
+  /// Janela consultada (date-only, YYYY-MM-DD).
+  windowFrom String?
+  windowTo   String?
+
+  fetched   Int @default(0)
+  created   Int @default(0)
+  updated   Int @default(0)
+  skipped   Int @default(0)
+  linked    Int @default(0)
+  suggested Int @default(0)
+
+  errorCode    String?
+  errorMessage String? // sanitizada — nunca token
+
+  triggeredById Int?
+  triggeredBy   User? @relation("IntegrationSyncRunTriggeredBy", fields: [triggeredById], references: [id], onDelete: SetNull)
+
+  @@index([provider, startedAt])
 }

@@ -84,9 +84,13 @@ const inputClass =
 export default function ProcessoForm({
   processId,
   initialClientId,
+  fromPublicationId,
 }: {
   processId?: number;
   initialClientId?: number;
+  /** Publicação do SIJ que originou o cadastro: pré-preenche e, ao salvar,
+   * vincula a publicação ao processo criado. */
+  fromPublicationId?: number;
 }) {
   const router = useRouter();
   const isEdit = processId != null;
@@ -179,6 +183,30 @@ export default function ProcessoForm({
       active = false;
     };
   }, [processId, isEdit, reset]);
+
+  // Pré-preenchimento a partir de uma publicação do SIJ (só campos que a
+  // publicação traz; a pessoa confere tudo e escolhe o cliente).
+  const [publicationLabel, setPublicationLabel] = useState<string | null>(null);
+  useEffect(() => {
+    if (isEdit || !fromPublicationId) return;
+    fetch(`/api/painel/publicacoes/${fromPublicationId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const prefill = d?.publication?.prefill;
+        if (!prefill) return;
+        setValue("processNumber", maskCnj(prefill.processNumber));
+        if (prefill.area) setValue("area", prefill.area);
+        if (prefill.state) setValue("state", prefill.state);
+        if (prefill.court) setValue("court", prefill.court);
+        if (prefill.description) setValue("description", prefill.description);
+        setPublicationLabel(
+          [d.publication.tribunal, d.publication.categoryLabel]
+            .filter(Boolean)
+            .join(" · "),
+        );
+      })
+      .catch(() => {});
+  }, [fromPublicationId, isEdit, setValue]);
 
   // Pré-vínculo de cliente (novo processo a partir da ficha do cliente)
   useEffect(() => {
@@ -278,6 +306,15 @@ export default function ProcessoForm({
         setSubmitError(data.error || "Não foi possível salvar o processo.");
         return;
       }
+      if (!isEdit && fromPublicationId) {
+        // Vincula a publicação de origem; falha aqui não desfaz o processo
+        // (a publicação continua na caixa para vincular à mão).
+        await fetch(`/api/painel/publicacoes/${fromPublicationId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "link", processId: data.process.id }),
+        }).catch(() => {});
+      }
       router.push(`/painel/processos/${data.process.id}`);
       router.refresh();
     } catch {
@@ -305,6 +342,13 @@ export default function ProcessoForm({
           <p className="text-sm text-gray-500">
             Dados do processo e vínculo com o cliente.
           </p>
+          {publicationLabel && (
+            <p className="mt-2 rounded-lg border border-sky-100 bg-sky-50 px-3 py-2 text-xs text-sky-900">
+              Preenchido a partir da publicação ({publicationLabel}). Confira os
+              dados e escolha o cliente — ao salvar, a publicação fica vinculada
+              a este processo.
+            </p>
+          )}
         </div>
         <Link
           href={isEdit ? `/painel/processos/${processId}` : "/painel/processos"}

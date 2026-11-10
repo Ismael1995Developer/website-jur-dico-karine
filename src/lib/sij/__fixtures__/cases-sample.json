@@ -1,0 +1,190 @@
+{
+  "officeName": "Escritório Exemplo",
+  "pagination": { "page": 1, "pageSize": 1000, "total": 6, "hasMore": false },
+  "cases": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "numeroProcesso": "00012345620265040401",
+      "numeroProcessoComMascara": "00012345620265040401",
+      "dataDisponibilizacao": "2026-11-06",
+      "meio": "D",
+      "meioCompleto": "",
+      "nomeClasse": "AçãO TRABALHISTA - RITO SUMARíSSIMO",
+      "nomeOrgao": "1ª Vara do Trabalho de Cidade Exemplo",
+      "siglaTribunal": "TRT4",
+      "texto": "PODER JUDICIÁRIO JUSTIÇA DO TRABALHO TRIBUNAL REGIONAL DO TRABALHO DA 4ª REGIÃO 1ª VARA DO TRABALHO DE CIDADE EXEMPLO ATSum 0001234-56.2026.5.04.0401 RECLAMANTE: PESSOA RECLAMANTE RECLAMADO: EMPRESA EXEMPLO LTDA INTIMAÇÃO Fica V. Sa. intimado para tomar ciência do Despacho. Designada audiência de conciliação para o dia 01/12/2026 às 10h00, na modalidade presencial.",
+      "tipoComunicacao": "Intimação",
+      "tipoDocumento": "Notificação",
+      "link": "https://pje.trt4.jus.br/pjekz/validacao/00000000000000000001?instancia=1",
+      "visualizado": false,
+      "advogados": [
+        {
+          "nome": "ADVOGADA EXEMPLO",
+          "inscricoesOab": {
+            "principal": { "ufOab": "RS", "numeroOab": "000001" },
+            "suplementares": []
+          }
+        }
+      ],
+      "advogadosDestinatarios": [],
+      "destinatarios": [],
+      "partes": [],
+      "envolvidos": [
+        {
+          "id": "00000000-0000-4000-9000-000000000001",
+          "nome": "ADVOGADA EXEMPLO",
+          "tipo": "advogado",
+          "inscricoesOab": {
+            "principal": { "ufOab": "RS", "numeroOab": "000001" },
+            "suplementares": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "numeroProcesso": "00012345620265040401",
+      "numeroProcessoComMascara": "0001234-56.2026.5.04.0401",
+      "dataDisponibilizacao": "2026-11-05",
+      "meio": "D",
+      "meioCompleto": "Diário de Justiça Eletrônico Nacional",
+      "nomeClasse": "AçãO TRABALHISTA - RITO SUMARíSSIMO",
+      "nomeOrgao": "1ª Vara do Trabalho de Cidade Exemplo",
+      "siglaTribunal": "TRT4",
+      "texto": "PODER JUDICIÁRIO JUSTIÇA DO TRABALHO INTIMAÇÃO Fica V. Sa. intimado para tomar ciência da Sentença. Homologo o acordo celebrado entre as partes no valor de R$ 20.000,00 (vinte mil reais), a ser pago em 4 parcelas mensais de R$ 5.000,00, com vencimento da primeira em 10/12/2026.",
+      "tipoComunicacao": "Intimação",
+      "tipoDocumento": "Notificação",
+      "link": "https://pje.trt4.jus.br/pjekz/validacao/00000000000000000002?instancia=1",
+      "visualizado": true,
+      "advogados": [
+        {
+          "nome": "ADVOGADA EXEMPLO",
+          "inscricoesOab": {
+            "principal": { "ufOab": "RS", "numeroOab": "000001" },
+            "suplementares": []
+          }
+        }
+      ],
+      "advogadosDestinatarios": [],
+      "destinatarios": [],
+      "partes": [],
+      "envolvidos": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "numeroProcesso": "50000011220268210001",
+      "numeroProcessoComMascara": "50000011220268210001",
+      "dataDisponibilizacao": "2026-11-04",
+      "meio": "D",
+      "meioCompleto": "",
+      "nomeClasse": "PROCEDIMENTO COMUM CíVEL",
+      "nomeOrgao": "Vara Cível da Comarca Exemplo",
+      "siglaTribunal": "TJRS",
+      "texto": "Processo sigiloso. Para visualização do documento, consulte os autos digitais no sistema do tribunal.",
+      "tipoComunicacao": "Intimação",
+      "tipoDocumento": "Outros",
+      "link": null,
+      "visualizado": false,
+      "advogados": [
+        {
+          "nome": "ADVOGADA EXEMPLO",
+          "inscricoesOab": {
+            "principal": { "ufOab": "RS", "numeroOab": "000001" },
+            "suplementares": []
+          }
+        }
+      ],
+      "advogadosDestinatarios": [],
+      "destinatarios": [],
+      "partes": [],
+      "envolvidos": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "numeroProcesso": "00099887720265040402",
+      "numeroProcessoComMascara": "00099887720265040402",
+      "dataDisponibilizacao": "2026-11-03",
+      "meio": "D",
+      "meioCompleto": "Diário de Justiça Eletrônico Nacional",
+      "nomeClasse": "AçãO TRABALHISTA - RITO ORDINáRIO",
+      "nomeOrgao": "2ª Vara do Trabalho de Cidade Exemplo",
+      "siglaTribunal": "TRT4",
+      "texto": "Processo 0009988-77.2026.5.04.0402 distribuído para 2ª Vara do Trabalho de Cidade Exemplo na data 03/11/2026.",
+      "tipoComunicacao": "Lista de distribuição",
+      "tipoDocumento": "Distribuição",
+      "link": "https://pje.trt4.jus.br/pjekz/validacao/00000000000000000004?instancia=1",
+      "visualizado": false,
+      "advogados": [
+        {
+          "nome": "ADVOGADA EXEMPLO",
+          "inscricoesOab": {
+            "principal": { "ufOab": "RS", "numeroOab": "000001" },
+            "suplementares": []
+          }
+        }
+      ],
+      "advogadosDestinatarios": [],
+      "destinatarios": [],
+      "partes": [],
+      "envolvidos": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "numeroProcesso": "50000022320268210002",
+      "numeroProcessoComMascara": "50000022320268210002",
+      "dataDisponibilizacao": "2026-10-29",
+      "meio": "D",
+      "meioCompleto": "",
+      "nomeClasse": "CUMPRIMENTO DE SENTENçA",
+      "nomeOrgao": "Vara Cível da Comarca Exemplo",
+      "siglaTribunal": "TJRS",
+      "texto": "Cumprimento de Sentença Nº 5000002-23.2026.8.21.0002/RS DESPACHO/DECISÃO Intime-se a parte executada para pagamento do débito, no prazo de 15 (quinze) dias, sob pena de multa e penhora. Expeça-se alvará em favor da parte exequente.",
+      "tipoComunicacao": "Intimação",
+      "tipoDocumento": "DESPACHO/DECISÃO",
+      "link": "https://eproc1g.tjrs.jus.br/eproc/externo_controlador.php?acao=exemplo",
+      "visualizado": false,
+      "advogados": [
+        {
+          "nome": "ADVOGADA EXEMPLO",
+          "inscricoesOab": {
+            "principal": { "ufOab": "RS", "numeroOab": "000001" },
+            "suplementares": []
+          }
+        }
+      ],
+      "advogadosDestinatarios": [],
+      "destinatarios": [],
+      "partes": [],
+      "envolvidos": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "numeroProcesso": "50000033420268210003",
+      "numeroProcessoComMascara": "50000033420268210003",
+      "dataDisponibilizacao": "2026-10-28",
+      "meio": "D",
+      "meioCompleto": "",
+      "nomeClasse": "PROCEDIMENTO COMUM CíVEL",
+      "nomeOrgao": "Vara de Família da Comarca Exemplo",
+      "siglaTribunal": "TJRS",
+      "texto": "Procedimento Comum Cível Nº 5000003-34.2026.8.21.0003/RS ATO ORDINATÓRIO Intimação da parte autora para réplica à contestação.",
+      "tipoComunicacao": "Intimação",
+      "tipoDocumento": "Ato ordinatório",
+      "link": "https://eproc1g.tjrs.jus.br/eproc/externo_controlador.php?acao=exemplo2",
+      "visualizado": false,
+      "advogados": [
+        {
+          "nome": "ADVOGADA EXEMPLO",
+          "inscricoesOab": {
+            "principal": { "ufOab": "RS", "numeroOab": "000001" },
+            "suplementares": []
+          }
+        }
+      ],
+      "advogadosDestinatarios": [],
+      "destinatarios": [],
+      "partes": [],
+      "envolvidos": []
+    }
+  ]
+}

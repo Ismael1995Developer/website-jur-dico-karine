@@ -65,6 +65,14 @@ services:
       CF_ZONE_ID: "${CF_ZONE_ID}"
       CF_API_TOKEN: "${CF_API_TOKEN}"
 
+      # === Crons (docs/infra/CRON.md) ===
+      # Sem CRON_SECRET todas as rotas /api/cron/* respondem 503.
+      CRON_SECRET: "${CRON_SECRET}"
+
+      # === SIJ — publicações judiciais (docs/integrations/sij.md) ===
+      # Vazio = importação desativada (o resto do sistema funciona normalmente).
+      SIJ_API_TOKEN: "${SIJ_API_TOKEN}"
+
     # Volumes persistentes (sobrevivem a deploys/rebuilds)
     volumes:
       - karine_blog_uploads:/app/public/uploads
