@@ -5,6 +5,11 @@ export interface LegalActionStageDTO {
   color: string;
   sortOrder: number;
   active: boolean;
+  /** Usada por regra de negócio (pela `key`): não pode ser excluída. */
+  protected?: boolean;
+  /** Total de ações na etapa (sem filtro de escopo) — só na listagem de
+   * etapas pedida por administrador. */
+  actionCount?: number;
 }
 
 export interface LegalActionChecklistDTO {
@@ -61,4 +66,7 @@ export interface LegalActionListResult {
   total: number;
   page: number;
   pageSize: number;
+  /** Mostra os controles de etapa (criar, editar, reordenar, excluir). A
+   * barreira real é o `requireAdmin` de cada rota. */
+  canManageStages?: boolean;
 }

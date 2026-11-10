@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { handleApiError, parsePositiveId } from "@/lib/api";
-import { updateLegalActionStage } from "@/lib/acoes/repository";
-import { updateLegalActionStageSchema } from "@/lib/acoes/validation";
+import {
+  deleteLegalActionStage,
+  updateLegalActionStage,
+} from "@/lib/acoes/stage-repository";
+import {
+  deleteLegalActionStageSchema,
+  updateLegalActionStageSchema,
+} from "@/lib/acoes/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +21,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const parsed = updateLegalActionStageSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Dados inválidos", issues: parsed.error.issues },
+        {
+          error: parsed.error.issues[0]?.message ?? "Dados inválidos",
+          issues: parsed.error.issues,
+        },
         { status: 400 },
       );
     }
@@ -25,6 +34,32 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       user.id,
     );
     return NextResponse.json({ stage });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+/** Exclusão = desativação, com transferência obrigatória das ações
+ * (`?transferTo=<id>`) quando a etapa não está vazia. */
+export async function DELETE(req: NextRequest, { params }: Params) {
+  try {
+    const user = await requireAdmin();
+    const parsed = deleteLegalActionStageSchema.safeParse({
+      transferToStageId:
+        new URL(req.url).searchParams.get("transferTo") ?? undefined,
+    });
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Etapa de destino inválida", issues: parsed.error.issues },
+        { status: 400 },
+      );
+    }
+    const result = await deleteLegalActionStage(
+      parsePositiveId((await params).stageId, "Etapa"),
+      parsed.data.transferToStageId,
+      user.id,
+    );
+    return NextResponse.json(result);
   } catch (error) {
     return handleApiError(error);
   }

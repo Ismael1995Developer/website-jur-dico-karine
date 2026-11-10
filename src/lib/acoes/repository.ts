@@ -20,15 +20,10 @@ import {
 import type {
   LegalActionCreateInput,
   LegalActionFilters,
-  LegalActionStageCreateInput,
-  LegalActionStageUpdateInput,
   LegalActionUpdateInput,
 } from "./validation";
-import type {
-  LegalActionDTO,
-  LegalActionListResult,
-  LegalActionStageDTO,
-} from "./types";
+import type { LegalActionDTO, LegalActionListResult } from "./types";
+import { toStageDTO } from "./stage-repository";
 import { TERMINAL_ACTION_STAGE_KEYS } from "./constants";
 
 const PAGE_SIZE = 20;
@@ -61,17 +56,6 @@ type ActionWithRelations = Prisma.LegalActionGetPayload<{
   include: typeof actionInclude;
 }>;
 
-function stageDTO(stage: ActionWithRelations["stage"]): LegalActionStageDTO {
-  return {
-    id: stage.id,
-    key: stage.key,
-    name: stage.name,
-    color: stage.color,
-    sortOrder: stage.sortOrder,
-    active: stage.active,
-  };
-}
-
 function toDTO(action: ActionWithRelations): LegalActionDTO {
   return {
     id: action.id,
@@ -89,7 +73,7 @@ function toDTO(action: ActionWithRelations): LegalActionDTO {
     dueDate: action.dueDate?.toISOString() ?? null,
     description: action.description,
     notes: action.notes,
-    stage: stageDTO(action.stage),
+    stage: toStageDTO(action.stage),
     checklist: action.checklist.map((item) => ({
       id: item.id,
       title: item.title,
@@ -162,12 +146,12 @@ export async function listLegalActions(
     }),
     prisma.legalActionStage.findMany({
       where: { active: true },
-      orderBy: { sortOrder: "asc" },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     }),
   ]);
   return {
     actions: actions.map(toDTO),
-    stages: stages.map(stageDTO),
+    stages: stages.map((stage) => toStageDTO(stage)),
     total,
     page: filters.page,
     pageSize,
@@ -464,9 +448,21 @@ export async function moveLegalAction(
   stageId: number,
   actorId: number,
   db: DbClient = prisma,
+  /** Etapa em que quem moveu VIU a ação. Divergiu = outra pessoa moveu
+   * antes: 409, sem sobrescrever. Ausente = comportamento antigo. */
+  expectedFromStageId?: number,
 ): Promise<LegalActionDTO> {
   const existing = await db.legalAction.findUnique({ where: { id } });
   if (!existing) throw new LegalActionError("Ação não encontrada", 404);
+  if (
+    expectedFromStageId !== undefined &&
+    existing.stageId !== expectedFromStageId
+  ) {
+    throw new LegalActionError(
+      "Esta ação foi movida por outra pessoa enquanto o quadro estava aberto. O quadro foi atualizado.",
+      409,
+    );
+  }
   await assertRelations(db, existing.clientId, existing.processId, stageId);
   if (isWorkflowTask(existing) && existing.stageId !== stageId) {
     // Entre etapas não terminais pode; entrar ou sair de CONCLUIDA/CANCELADA,
@@ -536,44 +532,4 @@ export async function deleteLegalAction(
     );
     await tx.legalAction.delete({ where: { id } });
   });
-}
-
-export async function listLegalActionStages(): Promise<LegalActionStageDTO[]> {
-  return (
-    await prisma.legalActionStage.findMany({ orderBy: { sortOrder: "asc" } })
-  ).map(stageDTO);
-}
-
-export async function createLegalActionStage(
-  input: LegalActionStageCreateInput,
-  actorId: number,
-) {
-  const stage = await prisma.legalActionStage.create({ data: input });
-  await recordAudit({
-    actorId,
-    action: "CREATE",
-    entityType: "LegalActionStage",
-    entityId: stage.id,
-    changes: input,
-  });
-  return stageDTO(stage);
-}
-
-export async function updateLegalActionStage(
-  id: number,
-  input: LegalActionStageUpdateInput,
-  actorId: number,
-) {
-  const stage = await prisma.legalActionStage.update({
-    where: { id },
-    data: input,
-  });
-  await recordAudit({
-    actorId,
-    action: "UPDATE",
-    entityType: "LegalActionStage",
-    entityId: id,
-    changes: input,
-  });
-  return stageDTO(stage);
 }
