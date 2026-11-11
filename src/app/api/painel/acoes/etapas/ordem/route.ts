@@ -21,6 +21,8 @@ export async function PUT(req: NextRequest) {
     const stages = await reorderLegalActionStages(
       parsed.data.stageIds,
       user.id,
+      undefined,
+      parsed.data.pipelineId,
     );
     return NextResponse.json({ stages });
   } catch (error) {

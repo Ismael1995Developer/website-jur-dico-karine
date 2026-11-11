@@ -617,7 +617,11 @@ describe.skipIf(!isLocalDb)(
         const f = await seed(tx);
         const wf = await tx.workflowInstance.create({ data: caseData(f) });
         const stage = await tx.legalActionStage.create({
-          data: { key: `WF_TESTE_${Date.now()}`, name: "Teste" },
+          data: {
+            key: `WF_TESTE_${Date.now()}`,
+            name: "Teste",
+            pipeline: { connect: { key: "GERAL" } },
+          },
         });
         const task = await tx.legalAction.create({
           data: {
@@ -849,7 +853,11 @@ describe.skipIf(!isLocalDb)(
 
     async function actionWithChecklist(tx: Tx, f: Fixture) {
       const stage = await tx.legalActionStage.create({
-        data: { key: `WF_CHECK_${Date.now()}`, name: "Teste" },
+        data: {
+          key: `WF_CHECK_${Date.now()}`,
+          name: "Teste",
+          pipeline: { connect: { key: "GERAL" } },
+        },
       });
       const action = await tx.legalAction.create({
         data: {

@@ -1,3 +1,25 @@
+/** Pipeline (fluxo) do Kanban de Ações — um ou mais por área do Direito. */
+export interface LegalActionPipelineDTO {
+  id: number;
+  key: string;
+  name: string;
+  /** Slug da área (Process.area); nulo = Geral. */
+  area: string | null;
+  kind: string;
+  sortOrder: number;
+  active: boolean;
+  isDefaultForArea: boolean;
+  /** Ações (não terminais) no pipeline — só quando pedido. */
+  openActionCount?: number;
+}
+
+export interface LegalActionPipelineRefDTO {
+  id: number;
+  key: string;
+  name: string;
+  area: string | null;
+}
+
 export interface LegalActionStageDTO {
   id: number;
   key: string;
@@ -5,6 +27,10 @@ export interface LegalActionStageDTO {
   color: string;
   sortOrder: number;
   active: boolean;
+  /** Pipeline (fluxo) dono da etapa. */
+  pipelineId: number;
+  /** Etapa de encerramento — automação nunca move para cá. */
+  isClosing: boolean;
   /** Usada por regra de negócio (pela `key`): não pode ser excluída. */
   protected?: boolean;
   /** Total de ações na etapa (sem filtro de escopo) — só na listagem de
@@ -49,6 +75,8 @@ export interface LegalActionDTO {
   description: string | null;
   notes: string | null;
   stage: LegalActionStageDTO;
+  /** Pipeline da etapa atual. */
+  pipeline: LegalActionPipelineRefDTO | null;
   checklist: LegalActionChecklistDTO[];
   documents: { id: number; title: string }[];
   /** Preenchido = TAREFA de um caso do workflow (conclusão/cancelamento só
@@ -64,7 +92,10 @@ export interface LegalActionDTO {
 
 export interface LegalActionListResult {
   actions: LegalActionDTO[];
+  /** Etapas ativas do pipeline pedido (ou de todos, sem pipeline). */
   stages: LegalActionStageDTO[];
+  /** Pipelines ativos — para o seletor de área/fluxo. */
+  pipelines?: LegalActionPipelineDTO[];
   total: number;
   page: number;
   pageSize: number;

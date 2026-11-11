@@ -50,6 +50,15 @@ export const legalActionFiltersSchema = z.object({
   clientId: optionalId,
   responsibleId: optionalId,
   stageId: optionalId,
+  /** Pipeline (fluxo) exibido; ausente = todos (visão lista). */
+  pipelineId: optionalId,
+  /** Slug de área (mesmo vocabulário de Process.area). */
+  area: z
+    .string()
+    .trim()
+    .max(40)
+    .regex(/^[a-z_]+$/)
+    .optional(),
   actionType: optionalText(80),
   createdFrom: optionalDate,
   createdTo: optionalDate,
@@ -70,6 +79,9 @@ export const createLegalActionSchema = z.object({
   processId: optionalId,
   responsibleId: optionalId,
   stageId: optionalId,
+  /** Pipeline da ação nova. Ausente = pela área do processo / tipo da ação.
+   * Com `stageId`, a etapa manda (precisa ser deste pipeline). */
+  pipelineId: optionalId,
   priority: z.enum(ACTION_PRIORITIES).default("normal"),
   contractSignedAt: optionalDate,
   dueDate: optionalDate,
@@ -80,7 +92,7 @@ export const createLegalActionSchema = z.object({
 });
 
 export const updateLegalActionSchema = createLegalActionSchema
-  .omit({ clientId: true, stageId: true })
+  .omit({ clientId: true, stageId: true, pipelineId: true })
   .partial()
   .extend({
     clientId: optionalId,
@@ -122,6 +134,8 @@ const stageName = z
   .max(80, "Nome da etapa muito longo");
 
 export const createLegalActionStageSchema = z.object({
+  /** Pipeline da etapa. Ausente = Geral (compatível com chamadores antigos). */
+  pipelineId: optionalId,
   name: stageName,
   /** Opcional: gerada a partir do nome quando ausente. */
   key: z
@@ -136,16 +150,20 @@ export const createLegalActionStageSchema = z.object({
   /** Índice (0 = primeira) entre as etapas ativas. Tem precedência sobre
    * `sortOrder` e renumera as demais. */
   position: z.coerce.number().int().min(0).max(1000).optional(),
+  isClosing: z.boolean().optional(),
 });
 
 export const updateLegalActionStageSchema = z.object({
   name: stageName.optional(),
   color: z.enum(ACTION_STAGE_COLORS).optional(),
+  isClosing: z.boolean().optional(),
   sortOrder: z.coerce.number().int().min(0).max(10000).optional(),
   active: z.boolean().optional(),
 });
 
 export const reorderLegalActionStagesSchema = z.object({
+  /** Pipeline reordenado. Ausente = o da primeira etapa enviada. */
+  pipelineId: optionalId,
   stageIds: z
     .array(z.number().int().positive())
     .min(1)
@@ -157,6 +175,50 @@ export const deleteLegalActionStageSchema = z.object({
   transferToStageId: optionalId,
 });
 
+/** Mudar a ação de pipeline. `stageId` obrigatório quando a etapa atual não
+ * tem equivalente (mesma key) no destino. */
+export const changeLegalActionPipelineSchema = z.object({
+  pipelineId: requiredId("Selecione o pipeline"),
+  stageId: optionalId,
+  fromStageId: optionalId,
+});
+
+const pipelineName = z
+  .string()
+  .trim()
+  .min(2, "O nome do pipeline precisa de pelo menos 2 caracteres")
+  .max(80, "Nome do pipeline muito longo");
+const pipelineArea = z
+  .string()
+  .trim()
+  .max(40)
+  .regex(/^[a-z_]+$/, "Área inválida");
+
+export const createLegalActionPipelineSchema = z.object({
+  name: pipelineName,
+  area: pipelineArea.nullable().optional(),
+  kind: z
+    .enum(["JUDICIAL", "ADMINISTRATIVO", "PRE_PROCESSUAL"])
+    .default("JUDICIAL"),
+  isDefaultForArea: z.boolean().default(false),
+});
+
+export const updateLegalActionPipelineSchema = z.object({
+  name: pipelineName.optional(),
+  area: pipelineArea.nullable().optional(),
+  kind: z.enum(["JUDICIAL", "ADMINISTRATIVO", "PRE_PROCESSUAL"]).optional(),
+  isDefaultForArea: z.boolean().optional(),
+  active: z.boolean().optional(),
+});
+
+export const reorderLegalActionPipelinesSchema = z.object({
+  pipelineIds: z
+    .array(z.number().int().positive())
+    .min(1)
+    .max(100)
+    .refine((ids) => new Set(ids).size === ids.length, "Pipeline repetido"),
+});
+
 export type LegalActionFilters = z.infer<typeof legalActionFiltersSchema>;
 export type LegalActionCreateInput = z.infer<typeof createLegalActionSchema>;
 export type LegalActionUpdateInput = z.infer<typeof updateLegalActionSchema>;
@@ -166,4 +228,10 @@ export type LegalActionStageCreateInput = z.infer<
 >;
 export type LegalActionStageUpdateInput = z.infer<
   typeof updateLegalActionStageSchema
+>;
+export type LegalActionPipelineCreateInput = z.infer<
+  typeof createLegalActionPipelineSchema
+>;
+export type LegalActionPipelineUpdateInput = z.infer<
+  typeof updateLegalActionPipelineSchema
 >;

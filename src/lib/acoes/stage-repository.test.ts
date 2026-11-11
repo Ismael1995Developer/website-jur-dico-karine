@@ -53,6 +53,10 @@ function makeDb() {
       })),
     },
     legalActionStageHistory: { createMany: vi.fn() },
+    // Pipeline Geral (padrão quando a etapa não diz o pipeline).
+    legalActionPipeline: {
+      findUnique: vi.fn().mockResolvedValue({ id: 1, active: true }),
+    },
   };
 }
 
@@ -271,7 +275,7 @@ describe("reorderLegalActionStages", () => {
     db.legalActionStage.findMany
       .mockResolvedValueOnce([{ id: 1 }, { id: 2 }, { id: 3 }])
       .mockResolvedValueOnce([]);
-    await reorderLegalActionStages([1, 3, 2], 9, tx());
+    await reorderLegalActionStages([1, 3, 2], 9, tx(), 1);
     const calls = db.legalActionStage.update.mock.calls.map(([args]) => [
       args.where.id,
       args.data.sortOrder,
@@ -291,7 +295,7 @@ describe("reorderLegalActionStages", () => {
       { id: 4 },
     ]);
     await expect(
-      reorderLegalActionStages([1, 3, 2], 9, tx()),
+      reorderLegalActionStages([1, 3, 2], 9, tx(), 1),
     ).rejects.toMatchObject({ status: 409 });
     expect(db.legalActionStage.update).not.toHaveBeenCalled();
   });

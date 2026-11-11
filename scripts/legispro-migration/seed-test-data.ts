@@ -70,7 +70,11 @@ async function main() {
   });
 
   const stage = await prisma.legalActionStage.create({
-    data: { key: "novo", name: "Novo" },
+    data: {
+      key: "novo",
+      name: "Novo",
+      pipeline: { connect: { key: "GERAL" } },
+    },
   });
   await prisma.legalAction.create({
     data: {

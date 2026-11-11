@@ -81,15 +81,29 @@ describe.skipIf(!isParaleloDb)(
         },
       });
 
+      // Etapas são por pipeline: o tenant B tem o seu.
+      const pipelineB = await prisma.legalActionPipeline.upsert({
+        where: { key: "MT2_TENANT_B" },
+        update: {},
+        create: {
+          key: "MT2_TENANT_B",
+          name: "Pipeline tenant B",
+          kind: "GERAL",
+        },
+      });
       const stage = await prisma.legalActionStage.upsert({
         where: {
-          tenantId_key: { tenantId: TENANT_B_ID, key: "PROTOCOLAR_INICIAL" },
+          pipelineId_key: {
+            pipelineId: pipelineB.id,
+            key: "PROTOCOLAR_INICIAL",
+          },
         },
         update: {},
         create: {
           tenantId: TENANT_B_ID,
           key: "PROTOCOLAR_INICIAL",
           name: "Protocolar inicial",
+          pipelineId: pipelineB.id,
         },
       });
       void stage;

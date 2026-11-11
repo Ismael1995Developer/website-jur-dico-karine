@@ -59,6 +59,12 @@ export default function AcaoForm({
   const [documentIds, setDocumentIds] = useState<number[]>([]);
   const [users, setUsers] = useState<{ id: number; name: string }[]>([]);
   const [stages, setStages] = useState<LegalActionStageDTO[]>([]);
+  // Fluxo da ação nova: "" = automático (área do processo / tipo da ação,
+  // resolvido no servidor); com fluxo escolhido, a etapa é dele.
+  const [pipelines, setPipelines] = useState<
+    { id: number; name: string; area: string | null }[]
+  >([]);
+  const [pipelineId, setPipelineId] = useState("");
   const [processes, setProcesses] = useState<
     { id: number; processNumber: string }[]
   >([]);
@@ -71,24 +77,39 @@ export default function AcaoForm({
   useEffect(() => {
     Promise.all([
       fetch("/api/painel/advogados").then((r) => (r.ok ? r.json() : null)),
-      fetch("/api/painel/acoes/etapas").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/painel/acoes/pipelines").then((r) =>
+        r.ok ? r.json() : null,
+      ),
     ])
-      .then(([usersResult, stagesResult]) => {
+      .then(([usersResult, pipelinesResult]) => {
         setUsers(usersResult?.users ?? []);
-        const activeStages: LegalActionStageDTO[] = (
-          stagesResult?.stages ?? []
-        ).filter((stage: LegalActionStageDTO) => stage.active);
-        setStages(activeStages);
-        // Etapa inicial pré-selecionada (a "Nova", como o servidor faria) —
-        // antes, um placeholder "Nova" duplicava a etapa real na lista.
-        const initial =
-          activeStages.find((stage) => stage.key === "NOVA") ?? activeStages[0];
-        if (initial) {
-          setStageId((current) => current || String(initial.id));
-        }
+        setPipelines(pipelinesResult?.pipelines ?? []);
       })
       .catch(() => {});
   }, []);
+
+  // Etapas do fluxo escolhido (só na criação). Automático = sem etapa: o
+  // servidor usa a entrada (NOVA) do fluxo da área.
+  useEffect(() => {
+    if (editing) return;
+    if (!pipelineId) {
+      setStages([]);
+      setStageId("");
+      return;
+    }
+    fetch(`/api/painel/acoes/etapas?pipelineId=${pipelineId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((result) => {
+        const activeStages: LegalActionStageDTO[] = (
+          result?.stages ?? []
+        ).filter((stage: LegalActionStageDTO) => stage.active);
+        setStages(activeStages);
+        const initial =
+          activeStages.find((stage) => stage.key === "NOVA") ?? activeStages[0];
+        setStageId(initial ? String(initial.id) : "");
+      })
+      .catch(() => {});
+  }, [editing, pipelineId]);
 
   useEffect(() => {
     if (!initialClientId || editing) return;
@@ -198,6 +219,7 @@ export default function AcaoForm({
       processId,
       responsibleId,
       stageId,
+      ...(editing ? {} : { pipelineId }),
       priority,
       contractSignedAt,
       dueDate,
@@ -381,6 +403,26 @@ export default function AcaoForm({
           </Select>
         </label>
         {!editing && (
+          <label>
+            <span className="mb-1 block text-sm font-medium">Fluxo</span>
+            <Select
+              value={pipelineId}
+              onChange={(e) => setPipelineId(e.target.value)}
+              placeholder=""
+            >
+              <option value="">Automático (pela área)</option>
+              {pipelines.map((pipeline) => (
+                <option key={pipeline.id} value={pipeline.id}>
+                  {pipeline.name}
+                </option>
+              ))}
+            </Select>
+            <span className="mt-1 block text-xs text-gray-500">
+              Automático: área do processo vinculado ou do tipo da ação.
+            </span>
+          </label>
+        )}
+        {!editing && pipelineId && (
           <label>
             <span className="mb-1 block text-sm font-medium">
               Etapa inicial

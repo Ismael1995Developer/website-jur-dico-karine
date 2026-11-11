@@ -11,7 +11,12 @@ const legalAction = vi.hoisted(() => ({
   findMany: vi.fn(),
 }));
 const legalActionStage = vi.hoisted(() => ({ findMany: vi.fn() }));
-vi.mock("@/lib/prisma", () => ({ prisma: { legalAction, legalActionStage } }));
+const legalActionPipeline = vi.hoisted(() => ({
+  findMany: vi.fn().mockResolvedValue([]),
+}));
+vi.mock("@/lib/prisma", () => ({
+  prisma: { legalAction, legalActionStage, legalActionPipeline },
+}));
 
 import { listLegalActions } from "./repository";
 import { legalActionFiltersSchema } from "./validation";

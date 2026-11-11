@@ -24,6 +24,7 @@ import { parseBrazilDate } from "@/lib/acordos/status";
 import { assertAdversePartiesInTenant } from "@/lib/processos/process-repository";
 import type { SignContractInput, UpdateContractInput } from "./validation";
 import type { ContractDTO } from "./types";
+import { findStageForArea } from "@/lib/acoes/pipelines";
 
 export class ContractError extends Error {
   constructor(
@@ -252,13 +253,13 @@ export async function signContract(
       processResponsibleId: input.responsibleLawyerId ?? null,
     });
 
-    // Etapa do Kanban DO TENANT, lida na mesma transação. Ausente ⇒ 500 e
+    // Etapa "Protocolar inicial" no pipeline da ÁREA do contrato (etapa do
+    // próprio tenant ganha; nunca a de outro escritório). Ausente ⇒ 500 e
     // nada do que o núcleo criou fica (rollback).
-    const stage = await tx.legalActionStage.findFirst({
-      where: tenantId
-        ? { key: "PROTOCOLAR_INICIAL", tenantId }
-        : { key: "PROTOCOLAR_INICIAL" },
-      select: { id: true },
+    const stage = await findStageForArea(tx, {
+      key: "PROTOCOLAR_INICIAL",
+      area: input.area,
+      tenantId,
     });
     if (!stage) {
       throw new ContractError(

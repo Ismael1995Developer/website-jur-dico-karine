@@ -10,6 +10,18 @@ export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 20;
 
+/** Slug de área (seletor compartilhado do painel) → termos dos rótulos de
+ * área do lead ("Direito Trabalhista - …", "Direito Penal - …"). */
+const LEAD_AREA_TERMS: Record<string, string[]> = {
+  trabalhista: ["Trabalhista"],
+  previdenciario: ["Previdenci"],
+  familia: ["Família"],
+  civil: ["Civil", "Cível", "Consumidor"],
+  criminal: ["Criminal", "Penal"],
+  penal: ["Criminal", "Penal"],
+  empresarial: ["Empresarial"],
+};
+
 /** GET /api/painel/crm — lista paginada de leads com filtros + estatísticas. */
 export async function GET(req: NextRequest) {
   try {
@@ -22,6 +34,8 @@ export async function GET(req: NextRequest) {
     const temperature = searchParams.get("temperature") || undefined;
     const status = searchParams.get("status") || undefined;
     const area = searchParams.get("area")?.trim() || undefined;
+    const areaTerms =
+      LEAD_AREA_TERMS[searchParams.get("areaSlug")?.trim() ?? ""] ?? null;
     const q = searchParams.get("q")?.trim() || undefined;
     const includeBots = searchParams.get("includeBots") === "true";
     const page = Math.max(1, Number(searchParams.get("page")) || 1);
@@ -30,7 +44,12 @@ export async function GET(req: NextRequest) {
     if (temperature) where.temperature = temperature;
     if (status) where.status = status;
     if (!includeBots) where.isBot = false;
-    if (area) {
+    if (areaTerms) {
+      where.OR = areaTerms.flatMap((term) => [
+        { declaredArea: { contains: term, mode: "insensitive" as const } },
+        { inferredArea: { contains: term, mode: "insensitive" as const } },
+      ]);
+    } else if (area) {
       where.OR = [
         { declaredArea: { contains: area } },
         { inferredArea: { contains: area } },

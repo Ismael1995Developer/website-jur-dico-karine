@@ -12,13 +12,15 @@ import type { TERMINAL_ACTION_STAGE_KEYS } from "./constants";
 
 export type TerminalStageKey = (typeof TERMINAL_ACTION_STAGE_KEYS)[number];
 
-/** Etapa ativa do Kanban por key (catálogo global, como createLegalAction). */
+/** Etapa ativa do Kanban por key — no pipeline da tarefa (cada pipeline
+ * repete as keys reservadas; ver src/lib/acoes/pipelines.ts). */
 export async function findActiveStageByKey(
   db: DbClient,
   key: string,
+  pipelineId?: number,
 ): Promise<{ id: number; key: string }> {
   const stage = await db.legalActionStage.findFirst({
-    where: { key, active: true },
+    where: { key, active: true, ...(pipelineId ? { pipelineId } : {}) },
     select: { id: true, key: true },
   });
   if (!stage) {
@@ -48,7 +50,13 @@ export async function setWorkflowActionTerminalState(
 ): Promise<void> {
   const action = await db.legalAction.findUnique({
     where: { id: args.actionId },
-    select: { id: true, stageId: true, notes: true, workflowInstanceId: true },
+    select: {
+      id: true,
+      stageId: true,
+      notes: true,
+      workflowInstanceId: true,
+      stage: { select: { pipelineId: true } },
+    },
   });
   if (!action || action.workflowInstanceId === null) {
     throw new CaseError(
@@ -57,7 +65,11 @@ export async function setWorkflowActionTerminalState(
       { actionId: args.actionId },
     );
   }
-  const stage = await findActiveStageByKey(db, args.stageKey);
+  const stage = await findActiveStageByKey(
+    db,
+    args.stageKey,
+    action.stage.pipelineId,
+  );
   if (action.stageId === stage.id) return;
   await db.legalAction.update({
     where: { id: action.id },

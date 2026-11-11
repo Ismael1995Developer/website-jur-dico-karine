@@ -2017,6 +2017,33 @@ model ClientCaseReceipt {
 }
 
 /// Etapas configuráveis do Kanban de ações jurídicas.
+/// Fluxo (pipeline) de etapas do Kanban de Ações — um ou mais por área do
+/// Direito (ex.: Trabalhista judicial e pré-processual). Cada pipeline tem as
+/// SUAS etapas e repete as keys reservadas que o código procura (NOVA,
+/// PROTOCOLAR_INICIAL, PROTOCOLADA, CONCLUIDA, CANCELADA) — ver
+/// docs/painel/pipelines.md. "GERAL" (área nula) guarda as etapas de antes.
+/// kind (CHECK): GERAL | JUDICIAL | ADMINISTRATIVO | PRE_PROCESSUAL. No
+/// máximo UM pipeline padrão por área (índice único parcial, SQL manual).
+model LegalActionPipeline {
+  id               Int     @id @default(autoincrement())
+  key              String  @unique
+  name             String
+  /// Slug da área (mesmo vocabulário de Process.area); nulo = Geral.
+  area             String?
+  kind             String  @default("JUDICIAL")
+  sortOrder        Int     @default(0)
+  active           Boolean @default(true)
+  isDefaultForArea Boolean @default(false)
+
+  stages LegalActionStage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active, sortOrder])
+  @@index([area])
+}
+
 model LegalActionStage {
   id        Int     @id @default(autoincrement())
   // LegisPro — Fase 1.1, nullable até backfill. Hoje é catálogo global
@@ -2030,6 +2057,11 @@ model LegalActionStage {
   sortOrder Int     @default(0)
   active    Boolean @default(true)
 
+  pipelineId Int
+  pipeline   LegalActionPipeline @relation(fields: [pipelineId], references: [id], onDelete: Restrict)
+  /// Etapa de encerramento (ex.: "Encerrado"): automação nunca move para cá.
+  isClosing  Boolean             @default(false)
+
   actions     LegalAction[]
   historyFrom LegalActionStageHistory[] @relation("LegalActionHistoryFrom")
   historyTo   LegalActionStageHistory[] @relation("LegalActionHistoryTo")
@@ -2040,9 +2072,12 @@ model LegalActionStage {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([tenantId, key])
+  // Era @@unique([tenantId, key]): com pipelines, cada fluxo repete as keys
+  // reservadas — a unicidade passa a ser por pipeline.
+  @@unique([pipelineId, key])
   @@index([active, sortOrder])
   @@index([tenantId])
+  @@index([pipelineId, active, sortOrder])
 }
 
 /// Ação/atividade jurídica vinculada obrigatoriamente a um cliente.

@@ -16,11 +16,13 @@ export async function GET(req: NextRequest) {
     const { user } = await requirePermission("actions", "VIEW");
     // Contagem por etapa ignora o escopo do usuário — só para quem gerencia
     // etapas (diálogo de exclusão), nunca para os demais.
+    const search = new URL(req.url).searchParams;
     const withCounts =
-      new URL(req.url).searchParams.get("withCounts") === "1" &&
-      canManageActionStages(user);
+      search.get("withCounts") === "1" && canManageActionStages(user);
+    // ?pipelineId=N → só as etapas daquele fluxo (sem: todas, como antes).
+    const pipelineId = Number(search.get("pipelineId")) || undefined;
     return NextResponse.json({
-      stages: await listLegalActionStages({ withCounts }),
+      stages: await listLegalActionStages({ withCounts, pipelineId }),
     });
   } catch (error) {
     return handleApiError(error);
