@@ -7,6 +7,7 @@
  * Kanban. Nada muda de etapa sem alguém clicar em "Confirmar".
  */
 
+import { notifyDataChanged } from "@/lib/painel-events";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -140,6 +141,7 @@ export default function CaixaPublicacoes({
       "POST",
     );
     setSyncing(false);
+    if (ok) notifyDataChanged("publicacoes:sincronizar");
     const result = body.result as
       | {
           status: string;
@@ -432,6 +434,7 @@ function PublicationItem({
     }
     setMode("idle");
     setNote("");
+    notifyDataChanged("publicacoes:triagem");
     onChange(data.publication as PublicationDTO);
   }
 
@@ -774,6 +777,7 @@ function SuggestionList({
     setConfirming(null);
     if (!ok)
       setError(String(data.error ?? "Não foi possível registrar a decisão."));
+    else notifyDataChanged("publicacoes:sugestao");
     onDecided();
   }
 
