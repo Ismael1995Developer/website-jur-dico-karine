@@ -76,13 +76,22 @@ describe.skipIf(!sameDb)("Dashboard × tenant das ações (PostgreSQL)", () => {
   };
 
   it("ação sem tenant (legado) e ação com tenant contam; a de outro escritório não", async () => {
-    const range = resolveDashboardPeriod({ kind: "month" }, new Date());
+    // Mês exclusivo no passado: outros testes em paralelo criam ações sem
+    // tenant "agora" — uma contagem no mês corrente oscilaria.
+    const range = resolveDashboardPeriod(
+      { kind: "month", year: 2001, month: 3 },
+      new Date(),
+    );
     const before = (await computeExecutiveCommercial(range, tenantId))
       .acoesCriadas;
 
     await create(null); // como a tela de Ações gravava antes da correção
     await create(tenantId); // como grava agora
     await create(otherTenantId);
+    await prisma.legalAction.updateMany({
+      where: { id: { in: actionIds } },
+      data: { createdAt: new Date("2001-03-15T15:00:00.000Z") },
+    });
 
     const after = (await computeExecutiveCommercial(range, tenantId))
       .acoesCriadas;
