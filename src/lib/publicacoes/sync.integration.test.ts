@@ -24,12 +24,12 @@ import {
 } from "@/lib/workflow/runtime/test-support";
 import fixture from "@/lib/sij/__fixtures__/cases-sample.json";
 
-// Regras do Kanban: Setting lida pelo prisma global — aqui, controlada.
-const settings = vi.hoisted(() => ({ rules: "{}" }));
+// Interruptores (Setting lida pelo prisma global) — aqui, controlados.
+const settings = vi.hoisted(() => ({ values: {} as Record<string, string> }));
 vi.mock("@/lib/integracoes/settings", () => ({
-  getSetting: vi.fn(async () => settings.rules),
-  setSetting: vi.fn(async (_key: string, value: string) => {
-    settings.rules = value;
+  getSetting: vi.fn(async (key: string) => settings.values[key] ?? null),
+  setSetting: vi.fn(async (key: string, value: string) => {
+    settings.values[key] = value;
   }),
   getSettings: vi.fn(async () => ({})),
 }));
@@ -94,6 +94,23 @@ async function seed(tx: Tx) {
   return { tag, user, client, analise, audiencia, process, action };
 }
 
+/** Regra no pipeline Geral (onde o seed cria as etapas). */
+async function rule(
+  tx: Tx,
+  category: string,
+  targetStageId: number,
+  mode: "OBSERVAR" | "SUGERIR" | "AUTOMATICO" = "SUGERIR",
+) {
+  const geral = await tx.legalActionPipeline.findUniqueOrThrow({
+    where: { key: "GERAL" },
+  });
+  return tx.pipelineRule.upsert({
+    where: { pipelineId_category: { pipelineId: geral.id, category } },
+    update: { targetStageId, mode },
+    create: { pipelineId: geral.id, category, targetStageId, mode },
+  });
+}
+
 const run = (
   tx: Tx,
   extra: Partial<Parameters<typeof syncSijPublications>[0]> = {},
@@ -113,7 +130,7 @@ describe.skipIf(!isLocalDb)("sync SIJ (PostgreSQL)", () => {
     fetchMock.mockImplementation(async () => json(fixture));
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    settings.rules = "{}";
+    settings.values = {};
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -126,7 +143,7 @@ describe.skipIf(!isLocalDb)("sync SIJ (PostgreSQL)", () => {
     async () => {
       await inRollback(prisma!, async (tx) => {
         const s = await seed(tx);
-        settings.rules = JSON.stringify({ AUDIENCIA: s.audiencia.key });
+        await rule(tx, "AUDIENCIA", s.audiencia.id);
 
         const first = await run(tx);
         expect(first.status).toBe("OK");
@@ -292,7 +309,7 @@ describe.skipIf(!isLocalDb)("sync SIJ (PostgreSQL)", () => {
     async () => {
       await inRollback(prisma!, async (tx) => {
         const s = await seed(tx);
-        settings.rules = JSON.stringify({ AUDIENCIA: s.audiencia.key });
+        await rule(tx, "AUDIENCIA", s.audiencia.id);
         await run(tx);
         const suggestion = await tx.publicationSuggestion.findFirstOrThrow({
           where: { actionId: s.action.id },
@@ -336,7 +353,7 @@ describe.skipIf(!isLocalDb)("sync SIJ (PostgreSQL)", () => {
     async () => {
       await inRollback(prisma!, async (tx) => {
         const s = await seed(tx);
-        settings.rules = JSON.stringify({ AUDIENCIA: s.audiencia.key });
+        await rule(tx, "AUDIENCIA", s.audiencia.id);
         await run(tx);
         const suggestion = await tx.publicationSuggestion.findFirstOrThrow({
           where: { actionId: s.action.id },
@@ -382,10 +399,8 @@ describe.skipIf(!isLocalDb)("sync SIJ (PostgreSQL)", () => {
       await inRollback(prisma!, async (tx) => {
         const s = await seed(tx);
         // Ação já está em ANALISE → regra para ANALISE não sugere nada.
-        settings.rules = JSON.stringify({
-          AUDIENCIA: s.analise.key,
-          ALVARA: s.audiencia.key,
-        });
+        await rule(tx, "AUDIENCIA", s.analise.id);
+        await rule(tx, "ALVARA", s.audiencia.id);
         const result = await run(tx);
         expect(result.counters.suggested).toBe(0);
 
@@ -482,6 +497,255 @@ describe.skipIf(!isLocalDb)("sync SIJ (PostgreSQL)", () => {
             where: { id: stale.id },
           }),
         ).toMatchObject({ status: "FAILED", errorCode: "ABANDONED" });
+      });
+    },
+    DB_TEST_OPTIONS.timeout,
+  );
+  /* ------------------ Fase C: modos da regra e automação ------------------ */
+
+  const auditCount = (tx: Tx, action: string, entityId: number) =>
+    tx.auditLog.count({ where: { action, entityId: String(entityId) } });
+
+  it(
+    "OBSERVAR só registra (OBSERVADA), não sugere nem move",
+    async () => {
+      await inRollback(prisma!, async (tx) => {
+        const s = await seed(tx);
+        await rule(tx, "AUDIENCIA", s.audiencia.id, "OBSERVAR");
+        const result = await run(tx);
+        expect(result.counters).toMatchObject({ suggested: 0, applied: 0 });
+        const rows = await tx.publicationSuggestion.findMany({
+          where: { actionId: s.action.id },
+        });
+        expect(rows.map((r) => [r.status, r.mode])).toEqual([
+          ["OBSERVADA", "OBSERVAR"],
+        ]);
+        expect(
+          (
+            await tx.legalAction.findUniqueOrThrow({
+              where: { id: s.action.id },
+            })
+          ).stageId,
+        ).toBe(s.analise.id);
+      });
+    },
+    DB_TEST_OPTIONS.timeout,
+  );
+
+  it(
+    "AUTOMATICO com o interruptor desligado vira sugestão com o motivo",
+    async () => {
+      await inRollback(prisma!, async (tx) => {
+        const s = await seed(tx);
+        await rule(tx, "AUDIENCIA", s.audiencia.id, "AUTOMATICO");
+        const result = await run(tx);
+        expect(result.counters).toMatchObject({ suggested: 1, applied: 0 });
+        const row = await tx.publicationSuggestion.findFirstOrThrow({
+          where: { actionId: s.action.id },
+        });
+        expect(row).toMatchObject({ status: "PENDENTE", mode: "AUTOMATICO" });
+        expect(row.reason).toMatch(/Automação desligada/);
+      });
+    },
+    DB_TEST_OPTIONS.timeout,
+  );
+
+  it(
+    "AUTOMATICO ligado move na hora (auditado), não repete, e o Desfazer volta",
+    async () => {
+      await inRollback(prisma!, async (tx) => {
+        const s = await seed(tx);
+        settings.values.sij_automacao_ativa = "true";
+        await rule(tx, "AUDIENCIA", s.audiencia.id, "AUTOMATICO");
+        const first = await run(tx);
+        expect(first.counters).toMatchObject({ applied: 1, suggested: 0 });
+        expect(
+          (
+            await tx.legalAction.findUniqueOrThrow({
+              where: { id: s.action.id },
+            })
+          ).stageId,
+        ).toBe(s.audiencia.id);
+        const applied = await tx.publicationSuggestion.findFirstOrThrow({
+          where: { actionId: s.action.id },
+        });
+        expect(applied).toMatchObject({ status: "APLICADA" });
+        expect(applied.appliedAt).not.toBeNull();
+        expect(await auditCount(tx, "AUTO_MOVE_STAGE", s.action.id)).toBe(1);
+
+        const again = await run(tx, { now: new Date("2026-11-10T18:00:00Z") });
+        expect(again.counters).toMatchObject({ applied: 0, suggested: 0 });
+
+        await repo.revertSuggestion(applied.id, s.user.id, tx);
+        expect(
+          (
+            await tx.legalAction.findUniqueOrThrow({
+              where: { id: s.action.id },
+            })
+          ).stageId,
+        ).toBe(s.analise.id);
+        expect(
+          await tx.publicationSuggestion.findUniqueOrThrow({
+            where: { id: applied.id },
+          }),
+        ).toMatchObject({ status: "DESFEITA", revertedById: s.user.id });
+        await expect(
+          repo.revertSuggestion(applied.id, s.user.id, tx),
+        ).rejects.toMatchObject({ status: 409 });
+      });
+    },
+    DB_TEST_OPTIONS.timeout,
+  );
+
+  it(
+    "Desfazer depois que alguém moveu a ação: 409 e nada muda",
+    async () => {
+      await inRollback(prisma!, async (tx) => {
+        const s = await seed(tx);
+        settings.values.sij_automacao_ativa = "true";
+        await rule(tx, "AUDIENCIA", s.audiencia.id, "AUTOMATICO");
+        await run(tx);
+        const applied = await tx.publicationSuggestion.findFirstOrThrow({
+          where: { actionId: s.action.id },
+        });
+        const other = await tx.legalActionStage.create({
+          data: {
+            key: `OUTRA_C_${s.tag}`,
+            name: "Outra",
+            sortOrder: 950,
+            pipeline: { connect: { key: "GERAL" } },
+          },
+        });
+        await tx.legalAction.update({
+          where: { id: s.action.id },
+          data: { stageId: other.id },
+        });
+        await expect(
+          repo.revertSuggestion(applied.id, s.user.id, tx),
+        ).rejects.toMatchObject({ status: 409 });
+        expect(
+          (
+            await tx.publicationSuggestion.findUniqueOrThrow({
+              where: { id: applied.id },
+            })
+          ).status,
+        ).toBe("APLICADA");
+        expect(
+          (
+            await tx.legalAction.findUniqueOrThrow({
+              where: { id: s.action.id },
+            })
+          ).stageId,
+        ).toBe(other.id);
+      });
+    },
+    DB_TEST_OPTIONS.timeout,
+  );
+
+  it(
+    "guardas: destino atrás da etapa atual ou publicação antiga → sugestão",
+    async () => {
+      await inRollback(prisma!, async (tx) => {
+        const s = await seed(tx);
+        settings.values.sij_automacao_ativa = "true";
+        const before = await tx.legalActionStage.create({
+          data: {
+            key: `ANTES_${s.tag}`,
+            name: "Antes",
+            sortOrder: 800,
+            pipeline: { connect: { key: "GERAL" } },
+          },
+        });
+        // AUDIENCIA (item 0) → etapa ANTERIOR: retrocesso.
+        await rule(tx, "AUDIENCIA", before.id, "AUTOMATICO");
+        // Mudança de etapa DEPOIS da publicação do ACORDO (item 1, 05/11).
+        await tx.legalActionStageHistory.create({
+          data: {
+            actionId: s.action.id,
+            toStageId: s.analise.id,
+            createdAt: new Date("2026-11-08T12:00:00Z"),
+          },
+        });
+        await rule(tx, "ACORDO", s.audiencia.id, "AUTOMATICO");
+        const result = await run(tx);
+        expect(result.counters).toMatchObject({ applied: 0, suggested: 2 });
+        const reasons = (
+          await tx.publicationSuggestion.findMany({
+            where: { actionId: s.action.id },
+            orderBy: { ruleKey: "asc" },
+          })
+        ).map((row) => [row.ruleKey, row.reason]);
+        expect(reasons[0][0]).toBe("ACORDO");
+        expect(reasons[0][1]).toMatch(/anterior à última mudança/);
+        expect(reasons[1][0]).toBe("AUDIENCIA");
+        expect(reasons[1][1]).toMatch(/retrocesso/);
+      });
+    },
+    DB_TEST_OPTIONS.timeout,
+  );
+
+  it(
+    "regra AUTOMATICO para etapa de encerramento é recusada ao salvar",
+    async () => {
+      await inRollback(prisma!, async (tx) => {
+        const s = await seed(tx);
+        const { savePipelineRules } = await import("./rules");
+        const geral = await tx.legalActionPipeline.findUniqueOrThrow({
+          where: { key: "GERAL" },
+          include: { stages: true },
+        });
+        const concluida = geral.stages.find(
+          (stage) => stage.key === "CONCLUIDA",
+        )!;
+        await expect(
+          savePipelineRules(
+            geral.id,
+            [
+              {
+                category: "ARQUIVAMENTO",
+                targetStageId: concluida.id,
+                mode: "AUTOMATICO",
+              },
+            ],
+            s.user.id,
+            tx,
+          ),
+        ).rejects.toMatchObject({ status: 400 });
+        const saved = await savePipelineRules(
+          geral.id,
+          [
+            {
+              category: "ARQUIVAMENTO",
+              targetStageId: concluida.id,
+              mode: "SUGERIR",
+            },
+          ],
+          s.user.id,
+          tx,
+        );
+        expect(saved).toEqual([
+          {
+            category: "ARQUIVAMENTO",
+            targetStageId: concluida.id,
+            mode: "SUGERIR",
+          },
+        ]);
+      });
+    },
+    DB_TEST_OPTIONS.timeout,
+  );
+
+  it(
+    "sincronização pausada: SKIPPED sem chamar o SIJ",
+    async () => {
+      await inRollback(prisma!, async (tx) => {
+        settings.values.sij_sync_pausado = "true";
+        const result = await run(tx);
+        expect(result).toMatchObject({
+          status: "SKIPPED",
+          skippedReason: "PAUSED",
+        });
+        expect(fetchMock).not.toHaveBeenCalled();
       });
     },
     DB_TEST_OPTIONS.timeout,

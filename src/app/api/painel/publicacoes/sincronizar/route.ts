@@ -15,7 +15,10 @@ export async function POST() {
       trigger: "MANUAL",
       actorId: user.id,
     });
-    if (result.skippedReason === "NOT_CONFIGURED") {
+    if (
+      result.skippedReason === "NOT_CONFIGURED" ||
+      result.skippedReason === "PAUSED"
+    ) {
       return NextResponse.json(
         { error: result.errorMessage, result },
         { status: 503 },

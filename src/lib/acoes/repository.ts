@@ -499,7 +499,8 @@ export async function updateLegalAction(
 export async function moveLegalAction(
   id: number,
   stageId: number,
-  actorId: number,
+  /** Nulo = movimento do SISTEMA (regra automática de publicação). */
+  actorId: number | null,
   db: DbClient = prisma,
   /** Etapa em que quem moveu VIU a ação. Divergiu = outra pessoa moveu
    * antes: 409, sem sobrescrever. Ausente = comportamento antigo. */

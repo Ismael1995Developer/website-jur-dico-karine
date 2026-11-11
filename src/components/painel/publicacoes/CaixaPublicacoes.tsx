@@ -50,6 +50,8 @@ const STATUS_BADGE: Record<string, { label: string; className: string }> = {
 };
 
 const SUGGESTION_STATUS: Record<string, string> = {
+  DESFEITA: "Movimento automático desfeito",
+  OBSERVADA: "Observação (a regra só registra — nada foi movido)",
   ACEITA: "Aceita",
   RECUSADA: "Recusada",
   OBSOLETA: "Obsoleta (a ação já mudou de etapa)",
@@ -101,6 +103,7 @@ export default function CaixaPublicacoes({
     initialProcessId,
   );
   const [category, setCategory] = useState("");
+  const [automaticOnly, setAutomaticOnly] = useState(false);
   const [query, setQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -112,6 +115,7 @@ export default function CaixaPublicacoes({
   const load = useCallback(async () => {
     const params = new URLSearchParams({ status: tab, page: String(page) });
     if (category) params.set("category", category);
+    if (automaticOnly) params.set("automatic", "1");
     if (processId) params.set("processId", String(processId));
     if (appliedQuery) params.set("q", appliedQuery);
     try {
@@ -122,7 +126,7 @@ export default function CaixaPublicacoes({
     } catch {
       setLoadError("Não foi possível carregar as publicações.");
     }
-  }, [tab, page, category, appliedQuery, processId]);
+  }, [tab, page, category, automaticOnly, appliedQuery, processId]);
 
   useEffect(() => {
     void load();
@@ -139,7 +143,12 @@ export default function CaixaPublicacoes({
     const result = body.result as
       | {
           status: string;
-          counters: { created: number; linked: number; suggested: number };
+          counters: {
+            created: number;
+            linked: number;
+            suggested: number;
+            applied: number;
+          };
           errorMessage: string | null;
           skippedReason?: string;
         }
@@ -153,7 +162,7 @@ export default function CaixaPublicacoes({
     } else {
       const c = result.counters;
       setSyncMessage(
-        `${c.created} nova(s), ${c.linked} vinculada(s) automaticamente, ${c.suggested} sugestão(ões) de etapa.` +
+        `${c.created} nova(s), ${c.linked} vinculada(s) automaticamente, ${c.suggested} sugestão(ões) de etapa, ${c.applied ?? 0} movida(s) automaticamente.` +
           (result.status === "PARTIAL"
             ? " Algumas publicações falharam — veja o histórico em Configurações."
             : ""),
@@ -279,6 +288,17 @@ export default function CaixaPublicacoes({
           })}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-1 text-xs text-gray-600">
+            <input
+              type="checkbox"
+              checked={automaticOnly}
+              onChange={(event) => {
+                setAutomaticOnly(event.target.checked);
+                setPage(1);
+              }}
+            />
+            Movidas automaticamente
+          </label>
           <select
             value={category}
             onChange={(event) => {
@@ -518,6 +538,24 @@ function PublicationItem({
                 )}
               </>
             )}
+            {publication.process && publication.category === "AUDIENCIA" && (
+              <Link
+                href={`/painel/processos/${publication.process.id}?${new URLSearchParams(
+                  publication.hearingHint
+                    ? {
+                        novaAudiencia: publication.hearingHint.date,
+                        ...(publication.hearingHint.time
+                          ? { hora: publication.hearingHint.time }
+                          : {}),
+                      }
+                    : { novaAudiencia: "" },
+                )}`}
+                className="inline-flex items-center gap-1 font-medium text-primary-dark hover:underline"
+                title="Abre o formulário de audiência do processo — confira antes de salvar"
+              >
+                <Plus className="h-3.5 w-3.5" /> Registrar audiência
+              </Link>
+            )}
             {publication.status === "VINCULADA" && (
               <button
                 type="button"
@@ -724,7 +762,7 @@ function SuggestionList({
   const [error, setError] = useState<string | null>(null);
   if (!publication.suggestions.length) return null;
 
-  async function decide(id: number, decision: "accept" | "reject") {
+  async function decide(id: number, decision: "accept" | "reject" | "revert") {
     setBusy(true);
     setError(null);
     const { ok, data } = await send(
@@ -759,7 +797,43 @@ function SuggestionList({
             {suggestion.fromStage.name} <ArrowRight className="h-3 w-3" />{" "}
             <strong className="text-gray-800">{suggestion.toStage.name}</strong>
           </span>
-          {suggestion.status === "PENDENTE" ? (
+          {suggestion.status === "APLICADA" ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="text-emerald-700">Movida automaticamente</span>
+              {confirming === suggestion.id ? (
+                <>
+                  <span className="text-gray-600">
+                    Voltar para “{suggestion.fromStage.name}”?
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => decide(suggestion.id, "revert")}
+                    className="rounded-lg bg-primary px-2 py-0.5 text-white disabled:opacity-50"
+                  >
+                    Confirmar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setConfirming(null)}
+                    className="rounded-lg border border-gray-200 bg-white px-2 py-0.5"
+                  >
+                    Voltar
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirming(suggestion.id)}
+                  className="rounded-lg bg-white px-2 py-0.5 text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50"
+                >
+                  Desfazer
+                </button>
+              )}
+            </span>
+          ) : suggestion.status === "PENDENTE" ? (
             confirming === suggestion.id ? (
               <span className="inline-flex items-center gap-1.5">
                 <span className="text-gray-600">
@@ -806,6 +880,11 @@ function SuggestionList({
           ) : (
             <span className="text-gray-400">
               {SUGGESTION_STATUS[suggestion.status] ?? suggestion.status}
+            </span>
+          )}
+          {suggestion.status === "PENDENTE" && suggestion.reason && (
+            <span className="w-full text-[11px] text-amber-800">
+              Regra automática virou sugestão: {suggestion.reason}
             </span>
           )}
         </div>

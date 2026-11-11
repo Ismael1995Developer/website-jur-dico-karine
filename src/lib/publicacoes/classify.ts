@@ -19,6 +19,8 @@ export const PUBLICATION_CATEGORIES = [
   "ACORDO",
   "SENTENCA",
   "ACORDAO",
+  "RECURSO",
+  "LIQUIDACAO",
   "AUDIENCIA",
   "PERICIA",
   "ALVARA",
@@ -38,6 +40,8 @@ export const PUBLICATION_CATEGORY_LABELS: Record<PublicationCategory, string> =
     ACORDO: "Acordo",
     SENTENCA: "Sentença",
     ACORDAO: "Acórdão",
+    RECURSO: "Recurso",
+    LIQUIDACAO: "Liquidação / cálculos",
     AUDIENCIA: "Audiência",
     PERICIA: "Perícia",
     ALVARA: "Alvará",
@@ -75,6 +79,14 @@ const TEXT_RULES: Array<[PublicationCategory, RegExp]> = [
     /ciencia\s+d[ao]\s+sentenca|julgo\s+(parcialmente\s+)?(im)?procedente|sentenca\s+(de\s+merito|proferida|publicada)/,
   ],
   ["ACORDAO", /\bacordao\b/],
+  [
+    "RECURSO",
+    /interp(os|osto|osta|or)\s+(o\s+|a\s+)?(recurso|agravo|apelacao|embargos)|recurso\s+(ordinario|de\s+revista|inominado|especial|extraordinario)\s+(interposto|da\s+parte|do\s+reclamad|do\s+reclamant)|contrarrazo(es|ar)|embargos\s+de\s+declaracao\s+(opostos|interpostos)/,
+  ],
+  [
+    "LIQUIDACAO",
+    /liquidacao\s+de\s+sentenca|calculos\s+de\s+liquidacao|homolog[a-z]*\s+(os\s+)?calculos|impugnacao\s+aos\s+calculos|apresent[a-z]*\s+(os\s+)?calculos/,
+  ],
   [
     "AUDIENCIA",
     /(designad[ao]|redesignad[ao]|mantid[ao])\s+(a\s+)?audiencia|audiencia\s+[a-z\s]{0,40}(designada|para\s+o\s+dia|no\s+dia)/,

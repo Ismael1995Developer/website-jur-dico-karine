@@ -311,6 +311,8 @@ model User {
   handledCourtPublications CourtPublication[]      @relation("CourtPublicationHandledBy")
   decidedPubSuggestions    PublicationSuggestion[] @relation("PublicationSuggestionDecidedBy")
   triggeredIntegrationRuns IntegrationSyncRun[]    @relation("IntegrationSyncRunTriggeredBy")
+  revertedPubSuggestions   PublicationSuggestion[] @relation("PublicationSuggestionRevertedBy")
+  createdPipelineRules     PipelineRule[]          @relation("PipelineRuleCreatedBy")
 
   @@index([status])
   @@index([roleId])
@@ -2036,12 +2038,35 @@ model LegalActionPipeline {
   isDefaultForArea Boolean @default(false)
 
   stages LegalActionStage[]
+  rules  PipelineRule[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([active, sortOrder])
   @@index([area])
+}
+
+/// Regra "categoria da publicação → etapa" de UM pipeline (Fase C). Modo
+/// (CHECK): OBSERVAR (só registra o que faria) | SUGERIR (sugestão p/ aprovar)
+/// | AUTOMATICO (move na hora, com guardas, auditoria e "Desfazer").
+model PipelineRule {
+  id            Int                 @id @default(autoincrement())
+  pipelineId    Int
+  pipeline      LegalActionPipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  category      String
+  targetStageId Int
+  targetStage   LegalActionStage    @relation("PipelineRuleTarget", fields: [targetStageId], references: [id], onDelete: Restrict)
+  mode          String              @default("SUGERIR")
+  active        Boolean             @default(true)
+  createdById   Int?
+  createdBy     User?               @relation("PipelineRuleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  suggestions PublicationSuggestion[]
+
+  @@unique([pipelineId, category])
 }
 
 model LegalActionStage {
@@ -2068,6 +2093,7 @@ model LegalActionStage {
 
   publicationSuggestionsFrom PublicationSuggestion[] @relation("PublicationSuggestionFrom")
   publicationSuggestionsTo   PublicationSuggestion[] @relation("PublicationSuggestionTo")
+  ruleTargets                PipelineRule[]          @relation("PipelineRuleTarget")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2671,6 +2697,17 @@ model PublicationSuggestion {
 
   /// Categoria da publicação que disparou a regra (ex.: SENTENCA).
   ruleKey String
+  ruleId  Int?
+  rule    PipelineRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  /// Modo da regra na geração (OBSERVAR | SUGERIR | AUTOMATICO).
+  mode    String        @default("SUGERIR")
+  /// Regra AUTOMATICO que caiu em sugestão: qual guarda barrou.
+  reason  String?
+  /// Movimento automático (status APLICADA) e o "Desfazer" (DESFEITA).
+  appliedAt    DateTime?
+  revertedAt   DateTime?
+  revertedById Int?
+  revertedBy   User?     @relation("PublicationSuggestionRevertedBy", fields: [revertedById], references: [id], onDelete: SetNull)
 
   status      String    @default("PENDENTE")
   decidedById Int?
@@ -2708,6 +2745,7 @@ model IntegrationSyncRun {
   skipped   Int @default(0)
   linked    Int @default(0)
   suggested Int @default(0)
+  applied   Int @default(0)
 
   errorCode    String?
   errorMessage String? // sanitizada — nunca token

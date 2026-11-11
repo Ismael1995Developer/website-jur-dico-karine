@@ -37,6 +37,14 @@ describe("classifyPublication", () => {
     ],
     [`${TRT_HEADER} Despacho. Arquivem-se os autos.`, "ARQUIVAMENTO"],
     [
+      `${TRT_HEADER} Despacho. Recebo o recurso ordinário interposto pela reclamada; às contrarrazões.`,
+      "RECURSO",
+    ],
+    [
+      `${TRT_HEADER} Despacho. Apresentem as partes os cálculos de liquidação no prazo de 8 dias.`,
+      "LIQUIDACAO",
+    ],
+    [
       `${TRT_HEADER} Despacho. Redesignada a audiência para 02/02/2027.`,
       "AUDIENCIA",
     ],
