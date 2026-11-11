@@ -28,6 +28,7 @@ import ProcessoHonorarios from "./ProcessoHonorarios";
 import ProcessoSucumbencia from "./ProcessoSucumbencia";
 import ProcessoParceiros from "./ProcessoParceiros";
 import ProcessoPublicacoes from "./publicacoes/ProcessoPublicacoes";
+import ProcessoValores from "./ProcessoValores";
 import { BRAZILIAN_STATES } from "@/data/br-locations";
 
 function formatMoney(v: number | null): string | null {
@@ -329,6 +330,7 @@ export default function ProcessoDetail({ processId }: { processId: number }) {
       <ProcessoDeadlines processId={processId} initial={p.deadlines} />
       <ProcessoHearings processId={processId} initial={p.hearings} />
       <ProcessoPublicacoes processId={processId} />
+      <ProcessoValores processId={processId} />
 
       <ProcessoHonorarios processId={processId} clientId={p.clientId} />
       <ProcessoSucumbencia processId={processId} />

@@ -16,6 +16,7 @@ import { formatCnj } from "@/lib/processos/cnj";
 import { moveLegalAction, LegalActionError } from "@/lib/acoes/repository";
 import { PUBLICATION_CATEGORY_LABELS, isPublicationCategory } from "./classify";
 import { applyRulesForPublication } from "./rules";
+import { extractValuesForPublication } from "@/lib/processos/value-repository";
 import { buildProcessPrefill, type ProcessPrefill } from "./prefill";
 import { extractHearingHint, type HearingHint } from "./hearing-hint";
 
@@ -266,6 +267,7 @@ async function loadForUpdate(id: number, db: DbClient) {
       processId: true,
       category: true,
       availableAt: true,
+      text: true,
     },
   });
   if (!row) throw new PublicationError("Publicação não encontrada", 404);
@@ -310,6 +312,10 @@ export async function linkPublication(
         category: current.category,
         availableAt: current.availableAt,
       },
+      tx,
+    );
+    await extractValuesForPublication(
+      { id, processId, text: current.text, availableAt: current.availableAt },
       tx,
     );
     await recordAudit(

@@ -26,6 +26,7 @@ import { fetchSijCases, SijApiError } from "@/lib/sij/client";
 import { sijCaseItemSchema } from "@/lib/sij/schema";
 import { normalizeSijItem, SIJ_PROVIDER } from "@/lib/sij/normalize";
 import { applyRulesForPublication, getAutomationSwitches } from "./rules";
+import { extractValuesForPublication } from "@/lib/processos/value-repository";
 
 export const FIRST_SYNC_DAYS = 30;
 export const MAX_WINDOW_DAYS = 90;
@@ -374,6 +375,11 @@ async function processPage(
           const outcome = await applyRulesForPublication(created, db);
           counters.suggested += outcome.suggested;
           counters.applied += outcome.applied;
+          // Valores citados no texto (A_CONFERIR — nunca confirmados sozinhos).
+          await extractValuesForPublication(
+            { ...created, text: item.text },
+            db,
+          );
         }
         continue;
       }
@@ -410,6 +416,15 @@ async function processPage(
         );
         counters.suggested += outcome.suggested;
         counters.applied += outcome.applied;
+        await extractValuesForPublication(
+          {
+            id: current.id,
+            processId,
+            text: item.text,
+            availableAt: item.availableAt,
+          },
+          db,
+        );
       }
     } catch (error) {
       // Item isolado: registra e segue (execução termina PARTIAL).

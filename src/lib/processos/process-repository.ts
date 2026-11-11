@@ -788,6 +788,8 @@ export async function countProcessDependents(
           // amigável em vez de um erro de FK.
           workflowInstances: true,
           judicialEvents: true,
+          // Valores jurídicos (Fase E): FK RESTRICT, mesmo critério.
+          processValues: true,
         },
       },
     },

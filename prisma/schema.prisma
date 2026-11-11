@@ -313,6 +313,8 @@ model User {
   triggeredIntegrationRuns IntegrationSyncRun[]    @relation("IntegrationSyncRunTriggeredBy")
   revertedPubSuggestions   PublicationSuggestion[] @relation("PublicationSuggestionRevertedBy")
   createdPipelineRules     PipelineRule[]          @relation("PipelineRuleCreatedBy")
+  confirmedProcessValues   ProcessValue[]          @relation("ProcessValueConfirmedBy")
+  createdProcessValues     ProcessValue[]          @relation("ProcessValueCreatedBy")
 
   @@index([status])
   @@index([roleId])
@@ -863,6 +865,8 @@ model Process {
 
   // Publicações/intimações importadas de provedores (SIJ) vinculadas a ele.
   courtPublications CourtPublication[]
+  // Valores jurídicos com origem e conferência (causa, condenação, acordo…).
+  processValues     ProcessValue[]
 
   @@unique([tenantId, externalCode])
   @@index([clientId])
@@ -2671,6 +2675,7 @@ model CourtPublication {
   updatedAt   DateTime @updatedAt
 
   suggestions PublicationSuggestion[]
+  values      ProcessValue[]
 
   @@unique([provider, externalId])
   @@index([status, availableAt])
@@ -2754,4 +2759,37 @@ model IntegrationSyncRun {
   triggeredBy   User? @relation("IntegrationSyncRunTriggeredBy", fields: [triggeredById], references: [id], onDelete: SetNull)
 
   @@index([provider, startedAt])
+}
+
+/// Valor jurídico de um processo com ORIGEM e CONFERÊNCIA (Fase E). Nunca
+/// vira lançamento financeiro, acordo ou pagamento sozinho.
+/// kind (CHECK): CAUSA | CONDENACAO | HOMOLOGADO | LIQUIDADO | ACORDO.
+/// source (CHECK): MANUAL | PUBLICACAO (extraído do texto — nasce A_CONFERIR).
+/// status (CHECK): A_CONFERIR | CONFIRMADO | DESCARTADO.
+model ProcessValue {
+  id            Int               @id @default(autoincrement())
+  processId     Int
+  process       Process           @relation(fields: [processId], references: [id], onDelete: Restrict)
+  kind          String
+  amount        Decimal           @db.Decimal(14, 2)
+  /// DATE-ONLY (meio-dia de São Paulo): data de referência do valor.
+  referenceDate DateTime?
+  source        String            @default("MANUAL")
+  publicationId Int?
+  publication   CourtPublication? @relation(fields: [publicationId], references: [id], onDelete: SetNull)
+  /// Trecho do texto de onde o valor foi extraído (conferência).
+  excerpt       String?
+  status        String            @default("A_CONFERIR")
+  note          String?
+  confirmedById Int?
+  confirmedBy   User?             @relation("ProcessValueConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull)
+  confirmedAt   DateTime?
+  createdById   Int?
+  createdBy     User?             @relation("ProcessValueCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  /// Extração idempotente: a mesma publicação não gera o mesmo valor 2x.
+  @@unique([publicationId, kind, amount])
+  @@index([processId, status])
 }
