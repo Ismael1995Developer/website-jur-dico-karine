@@ -25,6 +25,20 @@ export default function ProcessoHearings({
   const [items, setItems] = useState<HearingDTO[]>(initial);
   const [lawyers, setLawyers] = useState<{ id: number; name: string }[]>([]);
   const [adding, setAdding] = useState(false);
+  // "Registrar audiência" vindo da caixa de publicações:
+  // ?novaAudiencia=YYYY-MM-DD[&hora=HH:mm] abre o formulário pré-preenchido.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("novaAudiencia")) return;
+    const suggestedDate = params.get("novaAudiencia") ?? "";
+    const suggestedTime = params.get("hora") ?? "";
+    setAdding(true);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(suggestedDate)) setDate(suggestedDate);
+    if (/^\d{2}:\d{2}$/.test(suggestedTime)) setTime(suggestedTime);
+    document
+      .getElementById("audiencias")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
   // Data (YYYY-MM-DD, digitada em DD/MM/AAAA) + hora de São Paulo (HH:mm):
   // o instante é montado por saoPauloDateTimeToInstant — nunca pelo fuso
   // do navegador (o antigo datetime-local).
@@ -109,7 +123,10 @@ export default function ProcessoHearings({
   const inputCls = "w-full px-3 py-2 rounded-lg border border-gray-200 text-sm";
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-4">
+    <div
+      id="audiencias"
+      className="bg-white rounded-xl border border-gray-200 p-4 scroll-mt-20"
+    >
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-sm font-semibold text-gray-900">Audiências</h2>
         <button

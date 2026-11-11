@@ -7,6 +7,7 @@ import {
   acceptSuggestion,
   getSuggestionForDecision,
   rejectSuggestion,
+  revertSuggestion,
 } from "@/lib/publicacoes/repository";
 import { suggestionDecisionSchema } from "@/lib/publicacoes/validation";
 
@@ -44,7 +45,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     const result =
       parsed.data.decision === "accept"
         ? await acceptSuggestion(id, user.id)
-        : await rejectSuggestion(id, user.id);
+        : parsed.data.decision === "revert"
+          ? await revertSuggestion(id, user.id)
+          : await rejectSuggestion(id, user.id);
     return NextResponse.json(result);
   } catch (error) {
     return handleApiError(error);

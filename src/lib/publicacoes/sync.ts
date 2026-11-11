@@ -25,7 +25,7 @@ import { getSijConfig, type SijConfig } from "@/lib/sij/config";
 import { fetchSijCases, SijApiError } from "@/lib/sij/client";
 import { sijCaseItemSchema } from "@/lib/sij/schema";
 import { normalizeSijItem, SIJ_PROVIDER } from "@/lib/sij/normalize";
-import { createSuggestionsForPublication, getKanbanRules } from "./rules";
+import { applyRulesForPublication, getAutomationSwitches } from "./rules";
 
 export const FIRST_SYNC_DAYS = 30;
 export const MAX_WINDOW_DAYS = 90;
@@ -44,12 +44,14 @@ export interface SyncCounters {
   skipped: number;
   linked: number;
   suggested: number;
+  /** Movidas na hora por regra AUTOMATICO (com "Desfazer"). */
+  applied: number;
 }
 
 export interface SyncResult {
   runId: number | null;
   status: "OK" | "PARTIAL" | "FAILED" | "SKIPPED";
-  skippedReason?: "RUNNING" | "NOT_CONFIGURED";
+  skippedReason?: "RUNNING" | "NOT_CONFIGURED" | "PAUSED";
   windowFrom: string | null;
   windowTo: string | null;
   counters: SyncCounters;
@@ -64,6 +66,7 @@ const emptyCounters = (): SyncCounters => ({
   skipped: 0,
   linked: 0,
   suggested: 0,
+  applied: 0,
 });
 
 export interface SyncOptions {
@@ -136,6 +139,20 @@ export async function syncSijPublications(
     };
   }
 
+  // Sincronização pausada pelo Admin (Configurações → SIJ): nada é buscado.
+  if ((await getAutomationSwitches()).syncPaused) {
+    return {
+      runId: null,
+      status: "SKIPPED",
+      skippedReason: "PAUSED",
+      windowFrom: null,
+      windowTo: null,
+      counters,
+      errorCode: "PAUSED",
+      errorMessage: "Sincronização com o SIJ pausada em Configurações.",
+    };
+  }
+
   // Execução abandonada (processo morreu no meio) não pode travar para sempre.
   await db.integrationSyncRun.updateMany({
     where: {
@@ -196,14 +213,13 @@ export async function syncSijPublications(
   let fatal: { code: string; message: string } | null = null;
 
   try {
-    const rules = await getKanbanRules();
     for (let page = 1; page <= MAX_PAGES; page++) {
       const response = await fetchSijCases(
         { dateFrom: window.from, dateTo: window.to, page, pageSize: PAGE_SIZE },
         config,
         { retryBaseMs: options.retryBaseMs },
       );
-      await processPage(response.cases, counters, itemErrors, rules, db);
+      await processPage(response.cases, counters, itemErrors, db);
       if (!response.pagination.hasMore || response.cases.length === 0) break;
       if (page === MAX_PAGES) {
         itemErrors.push(
@@ -280,7 +296,6 @@ async function processPage(
   rawItems: unknown[],
   counters: SyncCounters,
   itemErrors: string[],
-  rules: Awaited<ReturnType<typeof getKanbanRules>>,
   db: DbClient,
 ): Promise<void> {
   counters.fetched += rawItems.length;
@@ -346,16 +361,19 @@ async function processPage(
             firstSeenAt: now,
             lastSeenAt: now,
           },
-          select: { id: true, processId: true, category: true },
+          select: {
+            id: true,
+            processId: true,
+            category: true,
+            availableAt: true,
+          },
         });
         counters.created++;
         if (processId) {
           counters.linked++;
-          counters.suggested += await createSuggestionsForPublication(
-            created,
-            rules,
-            db,
-          );
+          const outcome = await applyRulesForPublication(created, db);
+          counters.suggested += outcome.suggested;
+          counters.applied += outcome.applied;
         }
         continue;
       }
@@ -381,11 +399,17 @@ async function processPage(
       if (textChanged) counters.updated++;
       if (linkNow) {
         counters.linked++;
-        counters.suggested += await createSuggestionsForPublication(
-          { id: current.id, processId, category: item.category },
-          rules,
+        const outcome = await applyRulesForPublication(
+          {
+            id: current.id,
+            processId,
+            category: item.category,
+            availableAt: item.availableAt,
+          },
           db,
         );
+        counters.suggested += outcome.suggested;
+        counters.applied += outcome.applied;
       }
     } catch (error) {
       // Item isolado: registra e segue (execução termina PARTIAL).

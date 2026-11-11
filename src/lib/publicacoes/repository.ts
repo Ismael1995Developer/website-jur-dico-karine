@@ -15,8 +15,9 @@ import { recordAudit } from "@/lib/audit";
 import { formatCnj } from "@/lib/processos/cnj";
 import { moveLegalAction, LegalActionError } from "@/lib/acoes/repository";
 import { PUBLICATION_CATEGORY_LABELS, isPublicationCategory } from "./classify";
-import { createSuggestionsForPublication, getKanbanRules } from "./rules";
+import { applyRulesForPublication } from "./rules";
 import { buildProcessPrefill, type ProcessPrefill } from "./prefill";
+import { extractHearingHint, type HearingHint } from "./hearing-hint";
 
 export class PublicationError extends Error {
   constructor(
@@ -53,7 +54,11 @@ const publicationInclude = {
       id: true,
       status: true,
       ruleKey: true,
+      mode: true,
+      reason: true,
       decidedAt: true,
+      appliedAt: true,
+      revertedAt: true,
       action: {
         select: {
           id: true,
@@ -97,11 +102,19 @@ export interface PublicationDTO {
     client: { id: number; name: string };
   } | null;
   prefill: ProcessPrefill | null;
+  /** Audiência: data/hora sugeridas pelo texto (só pré-preenche). */
+  hearingHint: HearingHint | null;
   suggestions: Array<{
     id: number;
     status: string;
     ruleKey: string;
+    /** OBSERVAR | SUGERIR | AUTOMATICO. */
+    mode: string;
+    /** Regra automática que caiu em sugestão: por quê. */
+    reason: string | null;
     decidedAt: string | null;
+    appliedAt: string | null;
+    revertedAt: string | null;
     action: {
       id: number;
       title: string;
@@ -139,9 +152,13 @@ function toDTO(row: PublicationRow): PublicationDTO {
     handledBy: row.handledBy,
     process: row.process,
     prefill: row.processId ? null : buildProcessPrefill(row),
+    hearingHint:
+      row.category === "AUDIENCIA" ? extractHearingHint(row.text) : null,
     suggestions: row.suggestions.map((s) => ({
       ...s,
       decidedAt: s.decidedAt?.toISOString() ?? null,
+      appliedAt: s.appliedAt?.toISOString() ?? null,
+      revertedAt: s.revertedAt?.toISOString() ?? null,
     })),
   };
 }
@@ -150,6 +167,8 @@ export interface ListPublicationsInput {
   status?: PublicationStatus | "ABERTAS";
   processId?: number;
   category?: string;
+  /** Só publicações que moveram alguma ação sozinhas (regra AUTOMATICO). */
+  automatic?: boolean;
   q?: string;
   page?: number;
   pageSize?: number;
@@ -171,6 +190,7 @@ export async function listPublications(
   else if (input.status) where.status = input.status;
   if (input.processId) where.processId = input.processId;
   if (input.category) where.category = input.category;
+  if (input.automatic) where.suggestions = { some: { status: "APLICADA" } };
   const q = input.q?.trim();
   if (q) {
     const digits = q.replace(/\D/g, "");
@@ -240,7 +260,13 @@ export async function countPendingSuggestionsByAction(
 async function loadForUpdate(id: number, db: DbClient) {
   const row = await db.courtPublication.findUnique({
     where: { id },
-    select: { id: true, status: true, processId: true, category: true },
+    select: {
+      id: true,
+      status: true,
+      processId: true,
+      category: true,
+      availableAt: true,
+    },
   });
   if (!row) throw new PublicationError("Publicação não encontrada", 404);
   return row;
@@ -259,7 +285,6 @@ export async function linkPublication(
   actorId: number,
   db: DbClient = prisma,
 ): Promise<PublicationDTO> {
-  const rules = await getKanbanRules();
   await runInTransaction(db, async (tx) => {
     const current = await loadForUpdate(id, tx);
     if (current.status === "TRATADA" || current.status === "DESCARTADA") {
@@ -278,9 +303,13 @@ export async function linkPublication(
       where: { id },
       data: { processId, status: "VINCULADA" },
     });
-    await createSuggestionsForPublication(
-      { id, processId, category: current.category },
-      rules,
+    await applyRulesForPublication(
+      {
+        id,
+        processId,
+        category: current.category,
+        availableAt: current.availableAt,
+      },
       tx,
     );
     await recordAudit(
@@ -514,4 +543,72 @@ export async function rejectSuggestion(
     );
   });
   return { status: "RECUSADA" };
+}
+
+/**
+ * "Desfazer" de um movimento AUTOMÁTICO: volta a ação à etapa de origem pelo
+ * mesmo caminho do Kanban (`fromStageId` = destino). Se alguém já mexeu na
+ * ação, 409 e nada muda.
+ */
+export async function revertSuggestion(
+  id: number,
+  actorId: number,
+  db: DbClient = prisma,
+): Promise<{ status: "DESFEITA" }> {
+  const suggestion = await getSuggestionForDecision(id, db);
+  if (suggestion.status !== "APLICADA") {
+    throw new PublicationError(
+      "Só um movimento automático pode ser desfeito.",
+      409,
+    );
+  }
+  try {
+    await runInTransaction(db, async (tx) => {
+      const claimed = await tx.publicationSuggestion.updateMany({
+        where: { id, status: "APLICADA" },
+        data: {
+          status: "DESFEITA",
+          revertedAt: new Date(),
+          revertedById: actorId,
+        },
+      });
+      if (claimed.count === 0) {
+        throw new PublicationError("Este movimento já foi desfeito.", 409);
+      }
+      await moveLegalAction(
+        suggestion.action.id,
+        suggestion.fromStageId,
+        actorId,
+        tx,
+        suggestion.toStageId,
+      );
+      await recordAudit(
+        {
+          actorId,
+          action: "UNDO_AUTO_MOVE_STAGE",
+          entityType: "PublicationSuggestion",
+          entityId: id,
+          changes: {
+            actionId: suggestion.action.id,
+            backToStageId: suggestion.fromStageId,
+          },
+        },
+        tx,
+      );
+    });
+  } catch (error) {
+    if (error instanceof LegalActionError && error.status === 409) {
+      // Numa transação do chamador o DESFEITA ficou: devolve a APLICADA.
+      await db.publicationSuggestion.updateMany({
+        where: { id, status: "DESFEITA", revertedById: actorId },
+        data: { status: "APLICADA", revertedAt: null, revertedById: null },
+      });
+      throw new PublicationError(
+        "A ação já mudou de etapa depois do movimento automático — nada foi desfeito.",
+        409,
+      );
+    }
+    throw error;
+  }
+  return { status: "DESFEITA" };
 }

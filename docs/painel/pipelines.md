@@ -67,6 +67,38 @@ O Admin faz isso em Configurações → Fluxos por área → Distribuir ações 
    - O trabalho é feito em lotes de 200 ações por transação.
 3. **Desfazer** (`POST …/distribuir/desfazer` com `batchId`): devolve à etapa de origem as ações do lote que **ainda estão** na etapa de destino. As que foram movidas depois ficam onde estão.
 
+## Regras de publicação e automação (migration `20261111150000_pipeline_rules`)
+
+**Onde ficam e como funcionam**
+
+- **Escopo:** regras por fluxo (`PipelineRule`), uma por categoria, editadas em Configurações → SIJ → "Regras por fluxo".
+- **Destino da regra:** é uma etapa do **mesmo** fluxo.
+- **Migração das regras antigas:** a Setting global `publicacoes_regras_kanban` virou regras SUGERIR do Geral.
+
+**Modos**
+
+- **Só observar:** grava uma `PublicationSuggestion` OBSERVADA, que só registra o que a regra faria. Serve para validar a regra com o trabalho real antes de ativá-la.
+- **Sugerir:** gera uma sugestão PENDENTE, e alguém aceita ou recusa.
+- **Mover sozinha:** move o card na hora. A sugestão fica APLICADA, entra `AuditLog AUTO_MOVE_STAGE` e a caixa oferece o botão **Desfazer**. Desfazer volta a ação para a etapa de origem; se a ação já mudou de etapa, a resposta é 409 e nada muda.
+
+**Guardas do "Mover sozinha"**
+
+Se qualquer uma barrar, a regra só gera uma sugestão, e o motivo fica em `reason`.
+
+- O interruptor geral "Permitir que regras … movam os cards" está desligado. **Ele vem desligado por padrão.**
+- A ação é uma tarefa de caso (workflow).
+- O destino é terminal ou etapa de encerramento. A regra também não pode ser salva assim.
+- O destino não está à frente da etapa atual, o que evitaria retroceder o card.
+- A publicação é anterior ou igual à última mudança de etapa da ação, para que publicação antiga não rebaixe o card.
+
+**Interruptores**
+
+`sij_automacao_ativa` liga a automação. `sij_sync_pausado` pausa a sincronização: o cron e o botão "Sincronizar agora" passam a responder SKIPPED/PAUSED.
+
+**Audiência**
+
+Uma publicação de AUDIÊNCIA vinculada oferece "Registrar audiência". O botão abre o formulário de audiência do processo já preenchido com a data e a hora encontradas no texto. Nada é gravado sem confirmação, e prazos nunca são calculados a partir do texto.
+
 ## Seleção de área ao navegar
 
 - **Como fica guardada:** a escolha de área e fluxo fica no `localStorage` e num cookie (`painel_pipeline` e `painel_area`), pela **key** do fluxo (`src/lib/acoes/pipeline-preference.ts`).
