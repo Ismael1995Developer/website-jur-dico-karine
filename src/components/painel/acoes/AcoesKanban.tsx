@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyDataChanged } from "@/lib/painel-events";
 import {
   useCallback,
   useMemo,
@@ -312,6 +313,7 @@ export default function AcoesKanban({
           throw new Error(message);
         }
         const result = (await response.json()) as { action: LegalActionDTO };
+        notifyDataChanged("acoes:mover");
         setData((current) =>
           current
             ? {

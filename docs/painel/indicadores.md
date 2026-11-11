@@ -70,6 +70,41 @@ Rota `GET /api/painel/dashboard/executivo`, função `computeExecutiveCommercial
 
 O bloco executivo recarrega quando o período muda, quando a janela volta ao foco e quando se clica em "Atualizar", junto com o restante da tela.
 
+## Acompanhamento processual
+
+A rota é `GET /api/painel/dashboard/processual`, implementada em `computeProcessTracking` (`src/lib/dashboard/processual-repository.ts`).
+
+**Filtro de área**
+
+- O filtro é próprio desta seção e a escolha fica lembrada junto com Ações, Processos e CRM.
+- **Processos e acordos** filtram pela `Process.area`. As áreas criminal e penal contam juntas, assim como cível e consumidor.
+- **Publicações** filtram pela área do processo vinculado. Publicação ainda sem processo não tem área e por isso só aparece em "Todas as áreas".
+- **Sugestões e movimentos** filtram pela área do **fluxo** da ação.
+
+| Cartão                      | Tipo      | Definição                                                                                |
+| --------------------------- | --------- | ---------------------------------------------------------------------------------------- |
+| Processos ativos            | estoque   | `Process.status = em_andamento`                                                          |
+| Novas publicações           | atividade | `CourtPublication.firstSeenAt` no período, ou seja, quando a publicação foi importada    |
+| Publicações a tratar        | estoque   | Publicações com status NOVA ou VINCULADA                                                 |
+| Movimentações pendentes     | estoque   | Sugestões de etapa com status PENDENTE                                                   |
+| Movidas automaticamente     | atividade | Sugestões APLICADA com `appliedAt` no período. As desfeitas saem da conta                |
+| Acordos em andamento        | estoque   | Acordos com parcela em aberto, mesma regra de "Acordos ativos"                           |
+| Parcelas a vencer (30 dias) | estoque   | Parcelas de acordo em aberto que vencem de hoje até hoje + 30 dias, contando o dia civil |
+| Sem atualização (90 dias)   | estoque   | Processos em andamento sem publicação disponibilizada nos últimos 90 dias                |
+
+O rodapé da seção mostra a **última sincronização SIJ**: data, situação e erro, quando houver.
+
+**Atualização**
+
+A seção recarrega:
+
+- quando o período muda;
+- quando a janela volta ao foco;
+- no botão "Atualizar";
+- **quando outra aba do painel altera dados**, como mover ou criar uma ação, fazer triagem ou decidir sugestões na caixa, sincronizar, mudar de fluxo ou distribuir ações.
+
+O aviso entre abas usa um `BroadcastChannel("painel-dados")`, em `src/lib/painel-events.ts`. Não há polling.
+
 ## Financeiro
 
 Implementado em `computeDashboardFinance` e `computeExecutiveFinance`. Todos os valores são filtrados pelo tenant e usam `paidAt` ou `dueDate` só de data. As regras de "pago", "em aberto" e "vencido" vêm de `src/lib/financeiro/payment-where.ts` e `entry-status.ts`.

@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyDataChanged } from "@/lib/painel-events";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -254,6 +255,7 @@ export default function AcaoForm({
       const result = await response.json();
       if (!response.ok)
         throw new Error(result.error || "Não foi possível salvar a ação");
+      notifyDataChanged("acoes:salvar");
       router.push(`/painel/acoes/${result.action.id}`);
       router.refresh();
     } catch (cause) {

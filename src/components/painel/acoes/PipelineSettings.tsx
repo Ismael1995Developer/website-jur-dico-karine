@@ -6,6 +6,7 @@
  * (prévia → confirmar → desfazer). Só Admin (rotas com requireAdmin).
  */
 
+import { notifyDataChanged } from "@/lib/painel-events";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
 import type { LegalActionPipelineDTO } from "@/lib/acoes/types";
@@ -274,6 +275,7 @@ function DistributionPanel({ onApplied }: { onApplied: () => void }) {
       return;
     }
     const { result } = await response.json();
+    notifyDataChanged("acoes:distribuir");
     setMessage({
       ok: true,
       text: `${result.moved} ação(ões) distribuída(s).${result.skipped ? ` ${result.skipped} mudaram desde a prévia e ficaram onde estavam.` : ""}`,

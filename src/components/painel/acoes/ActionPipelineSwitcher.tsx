@@ -6,6 +6,7 @@
  * destino e a pessoa escolhe. Tarefa de caso (workflow) não muda de fluxo.
  */
 
+import { notifyDataChanged } from "@/lib/painel-events";
 import { useEffect, useState } from "react";
 import { Workflow } from "lucide-react";
 import type {
@@ -63,6 +64,7 @@ export default function ActionPipelineSwitcher({
       if (!response.ok) {
         throw new Error(result.error || "Não foi possível mudar o fluxo");
       }
+      notifyDataChanged("acoes:fluxo");
       onChanged(result.action);
       setOpen(false);
       setTarget("");

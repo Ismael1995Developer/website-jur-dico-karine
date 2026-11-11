@@ -44,6 +44,8 @@ import RevenueChart from "./dashboard/RevenueChart";
 import CommercialChart from "./dashboard/CommercialChart";
 import QuarterlyEstimateCard from "./dashboard/QuarterlyEstimateCard";
 import PublicacoesAccordion from "./dashboard/PublicacoesAccordion";
+import ProcessTrackingSection from "./dashboard/ProcessTrackingSection";
+import { onDataChanged } from "@/lib/painel-events";
 import {
   formatDateBR,
   formatDateTimeBR,
@@ -149,7 +151,10 @@ export default function DashboardHome() {
     const refresh = () => void load();
     window.addEventListener("focus", refresh);
     window.addEventListener("pageshow", refresh);
+    // Outra aba mudou ações/publicações: recarrega sem polling.
+    const stopListening = onDataChanged(refresh);
     return () => {
+      stopListening();
       window.removeEventListener("focus", refresh);
       window.removeEventListener("pageshow", refresh);
       if (confirmationTimerRef.current)
@@ -442,6 +447,12 @@ export default function DashboardHome() {
           </div>
         </SectionCard>
       )}
+
+      <ProcessTrackingSection
+        period={period}
+        periodLabel={selectedPeriodLabel}
+        refreshTick={execTick}
+      />
 
       {/* 3. Cards executivos principais */}
       <section
