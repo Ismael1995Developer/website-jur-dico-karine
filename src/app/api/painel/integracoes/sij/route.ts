@@ -18,14 +18,14 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     await requireAdmin();
-    const [rules, stages, runs] = await Promise.all([
+    const [rules, stageRows, runs] = await Promise.all([
       getKanbanRules(),
       prisma.legalActionStage.findMany({
         where: {
           active: true,
           key: { notIn: [...TERMINAL_ACTION_STAGE_KEYS] },
         },
-        orderBy: { sortOrder: "asc" },
+        orderBy: [{ pipeline: { sortOrder: "asc" } }, { sortOrder: "asc" }],
         select: { key: true, name: true },
       }),
       prisma.integrationSyncRun.findMany({
@@ -51,6 +51,16 @@ export async function GET() {
         },
       }),
     ]);
+    // A regra aponta uma KEY; cada ação usa a etapa dessa key no SEU fluxo.
+    // Mesma key em vários fluxos aparece uma vez (nomes juntos).
+    const byKey = new Map<string, Set<string>>();
+    for (const row of stageRows) {
+      byKey.set(row.key, (byKey.get(row.key) ?? new Set()).add(row.name));
+    }
+    const stages = [...byKey.entries()].map(([key, names]) => ({
+      key,
+      name: [...names].join(" / "),
+    }));
     return NextResponse.json({
       configured: isSijConfigured(),
       categories: PUBLICATION_CATEGORIES.map((key) => ({

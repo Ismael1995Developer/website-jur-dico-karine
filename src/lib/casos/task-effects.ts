@@ -23,6 +23,7 @@ import {
 import { resolveWorkflowAssignee, type AssigneeResolution } from "./assignee";
 import { LEGAL_ACTION_TARGET, TASK_STAGE, type CaseRole } from "./constants";
 import { readNodeResponsibility } from "./workflow-tasks";
+import { GENERAL_PIPELINE_KEY } from "@/lib/acoes/pipelines";
 
 /**
  * Cenário residual (TITULAR é obrigatório): ninguém resolveu. A tarefa nasce
@@ -112,7 +113,12 @@ export const createTaskHandler: EffectHandler<"CREATE_TASK"> = {
       },
       context.actorId,
       tx,
-      { workflowInstanceId: context.instance.id, stageKey: TASK_STAGE.NEW },
+      {
+        workflowInstanceId: context.instance.id,
+        stageKey: TASK_STAGE.NEW,
+        // Tarefas do caso vivem no Geral (as keys de TASK_STAGE são dele).
+        pipelineKey: GENERAL_PIPELINE_KEY,
+      },
     );
     if (resolution.responsibleId === null) {
       await reportUnassignedTask(tx, {

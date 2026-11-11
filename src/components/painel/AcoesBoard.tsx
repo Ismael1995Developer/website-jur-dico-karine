@@ -13,7 +13,18 @@ import {
 import { EntityCombobox, type ComboboxOption } from "./agenda/EntityCombobox";
 import { fetchClientOptions } from "./agenda/pickers";
 import { Select } from "@/components/ui/Select";
-import type { LegalActionListResult } from "@/lib/acoes/types";
+import type {
+  LegalActionListResult,
+  LegalActionPipelineDTO,
+} from "@/lib/acoes/types";
+import {
+  ALL_PIPELINES,
+  readPreferredArea,
+  readPreferredPipelineKey,
+  savePreferredArea,
+  savePreferredPipelineKey,
+} from "@/lib/acoes/pipeline-preference";
+import { AREA_LABELS } from "@/lib/processos/labels";
 import { formatDateBR } from "@/lib/datas";
 import AcoesKanban from "./acoes/AcoesKanban";
 
@@ -42,6 +53,68 @@ export default function AcoesBoard({ clientId }: { clientId?: number }) {
   const [users, setUsers] = useState<{ id: number; name: string }[]>([]);
   const [creatingStage, setCreatingStage] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Pipeline (fluxo) exibido. "" = ainda carregando; ALL_PIPELINES = todas as
+  // áreas (só visão lista: etapas de fluxos diferentes não se alinham).
+  const [pipelines, setPipelines] = useState<LegalActionPipelineDTO[] | null>(
+    null,
+  );
+  const [pipelineId, setPipelineId] = useState("");
+
+  useEffect(() => {
+    fetch("/api/painel/acoes/pipelines", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const list: LegalActionPipelineDTO[] = d?.pipelines ?? [];
+        setPipelines(list);
+        const preferred = readPreferredPipelineKey();
+        if (preferred === ALL_PIPELINES) {
+          setPipelineId(ALL_PIPELINES);
+          setView("list");
+          return;
+        }
+        // Fluxo lembrado > padrão da área lembrada (Processos/CRM) > Geral.
+        const area = readPreferredArea();
+        const chosen =
+          list.find((p) => p.key === preferred) ??
+          (area
+            ? list.find((p) => p.area === area && p.isDefaultForArea)
+            : undefined) ??
+          list.find((p) => p.key === "GERAL") ??
+          list[0];
+        setPipelineId(chosen ? String(chosen.id) : ALL_PIPELINES);
+      })
+      .catch(() => {
+        setPipelines([]);
+        setPipelineId(ALL_PIPELINES);
+      });
+  }, []);
+
+  const choosePipeline = (value: string) => {
+    setPipelineId(value);
+    setStageId("");
+    setPage(1);
+    if (value === ALL_PIPELINES) {
+      setView("list");
+      savePreferredPipelineKey(ALL_PIPELINES);
+      return;
+    }
+    const pipeline = pipelines?.find((p) => String(p.id) === value);
+    if (pipeline) {
+      savePreferredPipelineKey(pipeline.key);
+      if (pipeline.area) savePreferredArea(pipeline.area);
+    }
+  };
+  const pipelineGroups = useMemo(() => {
+    const groups = new Map<string, LegalActionPipelineDTO[]>();
+    for (const pipeline of pipelines ?? []) {
+      const label = pipeline.area
+        ? (AREA_LABELS[pipeline.area] ?? pipeline.area)
+        : "Geral";
+      groups.set(label, [...(groups.get(label) ?? []), pipeline]);
+    }
+    return [...groups.entries()];
+  }, [pipelines]);
+  const allPipelines = pipelineId === ALL_PIPELINES;
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -58,6 +131,7 @@ export default function AcoesBoard({ clientId }: { clientId?: number }) {
   const effectiveClientId = clientId ?? selectedClient?.id;
   const params = useMemo(() => {
     const value = new URLSearchParams({ view, page: String(page) });
+    if (pipelineId && !allPipelines) value.set("pipelineId", pipelineId);
     if (q.trim()) value.set("q", q.trim());
     if (effectiveClientId) value.set("clientId", String(effectiveClientId));
     if (stageId) value.set("stageId", stageId);
@@ -72,6 +146,8 @@ export default function AcoesBoard({ clientId }: { clientId?: number }) {
     return value;
   }, [
     actionType,
+    allPipelines,
+    pipelineId,
     createdFrom,
     createdTo,
     dueFrom,
@@ -91,6 +167,8 @@ export default function AcoesBoard({ clientId }: { clientId?: number }) {
   const requestSeq = useRef(0);
   const [dataView, setDataView] = useState<"kanban" | "list" | null>(null);
   const load = useCallback(async () => {
+    // Sem o pipeline resolvido ainda, um quadro sem filtro misturaria fluxos.
+    if (!pipelineId) return;
     const seq = ++requestSeq.current;
     setLoading(true);
     try {
@@ -110,7 +188,7 @@ export default function AcoesBoard({ clientId }: { clientId?: number }) {
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
-  }, [params]);
+  }, [params, pipelineId]);
 
   useEffect(() => {
     const timer = setTimeout(load, 250);
@@ -156,6 +234,31 @@ export default function AcoesBoard({ clientId }: { clientId?: number }) {
   // tela: ficam recolhidos atrás de um botão (no desktop, sempre visíveis).
   const filtersCollapsed = !clientId && !filtersOpen;
 
+  const pipelineSelect = (
+    <label className="flex min-w-0 items-center gap-2 text-sm text-gray-600">
+      <span className="shrink-0">Área / fluxo</span>
+      <select
+        value={pipelineId}
+        onChange={(e) => choosePipeline(e.target.value)}
+        disabled={!pipelines}
+        aria-label="Área e pipeline exibidos"
+        className="min-w-0 max-w-[16rem] rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+      >
+        {!pipelines && <option value="">Carregando…</option>}
+        <option value={ALL_PIPELINES}>Todas as áreas (lista)</option>
+        {pipelineGroups.map(([label, items]) => (
+          <optgroup key={label} label={label}>
+            {items.map((pipeline) => (
+              <option key={pipeline.id} value={pipeline.id}>
+                {pipeline.name}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+  );
+
   // `[flex-direction:column]` em vez de `flex-col` de propósito: o
   // globals.css força `height:auto !important` em `.flex.flex-col`, o que
   // anularia a altura do quadro (e a página voltaria a crescer com os cards).
@@ -172,7 +275,8 @@ export default function AcoesBoard({ clientId }: { clientId?: number }) {
       }
     >
       {!clientId && (
-        <div className="flex shrink-0 flex-wrap items-start justify-end gap-3">
+        <div className="flex shrink-0 flex-wrap items-start justify-between gap-3">
+          {pipelineSelect}
           <div className="flex flex-wrap gap-2">
             <div className="flex rounded-lg border border-gray-200 bg-white p-1">
               <button
@@ -181,7 +285,13 @@ export default function AcoesBoard({ clientId }: { clientId?: number }) {
                   setView("kanban");
                   setPage(1);
                 }}
-                className={`rounded-md p-1.5 ${view === "kanban" ? "bg-primary text-white" : "text-gray-500"}`}
+                disabled={allPipelines}
+                title={
+                  allPipelines
+                    ? "Escolha uma área/fluxo para ver o quadro"
+                    : undefined
+                }
+                className={`rounded-md p-1.5 disabled:opacity-40 ${view === "kanban" ? "bg-primary text-white" : "text-gray-500"}`}
                 aria-label="Visualização Kanban"
                 aria-pressed={view === "kanban"}
               >
@@ -233,6 +343,7 @@ export default function AcoesBoard({ clientId }: { clientId?: number }) {
           </div>
         </div>
       )}
+      {clientId && <div className="shrink-0">{pipelineSelect}</div>}
       <div
         id="acoes-filtros"
         className={`shrink-0 rounded-xl border border-gray-200 bg-white p-3 sm:p-4 ${
@@ -389,6 +500,7 @@ export default function AcoesBoard({ clientId }: { clientId?: number }) {
                     "Ação",
                     "Cliente",
                     "Tipo",
+                    ...(allPipelines ? ["Fluxo"] : []),
                     "Etapa",
                     "Prazo",
                     "Responsável",
@@ -414,6 +526,11 @@ export default function AcoesBoard({ clientId }: { clientId?: number }) {
                     </td>
                     <td className="px-4 py-3">{action.clientName}</td>
                     <td className="px-4 py-3">{action.actionType}</td>
+                    {allPipelines && (
+                      <td className="px-4 py-3">
+                        {action.pipeline?.name ?? "—"}
+                      </td>
+                    )}
                     <td className="px-4 py-3">{action.stage.name}</td>
                     <td
                       className={`px-4 py-3 ${action.isLate ? "font-semibold text-red-600" : ""}`}

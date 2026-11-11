@@ -172,7 +172,11 @@ export default function AcoesKanban({
         const response = await fetch("/api/painel/acoes/etapas/ordem", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ stageIds: next.map((stage) => stage.id) }),
+          body: JSON.stringify({
+            // Quadro = um pipeline: a ordem vale só para as etapas dele.
+            pipelineId: next[0]?.pipelineId,
+            stageIds: next.map((stage) => stage.id),
+          }),
         });
         if (!response.ok) {
           const message = await errorMessage(
@@ -216,9 +220,11 @@ export default function AcoesKanban({
   );
 
   async function refreshStages() {
-    const response = await fetch("/api/painel/acoes/etapas", {
-      cache: "no-store",
-    });
+    const pipelineId = dataRef.current.stages[0]?.pipelineId;
+    const response = await fetch(
+      `/api/painel/acoes/etapas${pipelineId ? `?pipelineId=${pipelineId}` : ""}`,
+      { cache: "no-store" },
+    );
     if (!response.ok) return onReload();
     const result = (await response.json()) as {
       stages: LegalActionStageDTO[];

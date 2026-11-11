@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { LegalActionDTO } from "@/lib/acoes/types";
 import { formatDateBR, formatDateTimeBR } from "@/lib/datas";
+import ActionPipelineSwitcher from "./acoes/ActionPipelineSwitcher";
 
 export default function AcaoDetail({ actionId }: { actionId: number }) {
   const router = useRouter();
@@ -127,6 +128,9 @@ export default function AcaoDetail({ actionId }: { actionId: number }) {
           </div>
           <h1 className="text-xl font-bold text-gray-900">{action.title}</h1>
           <p className="text-sm text-gray-500">{action.actionType}</p>
+          <div className="mt-2">
+            <ActionPipelineSwitcher action={action} onChanged={setAction} />
+          </div>
         </div>
         <div className="flex gap-2">
           <Link

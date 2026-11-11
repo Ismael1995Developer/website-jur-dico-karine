@@ -25,6 +25,11 @@ import type {
 import type { LegalActionDTO, LegalActionListResult } from "./types";
 import { toStageDTO } from "./stage-repository";
 import { TERMINAL_ACTION_STAGE_KEYS } from "./constants";
+import { listActivePipelines } from "./pipeline-repository";
+import {
+  findStageInPipeline,
+  resolvePipelineIdForNewAction,
+} from "./pipelines";
 
 const PAGE_SIZE = 20;
 const KANBAN_LIMIT = 500;
@@ -43,7 +48,11 @@ const actionInclude = {
   client: { select: { name: true, company: true } },
   process: { select: { processNumber: true } },
   responsible: { select: { name: true } },
-  stage: true,
+  stage: {
+    include: {
+      pipeline: { select: { id: true, key: true, name: true, area: true } },
+    },
+  },
   // Lista operacional: item removido (remoção lógica) fica só no histórico.
   checklist: {
     where: ACTIVE_CHECKLIST_ITEM,
@@ -78,6 +87,8 @@ function toDTO(action: ActionWithRelations): LegalActionDTO {
     description: action.description,
     notes: action.notes,
     stage: toStageDTO(action.stage),
+    // `?.`: registros montados à mão (testes) podem vir sem o pipeline.
+    pipeline: action.stage.pipeline ?? null,
     checklist: action.checklist.map((item) => ({
       id: item.id,
       title: item.title,
@@ -115,11 +126,15 @@ function buildWhere(filters: LegalActionFilters): Prisma.LegalActionWhereInput {
   if (filters.dueFrom || filters.dueTo) {
     where.dueDate = dateOnlyRange(filters.dueFrom, filters.dueTo);
   }
+  const stage: Prisma.LegalActionStageWhereInput = {};
   if (filters.overdue) {
     // Mesma regra do `isLate`: dia civil do prazo antes de hoje em SP.
     where.dueDate = { lt: startOfDateOnlyDay(saoPauloDateKey()) };
-    where.stage = { key: { notIn: TERMINAL_STAGE_KEYS } };
+    stage.key = { notIn: TERMINAL_STAGE_KEYS };
   }
+  if (filters.pipelineId) stage.pipelineId = filters.pipelineId;
+  if (filters.area) stage.pipeline = { area: filters.area };
+  if (Object.keys(stage).length) where.stage = stage;
   if (filters.q) {
     const processNumber = filters.q.replace(/\D/g, "");
     where.OR = [
@@ -141,7 +156,7 @@ export async function listLegalActions(
 ): Promise<LegalActionListResult> {
   const where = { ...buildWhere(filters), ...scopeWhere };
   const pageSize = filters.view === "kanban" ? KANBAN_LIMIT : PAGE_SIZE;
-  const [total, actions, stages] = await Promise.all([
+  const [total, actions, stages, pipelines] = await Promise.all([
     prisma.legalAction.count({ where }),
     prisma.legalAction.findMany({
       where,
@@ -151,13 +166,18 @@ export async function listLegalActions(
       take: pageSize,
     }),
     prisma.legalActionStage.findMany({
-      where: { active: true },
+      where: {
+        active: true,
+        ...(filters.pipelineId ? { pipelineId: filters.pipelineId } : {}),
+      },
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     }),
+    listActivePipelines(),
   ]);
   return {
     actions: actions.map(toDTO),
     stages: stages.map((stage) => toStageDTO(stage)),
+    pipelines,
     total,
     page: filters.page,
     pageSize,
@@ -251,6 +271,8 @@ export interface LegalActionInternalOptions {
   tenantId?: string | null;
   /** Etapa inicial por key (padrão: NOVA). */
   stageKey?: string;
+  /** Pipeline fixo pela key (ex.: tarefas do workflow ficam no GERAL). */
+  pipelineKey?: string;
 }
 
 export async function getLegalAction(
@@ -293,11 +315,31 @@ export async function createLegalAction(
   internal: LegalActionInternalOptions = {},
 ): Promise<LegalActionDTO> {
   let stageId = input.stageId;
+  if (stageId && input.pipelineId) {
+    const chosen = await db.legalActionStage.findUnique({
+      where: { id: stageId },
+      select: { pipelineId: true },
+    });
+    if (chosen && chosen.pipelineId !== input.pipelineId) {
+      throw new LegalActionError("A etapa escolhida não é deste pipeline");
+    }
+  }
   if (!stageId) {
+    // Pipeline: o pedido > o fixo do chamador (workflow) > área do processo
+    // / tipo da ação > Geral. A etapa inicial é a key reservada no pipeline.
+    const pipelineId =
+      input.pipelineId ??
+      (internal.pipelineKey
+        ? (
+            await db.legalActionPipeline.findUnique({
+              where: { key: internal.pipelineKey },
+              select: { id: true },
+            })
+          )?.id
+        : undefined) ??
+      (await resolvePipelineIdForNewAction(db, input));
     stageId = (
-      await db.legalActionStage.findFirst({
-        where: { key: internal.stageKey ?? "NOVA" },
-      })
+      await findStageInPipeline(db, pipelineId, internal.stageKey ?? "NOVA")
     )?.id;
   }
   if (!stageId)
@@ -475,6 +517,17 @@ export async function moveLegalAction(
     );
   }
   await assertRelations(db, existing.clientId, existing.processId, stageId);
+  if (existing.stageId !== stageId) {
+    const pair = await db.legalActionStage.findMany({
+      where: { id: { in: [existing.stageId, stageId] } },
+      select: { id: true, pipelineId: true },
+    });
+    if (new Set(pair.map((stage) => stage.pipelineId)).size > 1) {
+      throw new LegalActionError(
+        'A etapa é de outro pipeline. Use "Mudar de pipeline".',
+      );
+    }
+  }
   if (isWorkflowTask(existing) && existing.stageId !== stageId) {
     // Entre etapas não terminais pode; entrar ou sair de CONCLUIDA/CANCELADA,
     // só pelo caso (conclusão da tarefa / COMPLETE_TASK).
@@ -512,6 +565,117 @@ export async function moveLegalAction(
       );
     });
   }
+  const result = await getLegalAction(id, db);
+  if (!result) throw new LegalActionError("Ação não encontrada", 404);
+  return result;
+}
+
+/**
+ * Muda a ação de pipeline (fluxo). A etapa de destino é a de MESMA key no
+ * pipeline novo; sem equivalente, `stageId` é obrigatório (409 com a lista
+ * de etapas do destino). Tarefa do workflow não muda de pipeline — vive no
+ * Geral e só o caso a move.
+ */
+export async function changeLegalActionPipeline(
+  id: number,
+  input: { pipelineId: number; stageId?: number; fromStageId?: number },
+  actorId: number | null,
+  db: DbClient = prisma,
+): Promise<LegalActionDTO> {
+  const existing = await db.legalAction.findUnique({
+    where: { id },
+    include: { stage: { select: { id: true, key: true, pipelineId: true } } },
+  });
+  if (!existing) throw new LegalActionError("Ação não encontrada", 404);
+  if (isWorkflowTask(existing)) {
+    throw workflowTaskManaged(id, "o pipeline é definido pelo caso");
+  }
+  if (
+    input.fromStageId !== undefined &&
+    existing.stageId !== input.fromStageId
+  ) {
+    throw new LegalActionError(
+      "Esta ação foi movida por outra pessoa enquanto a tela estava aberta.",
+      409,
+    );
+  }
+  if (existing.stage.pipelineId === input.pipelineId) {
+    throw new LegalActionError("A ação já está neste pipeline");
+  }
+  const pipeline = await db.legalActionPipeline.findUnique({
+    where: { id: input.pipelineId },
+    select: { active: true },
+  });
+  if (!pipeline?.active) {
+    throw new LegalActionError("Pipeline não encontrado ou arquivado", 404);
+  }
+  let targetId: number | undefined;
+  if (input.stageId) {
+    const chosen = await db.legalActionStage.findFirst({
+      where: { id: input.stageId, pipelineId: input.pipelineId, active: true },
+      select: { id: true },
+    });
+    if (!chosen) throw new LegalActionError("Etapa de destino inválida");
+    targetId = chosen.id;
+  } else {
+    targetId = (
+      await findStageInPipeline(db, input.pipelineId, existing.stage.key)
+    )?.id;
+  }
+  if (!targetId) {
+    const stages = await db.legalActionStage.findMany({
+      where: { pipelineId: input.pipelineId, active: true },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    });
+    throw Object.assign(
+      new LegalActionError(
+        "A etapa atual não existe no pipeline escolhido. Escolha a etapa de destino.",
+        409,
+      ),
+      {
+        payload: {
+          needsStage: true,
+          stages: stages.map((stage) => toStageDTO(stage)),
+        },
+      },
+    );
+  }
+  const stageId = targetId;
+  await runInTransaction(db, async (tx) => {
+    const moved = await tx.legalAction.updateMany({
+      where: { id, stageId: existing.stageId },
+      data: { stageId },
+    });
+    if (moved.count === 0) {
+      throw new LegalActionError(
+        "Esta ação foi movida por outra pessoa. Recarregue e tente de novo.",
+        409,
+      );
+    }
+    await tx.legalActionStageHistory.create({
+      data: {
+        actionId: id,
+        fromStageId: existing.stageId,
+        toStageId: stageId,
+        changedById: actorId,
+      },
+    });
+    await recordAudit(
+      {
+        actorId,
+        action: "CHANGE_PIPELINE",
+        entityType: "LegalAction",
+        entityId: id,
+        changes: {
+          fromPipelineId: existing.stage.pipelineId,
+          toPipelineId: input.pipelineId,
+          fromStageId: existing.stageId,
+          toStageId: stageId,
+        },
+      },
+      tx,
+    );
+  });
   const result = await getLegalAction(id, db);
   if (!result) throw new LegalActionError("Ação não encontrada", 404);
   return result;

@@ -34,9 +34,24 @@ export async function createSigningOffice(
   const client = await db.client.create({
     data: { name: `Cliente ${suffix}`, tenantId: tenant.id },
   });
+  // Etapas são por pipeline (keys reservadas repetem em cada um): cada
+  // escritório de teste tem o seu, para não colidir com o Geral.
+  const pipeline = await db.legalActionPipeline.create({
+    data: {
+      key: `T_${suffix}`.toUpperCase().replace(/[^A-Z0-9_]/g, "_"),
+      name: `Pipeline ${suffix}`,
+      kind: "GERAL",
+    },
+  });
   const stage = (key: string, name: string, sortOrder: number) =>
     db.legalActionStage.create({
-      data: { tenantId: tenant.id, key, name, sortOrder },
+      data: {
+        tenantId: tenant.id,
+        key,
+        name,
+        sortOrder,
+        pipelineId: pipeline.id,
+      },
     });
   const stages =
     options.stages === false

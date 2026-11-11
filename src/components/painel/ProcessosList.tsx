@@ -24,6 +24,11 @@ import {
 } from "@/lib/processos/types";
 import { Button } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/Select";
+import { useSystemOptions } from "@/hooks/useSystemOptions";
+import {
+  readPreferredArea,
+  savePreferredArea,
+} from "@/lib/acoes/pipeline-preference";
 import { downloadExport } from "@/components/painel/dados/download-export";
 import { BrDateInput } from "@/components/ui/BrDateInput";
 
@@ -31,6 +36,14 @@ export default function ProcessosList() {
   const [data, setData] = useState<ProcessListResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [area, setArea] = useState("");
+  // Áreas configuráveis (Configurações), com as internas como fallback.
+  const areaOptions = useSystemOptions(
+    "area",
+    PROCESS_AREAS.map((value) => ({
+      value,
+      label: AREA_LABELS[value] ?? value,
+    })),
+  );
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
   const [createdFrom, setCreatedFrom] = useState("");
@@ -56,11 +69,10 @@ export default function ProcessosList() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const initialArea = params.get("area");
+    // ?area da URL tem prioridade; senão, a área lembrada no painel.
+    const initialArea = params.get("area") ?? readPreferredArea();
     const initialStatus = params.get("status");
-    if (initialArea && PROCESS_AREAS.some((item) => item === initialArea)) {
-      setArea(initialArea);
-    }
+    if (initialArea) setArea(initialArea);
     if (
       initialStatus &&
       PROCESS_STATUSES.some((item) => item === initialStatus)
@@ -133,12 +145,13 @@ export default function ProcessosList() {
           value={area}
           onChange={(e) => {
             setArea(e.target.value);
+            if (e.target.value) savePreferredArea(e.target.value);
             setPage(1);
           }}
         >
-          {PROCESS_AREAS.map((a) => (
-            <option key={a} value={a}>
-              {AREA_LABELS[a]}
+          {areaOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
             </option>
           ))}
         </FilterSelect>

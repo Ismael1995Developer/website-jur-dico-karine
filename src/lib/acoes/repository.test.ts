@@ -12,7 +12,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 function makeDb() {
   return {
     client: { findUnique: vi.fn().mockResolvedValue({ id: 5 }) },
-    process: { findFirst: vi.fn().mockResolvedValue({ id: 8 }) },
+    process: {
+      findFirst: vi.fn().mockResolvedValue({ id: 8 }),
+      findUnique: vi.fn().mockResolvedValue({ area: "trabalhista" }),
+    },
+    // Pipeline: sem padrão de área no mock ⇒ Geral (id 1).
+    legalActionPipeline: {
+      findUnique: vi.fn().mockResolvedValue({ id: 1 }),
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     legalActionStage: {
       findFirst: vi.fn().mockResolvedValue({ id: 1 }),
       findMany: vi.fn().mockResolvedValue([]),
@@ -397,7 +406,12 @@ describe("tarefa do workflow — guardas do CRUD/Kanban genérico", () => {
     ]);
     await moveLegalAction(42, 2, 9);
     expect(db.legalAction.update).toHaveBeenCalledTimes(1);
-    expect(db.legalActionStage.findMany).not.toHaveBeenCalled();
+    // Só a guarda "mesmo pipeline" — a trava de terminal é de tarefa.
+    expect(db.legalActionStage.findMany).toHaveBeenCalledTimes(1);
+    expect(db.legalActionStage.findMany).toHaveBeenCalledWith({
+      where: { id: { in: [1, 2] } },
+      select: { id: true, pipelineId: true },
+    });
     await deleteLegalAction(42, 9);
     expect(db.legalAction.delete).toHaveBeenCalledWith({ where: { id: 42 } });
   });
@@ -416,9 +430,12 @@ describe("tarefa do workflow — guardas do CRUD/Kanban genérico", () => {
       undefined,
       { workflowInstanceId: 77, stageKey: "NOVA" },
     );
-    expect(db.legalActionStage.findFirst).toHaveBeenCalledWith({
-      where: { key: "NOVA" },
-    });
+    // Etapa pela key DENTRO do pipeline (Geral, id 1, no mock).
+    expect(db.legalActionStage.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { pipelineId: 1, key: "NOVA", active: true },
+      }),
+    );
     const [{ data }] = db.legalAction.create.mock.calls[0];
     expect(data).toMatchObject({ workflowInstanceId: 77, createdById: null });
     expect(data.checklist.create).toEqual([

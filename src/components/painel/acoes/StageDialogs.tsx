@@ -165,7 +165,13 @@ export function StageFormDialog({
           body: JSON.stringify(
             editing
               ? { name: trimmed, color }
-              : { name: trimmed, color, position: Number(position) },
+              : {
+                  name: trimmed,
+                  color,
+                  position: Number(position),
+                  // Etapa nova entra no pipeline do quadro aberto.
+                  pipelineId: stages[0]?.pipelineId,
+                },
           ),
         },
       );
@@ -311,7 +317,10 @@ export function DeleteStageDialog({
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/painel/acoes/etapas?withCounts=1", { cache: "no-store" })
+    fetch(
+      `/api/painel/acoes/etapas?withCounts=1&pipelineId=${stage.pipelineId}`,
+      { cache: "no-store" },
+    )
       .then((response) => (response.ok ? response.json() : null))
       .then((result) => {
         if (cancelled) return;
@@ -331,7 +340,7 @@ export function DeleteStageDialog({
     return () => {
       cancelled = true;
     };
-  }, [stage.id]);
+  }, [stage.id, stage.pipelineId]);
 
   const needsTarget = (count ?? 0) > 0;
 

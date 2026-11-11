@@ -6,6 +6,20 @@ import { Flame, Search, Bot, ChevronLeft, ChevronRight } from "lucide-react";
 import { FilterSelect } from "@/components/ui/Select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { formatDateTimeBR } from "@/lib/datas";
+import {
+  readPreferredArea,
+  savePreferredArea,
+} from "@/lib/acoes/pipeline-preference";
+
+/** Áreas do seletor (mesmo slug de Ações/Processos). */
+const CRM_AREAS: Array<[string, string]> = [
+  ["trabalhista", "Trabalhista"],
+  ["previdenciario", "Previdenciário"],
+  ["familia", "Família"],
+  ["civil", "Cível"],
+  ["criminal", "Criminal"],
+  ["empresarial", "Empresarial"],
+];
 
 interface LeadRow {
   id: number;
@@ -61,6 +75,7 @@ export default function CrmList() {
   const [q, setQ] = useState("");
   const [includeBots, setIncludeBots] = useState(false);
   const [page, setPage] = useState(1);
+  const [area, setArea] = useState("");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -72,6 +87,9 @@ export default function CrmList() {
     if (Object.hasOwn(STATUS_LABEL, initialStatus ?? "")) {
       setStatus(initialStatus!);
     }
+    // Área lembrada entre Ações, Processos e CRM (?area na URL tem prioridade).
+    const initialArea = params.get("area") ?? readPreferredArea() ?? "";
+    if (CRM_AREAS.some(([slug]) => slug === initialArea)) setArea(initialArea);
   }, []);
 
   const load = useCallback(async () => {
@@ -80,6 +98,7 @@ export default function CrmList() {
       const params = new URLSearchParams();
       if (temperature) params.set("temperature", temperature);
       if (status) params.set("status", status);
+      if (area) params.set("areaSlug", area);
       if (q.trim()) params.set("q", q.trim());
       if (includeBots) params.set("includeBots", "true");
       params.set("page", String(page));
@@ -89,7 +108,7 @@ export default function CrmList() {
     } finally {
       setLoading(false);
     }
-  }, [temperature, status, q, includeBots, page]);
+  }, [temperature, status, area, q, includeBots, page]);
 
   // Debounce de busca + recarregamento ao mudar filtros.
   useEffect(() => {
@@ -135,6 +154,23 @@ export default function CrmList() {
             { value: "cold", label: "Frios", count: data?.stats.cold },
           ]}
         />
+
+        <FilterSelect
+          aria-label="Área do lead"
+          placeholder="Todas as áreas"
+          value={area}
+          onChange={(e) => {
+            setArea(e.target.value);
+            if (e.target.value) savePreferredArea(e.target.value);
+            setPage(1);
+          }}
+        >
+          {CRM_AREAS.map(([slug, label]) => (
+            <option key={slug} value={slug}>
+              {label}
+            </option>
+          ))}
+        </FilterSelect>
 
         <FilterSelect
           aria-label="Status do lead"

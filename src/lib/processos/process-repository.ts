@@ -702,16 +702,24 @@ export async function protocolProcess(
       if (!target.contractId) return;
       const legalAction = await tx.legalAction.findUnique({
         where: { contractId: target.contractId },
-        select: { id: true, stageId: true },
+        select: {
+          id: true,
+          stageId: true,
+          stage: { select: { pipelineId: true } },
+        },
       });
       if (!legalAction) return;
 
-      // Etapa do tenant DO PROCESSO — nunca a de outro escritório (o
-      // catálogo de etapas é por tenant desde a Fase 1.1).
+      // "Protocolada" do MESMO pipeline da ação (nunca troca de pipeline) e
+      // do tenant do processo — nunca a de outro escritório.
       const stage = await tx.legalActionStage.findFirst({
-        where: target.tenantId
-          ? { key: "PROTOCOLADA", tenantId: target.tenantId }
-          : { key: "PROTOCOLADA" },
+        where: {
+          key: "PROTOCOLADA",
+          pipelineId: legalAction.stage.pipelineId,
+          ...(target.tenantId
+            ? { OR: [{ tenantId: target.tenantId }, { tenantId: null }] }
+            : {}),
+        },
         select: { id: true },
       });
       if (!stage) return;

@@ -69,7 +69,12 @@ async function seed(tx: Tx) {
   const client = await tx.client.create({ data: { name: `Cliente ${tag}` } });
   const stage = (key: string, sortOrder: number) =>
     tx.legalActionStage.create({
-      data: { key: `${key}_${tag}`, name: key, sortOrder },
+      data: {
+        key: `${key}_${tag}`,
+        name: key,
+        sortOrder,
+        pipeline: { connect: { key: "GERAL" } },
+      },
     });
   const analise = await stage("ANALISE", 900);
   const audiencia = await stage("AUDIENCIA", 901);
@@ -337,7 +342,12 @@ describe.skipIf(!isLocalDb)("sync SIJ (PostgreSQL)", () => {
           where: { actionId: s.action.id },
         });
         const other = await tx.legalActionStage.create({
-          data: { key: `OUTRA_${s.tag}`, name: "Outra", sortOrder: 902 },
+          data: {
+            key: `OUTRA_${s.tag}`,
+            name: "Outra",
+            sortOrder: 902,
+            pipeline: { connect: { key: "GERAL" } },
+          },
         });
         await tx.legalAction.update({
           where: { id: s.action.id },

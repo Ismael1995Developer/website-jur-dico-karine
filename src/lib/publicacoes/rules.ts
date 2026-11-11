@@ -91,39 +91,60 @@ export async function createSuggestionsForPublication(
   const targetKey = rules[publication.category];
   if (!targetKey || TERMINAL.includes(targetKey)) return 0;
 
-  const target = await db.legalActionStage.findFirst({
-    where: { key: targetKey, active: true },
-    select: { id: true },
-  });
-  if (!target) return 0;
-
   const actions = await db.legalAction.findMany({
     where: {
       processId: publication.processId,
-      stageId: { not: target.id },
       stage: { key: { notIn: [...TERMINAL] } },
     },
-    select: { id: true, stageId: true },
+    select: {
+      id: true,
+      stageId: true,
+      stage: { select: { pipelineId: true } },
+    },
   });
   if (!actions.length) return 0;
 
+  // A etapa de destino é a de MESMA key no pipeline de CADA ação — nunca uma
+  // etapa de outro fluxo. Pipeline sem essa etapa: sem sugestão.
+  const targets = await db.legalActionStage.findMany({
+    where: {
+      key: targetKey,
+      active: true,
+      pipelineId: { in: [...new Set(actions.map((a) => a.stage.pipelineId))] },
+    },
+    select: { id: true, pipelineId: true },
+  });
+  const targetOf = new Map(targets.map((t) => [t.pipelineId, t.id]));
+  const candidates = actions
+    .map((action) => ({
+      action,
+      toStageId: targetOf.get(action.stage.pipelineId),
+    }))
+    .filter(
+      (item): item is { action: (typeof actions)[number]; toStageId: number } =>
+        item.toStageId !== undefined && item.toStageId !== item.action.stageId,
+    );
+  if (!candidates.length) return 0;
+
   const alreadyPending = await db.publicationSuggestion.findMany({
     where: {
-      actionId: { in: actions.map((action) => action.id) },
-      toStageId: target.id,
+      actionId: { in: candidates.map((item) => item.action.id) },
+      toStageId: { in: candidates.map((item) => item.toStageId) },
       status: "PENDENTE",
     },
-    select: { actionId: true },
+    select: { actionId: true, toStageId: true },
   });
-  const skip = new Set(alreadyPending.map((row) => row.actionId));
+  const skip = new Set(
+    alreadyPending.map((row) => `${row.actionId}:${row.toStageId}`),
+  );
 
-  const data = actions
-    .filter((action) => !skip.has(action.id))
-    .map((action) => ({
+  const data = candidates
+    .filter((item) => !skip.has(`${item.action.id}:${item.toStageId}`))
+    .map((item) => ({
       publicationId: publication.id,
-      actionId: action.id,
-      fromStageId: action.stageId,
-      toStageId: target.id,
+      actionId: item.action.id,
+      fromStageId: item.action.stageId,
+      toStageId: item.toStageId,
       ruleKey: publication.category,
     }));
   if (!data.length) return 0;

@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import WhatsAppSettings from "@/components/painel/WhatsAppSettings";
 import SijSettingsCard from "@/components/painel/publicacoes/SijSettingsCard";
+import PipelineSettings from "@/components/painel/acoes/PipelineSettings";
 import { type OptionDTO, type OptionKind } from "@/lib/config/options";
 import type { LegalActionStageDTO } from "@/lib/acoes/types";
 import type { TagDTO } from "@/lib/tags/types";
@@ -37,6 +38,7 @@ type SectionId =
   | OptionKind
   | "tags"
   | "stages"
+  | "pipelines"
   | "djen"
   | "sij"
   | "google"
@@ -101,6 +103,15 @@ const TILES: {
     icon: Columns3,
     tone: "bg-indigo-50 text-indigo-600",
     section: "stages",
+  },
+  {
+    id: "pipelines",
+    label: "Fluxos por área",
+    description:
+      "Pipelines do Kanban por área do Direito e distribuição das ações existentes.",
+    icon: Columns3,
+    tone: "bg-violet-50 text-violet-700",
+    section: "pipelines",
   },
   {
     id: "financial_category",
@@ -246,6 +257,8 @@ function SectionBody({ id }: { id: SectionId }) {
       return <TagSettings />;
     case "stages":
       return <ActionStageSettings />;
+    case "pipelines":
+      return <PipelineSettings />;
     case "djen":
       return <DjenCard />;
     case "sij":
@@ -390,6 +403,22 @@ function TagSettings() {
 
 function ActionStageSettings() {
   const [stages, setStages] = useState<LegalActionStageDTO[] | null>(null);
+  // Etapas são por pipeline (fluxo): a tela edita as do fluxo escolhido.
+  const [pipelines, setPipelines] = useState<
+    { id: number; key: string; name: string }[]
+  >([]);
+  const [pipelineId, setPipelineId] = useState("");
+  useEffect(() => {
+    fetch("/api/painel/acoes/pipelines")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result) => {
+        const list = result?.pipelines ?? [];
+        setPipelines(list);
+        const general = list.find((p: { key: string }) => p.key === "GERAL");
+        setPipelineId(String((general ?? list[0])?.id ?? ""));
+      })
+      .catch(() => {});
+  }, []);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   // A API recusa, por exemplo, desativar etapa com ações (sumiriam do
@@ -402,11 +431,12 @@ function ActionStageSettings() {
   }
 
   const load = useCallback(() => {
-    fetch("/api/painel/acoes/etapas")
+    if (!pipelineId) return;
+    fetch(`/api/painel/acoes/etapas?pipelineId=${pipelineId}`)
       .then((response) => (response.ok ? response.json() : null))
       .then((result) => setStages(result?.stages ?? []))
       .catch(() => setStages([]));
-  }, []);
+  }, [pipelineId]);
 
   useEffect(() => load(), [load]);
 
@@ -424,6 +454,7 @@ function ActionStageSettings() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        pipelineId: Number(pipelineId),
         name: label,
         key,
         color: "gray",
@@ -451,6 +482,23 @@ function ActionStageSettings() {
 
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-4">
+      <label className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
+        Fluxo
+        <select
+          value={pipelineId}
+          onChange={(event) => {
+            setStages(null);
+            setPipelineId(event.target.value);
+          }}
+          className="rounded-lg border border-gray-200 px-2 py-1.5 text-sm"
+        >
+          {pipelines.map((pipeline) => (
+            <option key={pipeline.id} value={pipeline.id}>
+              {pipeline.name}
+            </option>
+          ))}
+        </select>
+      </label>
       {stages === null ? (
         <div className="flex items-center gap-2 py-4 text-sm text-gray-400">
           <Loader2 className="h-4 w-4 animate-spin" /> Carregando…

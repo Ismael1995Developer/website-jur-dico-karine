@@ -11,6 +11,7 @@ import type {
   LegalActionStageUpdateInput,
 } from "./validation";
 import type { LegalActionStageDTO } from "./types";
+import { getGeneralPipelineId } from "./pipelines";
 
 /**
  * Gestão das etapas (colunas) do Kanban de ações. Etapa nunca é apagada do
@@ -18,6 +19,10 @@ import type { LegalActionStageDTO } from "./types";
  * movimentação referencia a etapa com `onDelete: Restrict`. Toda ação da
  * etapa precisa ser transferida antes — uma etapa inativa some do quadro e
  * levaria as ações junto, sem aviso.
+ *
+ * Pipelines: toda operação vale DENTRO de um pipeline (nome único, key única,
+ * ordem e transferência por pipeline). Sem `pipelineId` explícito, o Geral —
+ * compatível com os chamadores de antes dos pipelines.
  */
 
 /** Erro de domínio com status HTTP — `handleApiError` repassa `status` e
@@ -54,7 +59,7 @@ export function canManageActionStages(user: {
 export function normalizeStageName(name: string): string {
   return name
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
@@ -63,7 +68,7 @@ export function normalizeStageName(name: string): string {
 export function stageKeyFromName(name: string): string {
   const key = name
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "")
@@ -82,6 +87,8 @@ export function toStageDTO(
     color: stage.color,
     sortOrder: stage.sortOrder,
     active: stage.active,
+    pipelineId: stage.pipelineId,
+    isClosing: stage.isClosing,
     protected: isProtectedStageKey(stage.key),
     ...(actionCount === undefined ? {} : { actionCount }),
   };
@@ -93,14 +100,16 @@ const ACTIVE_ORDER = [
 ] satisfies Prisma.LegalActionStageOrderByWithRelationInput[];
 
 export async function listLegalActionStages(
-  options: { withCounts?: boolean } = {},
+  options: { withCounts?: boolean; pipelineId?: number } = {},
 ): Promise<LegalActionStageDTO[]> {
+  const where = options.pipelineId ? { pipelineId: options.pipelineId } : {};
   if (!options.withCounts) {
     return (
-      await prisma.legalActionStage.findMany({ orderBy: ACTIVE_ORDER })
+      await prisma.legalActionStage.findMany({ where, orderBy: ACTIVE_ORDER })
     ).map((stage) => toStageDTO(stage));
   }
   const stages = await prisma.legalActionStage.findMany({
+    where,
     orderBy: ACTIVE_ORDER,
     include: { _count: { select: { actions: true } } },
   });
@@ -111,12 +120,17 @@ export async function listLegalActionStages(
 
 async function assertUniqueName(
   db: Prisma.TransactionClient,
+  pipelineId: number,
   name: string,
   exceptId?: number,
 ) {
   const wanted = normalizeStageName(name);
   const active = await db.legalActionStage.findMany({
-    where: { active: true, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    where: {
+      pipelineId,
+      active: true,
+      ...(exceptId ? { id: { not: exceptId } } : {}),
+    },
     select: { name: true },
   });
   if (active.some((stage) => normalizeStageName(stage.name) === wanted)) {
@@ -126,12 +140,13 @@ async function assertUniqueName(
 
 async function uniqueKey(
   db: Prisma.TransactionClient,
+  pipelineId: number,
   base: string,
 ): Promise<string> {
   const taken = new Set(
     (
       await db.legalActionStage.findMany({
-        where: { key: { startsWith: base } },
+        where: { pipelineId, key: { startsWith: base } },
         select: { key: true },
       })
     ).map((stage) => stage.key),
@@ -159,10 +174,22 @@ export async function createLegalActionStage(
   db: DbClient = prisma,
 ): Promise<LegalActionStageDTO> {
   return runInTransaction(db, async (tx) => {
-    await assertUniqueName(tx, input.name);
-    const key = await uniqueKey(tx, input.key ?? stageKeyFromName(input.name));
+    const pipelineId = input.pipelineId ?? (await getGeneralPipelineId(tx));
+    const pipeline = await tx.legalActionPipeline.findUnique({
+      where: { id: pipelineId },
+      select: { active: true },
+    });
+    if (!pipeline?.active) {
+      throw new ActionStageError("Pipeline não encontrado ou arquivado", 404);
+    }
+    await assertUniqueName(tx, pipelineId, input.name);
+    const key = await uniqueKey(
+      tx,
+      pipelineId,
+      input.key ?? stageKeyFromName(input.name),
+    );
     const active = await tx.legalActionStage.findMany({
-      where: { active: true },
+      where: { pipelineId, active: true },
       orderBy: ACTIVE_ORDER,
       select: { id: true, sortOrder: true },
     });
@@ -177,6 +204,8 @@ export async function createLegalActionStage(
         key,
         color: input.color,
         sortOrder: sortOrder ?? 0,
+        pipelineId,
+        isClosing: input.isClosing ?? false,
       },
     });
     if (input.position !== undefined) {
@@ -190,7 +219,7 @@ export async function createLegalActionStage(
         action: "CREATE",
         entityType: "LegalActionStage",
         entityId: stage.id,
-        changes: { name: input.name, key, color: input.color },
+        changes: { name: input.name, key, color: input.color, pipelineId },
       },
       tx,
     );
@@ -210,7 +239,9 @@ export async function updateLegalActionStage(
   return runInTransaction(db, async (tx) => {
     const existing = await tx.legalActionStage.findUnique({ where: { id } });
     if (!existing) throw new ActionStageError("Etapa não encontrada", 404);
-    if (input.name !== undefined) await assertUniqueName(tx, input.name, id);
+    if (input.name !== undefined) {
+      await assertUniqueName(tx, existing.pipelineId, input.name, id);
+    }
     if (input.active === false && existing.active) {
       // Desativar = tirar do quadro. Mesmas travas da exclusão — sem isso a
       // tela de Configurações escondia as ações da etapa em silêncio.
@@ -230,7 +261,7 @@ export async function updateLegalActionStage(
       }
     }
     if (input.active === true && !existing.active && input.name === undefined) {
-      await assertUniqueName(tx, existing.name, id);
+      await assertUniqueName(tx, existing.pipelineId, existing.name, id);
     }
     const stage = await tx.legalActionStage.update({
       where: { id },
@@ -259,10 +290,20 @@ export async function reorderLegalActionStages(
   stageIds: number[],
   actorId: number,
   db: DbClient = prisma,
+  pipelineIdInput?: number,
 ): Promise<LegalActionStageDTO[]> {
   return runInTransaction(db, async (tx) => {
+    const pipelineId =
+      pipelineIdInput ??
+      (
+        await tx.legalActionStage.findUnique({
+          where: { id: stageIds[0] },
+          select: { pipelineId: true },
+        })
+      )?.pipelineId;
+    if (!pipelineId) throw new ActionStageError("Etapa não encontrada", 404);
     const active = await tx.legalActionStage.findMany({
-      where: { active: true },
+      where: { pipelineId, active: true },
       select: { id: true },
     });
     const current = new Set(active.map((stage) => stage.id));
@@ -282,13 +323,13 @@ export async function reorderLegalActionStages(
         action: "REORDER",
         entityType: "LegalActionStage",
         entityId: "ordem",
-        changes: { stageIds },
+        changes: { stageIds, pipelineId },
       },
       tx,
     );
     return (
       await tx.legalActionStage.findMany({
-        where: { active: true },
+        where: { pipelineId, active: true },
         orderBy: ACTIVE_ORDER,
       })
     ).map((stage) => toStageDTO(stage));
@@ -342,6 +383,11 @@ export async function deleteLegalActionStage(
         where: { id: transferToStageId, active: true },
       });
       if (!target) throw new ActionStageError("Etapa de destino inválida");
+      if (target.pipelineId !== stage.pipelineId) {
+        throw new ActionStageError(
+          "Transfira as ações para uma etapa do mesmo pipeline.",
+        );
+      }
       if (TERMINAL_KEYS.includes(target.key)) {
         throw new ActionStageError(
           "Não é possível transferir para uma etapa de encerramento. Escolha uma etapa em andamento.",
