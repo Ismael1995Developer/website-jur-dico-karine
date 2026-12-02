@@ -8,6 +8,7 @@ import { User, MessageCircle } from "lucide-react";
 import MobileHeader from "./MobileHeader";
 import MobileMenu from "./MobileMenu";
 import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
+import { LEGISPRO_LOGIN_URL } from "@/config/lawyer";
 
 const MeidasSecurity = dynamic(() => import("./MeidasSecurity"), {
   ssr: false,
@@ -175,14 +176,14 @@ export default function Header() {
           {/* CTA Buttons and Icons */}
           <div className="hidden md:flex items-center space-x-4">
             {/* Login Icon */}
-            <Link
-              href="/painel/login"
+            <a
+              href={LEGISPRO_LOGIN_URL}
               className="text-gray-700 hover:text-primary-dark transition-colors duration-200 p-2 rounded-lg hover:bg-gray-100 min-h-[44px] min-w-[44px] flex items-center justify-center"
               title="Sistema"
               aria-label="Sistema"
             >
               <User className="h-5 w-5" />
-            </Link>
+            </a>
 
             {/* Message Icon */}
             <Link
