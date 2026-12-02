@@ -3,6 +3,10 @@
 // que foi desativado). Todos os botões "Agendar" apontam para cá.
 export const APPOINTMENT_LINK = "/agendamento";
 
+/** Login do escritório no LegisPro. Agendamento e contato continuam no site. */
+export const LEGISPRO_LOGIN_URL =
+  "https://legispro.leadforgedigital.com.br/painel/login";
+
 export const LAWYER_CONFIG = {
   // Dados pessoais
   name: "Dra. Karine Paulino",
