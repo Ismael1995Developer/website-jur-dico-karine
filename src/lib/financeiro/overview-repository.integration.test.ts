@@ -11,21 +11,17 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", async () => {
-  const { PrismaClient } = await import("@prisma/client");
+  const { createPrismaClient } = await import("../prisma-client");
   return {
-    prisma: new PrismaClient({
-      datasources: {
-        db: {
-          url:
-            process.env.WORKFLOW_DB_TEST_URL ||
-            "postgresql://ninguem@127.0.0.1:1/sem_banco_test",
-        },
-      },
-    }),
+    prisma: createPrismaClient(
+      process.env.WORKFLOW_DB_TEST_URL ||
+        "postgresql://ninguem@127.0.0.1:1/sem_banco_test",
+    ),
   };
 });
 
 import { PrismaClient } from "@prisma/client";
+import { pgAdapter } from "@/lib/prisma-client";
 import { computeExecutiveFinance } from "@/lib/dashboard/executive-repository";
 import { resolveDashboardPeriod } from "@/lib/dashboard/period";
 import {
@@ -870,7 +866,7 @@ describe.skipIf(!isLocalDb)(
     it("30. número de consultas constante: não cresce com parceiros/categorias/lançamentos", async () => {
       let queries = 0;
       const counting = new PrismaClient({
-        datasources: { db: { url: dbUrl } },
+        adapter: pgAdapter(dbUrl),
         log: [{ emit: "event", level: "query" }],
       });
       counting.$on("query", () => {

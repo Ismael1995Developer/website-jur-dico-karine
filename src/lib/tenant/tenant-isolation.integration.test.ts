@@ -14,7 +14,7 @@
  * migração (exige "legispro" ou "paralelo" no nome da URL).
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../prisma-client";
 
 const dbUrl = process.env.DATABASE_URL ?? "";
 const isParaleloDb = /legispro|paralelo/i.test(dbUrl);
@@ -22,7 +22,7 @@ const isParaleloDb = /legispro|paralelo/i.test(dbUrl);
 describe.skipIf(!isParaleloDb)(
   "Fase 1.1 — isolamento multi-tenant (banco paralelo)",
   () => {
-    const prisma = new PrismaClient();
+    const prisma = createPrismaClient();
 
     const TENANT_B_ID = "test-tenant-b-isolamento";
     const KARINE_TENANT_ID = "karine";

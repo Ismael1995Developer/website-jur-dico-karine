@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { isUniqueViolationOn } from "@/lib/prisma-errors";
 import {
   dateKeyInSaoPaulo,
   saoPauloDateRange,
@@ -611,14 +612,7 @@ async function assertRelations(
 }
 
 function isAgreementNumberCollision(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === "P2002" &&
-    Array.isArray((error.meta as { target?: unknown })?.target) &&
-    ((error.meta as { target?: string[] }).target ?? []).includes(
-      "agreementNumber",
-    )
-  );
+  return isUniqueViolationOn(error, "agreementNumber");
 }
 
 /** Cria o registro do acordo com número único gerado no backend, com retry

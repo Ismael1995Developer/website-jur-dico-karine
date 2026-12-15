@@ -18,7 +18,9 @@
  * Idempotente: rodar de novo não duplica nada nem sobrescreve tenantId já
  * preenchido. NUNCA mexe em usuário/senha. Tudo numa transação.
  */
-import { Prisma, type PrismaClient } from "@prisma/client";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { PrismaClient } from "@prisma/client";
 
 // Trava de ambiente (agora compartilhada com a publicação de workflow).
 export {
@@ -32,15 +34,22 @@ export const LOCAL_KARINE_TENANT = {
   name: "Karine Paulino Advocacia",
 } as const;
 
+/** Models com `tenantId String?` num texto de schema Prisma. */
+export function modelsWithOptionalTenantId(schema: string): string[] {
+  const models: string[] = [];
+  for (const match of schema.matchAll(/^model\s+(\w+)\s*\{([\s\S]*?)^\}/gm)) {
+    if (/^\s*tenantId\s+String\?(\s|$)/m.test(match[2])) models.push(match[1]);
+  }
+  return models;
+}
+
 /** Models legados com `tenantId` opcional — derivado do schema (hoje os
- * mesmos 25 do backfill da Fase 1.1), para a lista nunca ficar defasada. */
-export const LEGACY_TENANT_MODELS: string[] = Prisma.dmmf.datamodel.models
-  .filter((model) =>
-    model.fields.some(
-      (field) => field.name === "tenantId" && !field.isRequired,
-    ),
-  )
-  .map((model) => model.name);
+ * mesmos 25 do backfill da Fase 1.1), para a lista nunca ficar defasada.
+ * Lido do schema.prisma: desde o Prisma 7 o DMMF de runtime não traz mais
+ * `isRequired`, e o filtro antigo passava a incluir todo model com tenantId. */
+export const LEGACY_TENANT_MODELS: string[] = modelsWithOptionalTenantId(
+  readFileSync(join(__dirname, "schema.prisma"), "utf8"),
+);
 
 /** Quem o login aceita (src/app/api/auth/login/route.ts). */
 const PANEL_USER_STATUSES = ["ACTIVE", "INVITED"];

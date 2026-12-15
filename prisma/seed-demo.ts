@@ -13,13 +13,13 @@
  * Idempotência: só roda se o banco estiver vazio de Clientes (evita
  * duplicar dados em execuções repetidas sem reset).
  */
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../src/lib/prisma-client";
 import {
   createAgreement,
   updateAgreementInstallment,
 } from "../src/lib/acordos/repository";
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 function daysAgo(days: number): Date {
   const date = new Date();

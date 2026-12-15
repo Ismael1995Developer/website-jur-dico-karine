@@ -30,17 +30,12 @@ const isDisposableLocalDb =
 // Todo código de produção usa o `prisma` global — aqui, o banco descartável
 // (ou um endereço inalcançável quando o teste é pulado).
 vi.mock("@/lib/prisma", async () => {
-  const { PrismaClient } = await import("@prisma/client");
+  const { createPrismaClient } = await import("../prisma-client");
   return {
-    prisma: new PrismaClient({
-      datasources: {
-        db: {
-          url:
-            process.env.AI_KEYS_TEST_URL ||
-            "postgresql://ninguem@127.0.0.1:1/sem_banco_test",
-        },
-      },
-    }),
+    prisma: createPrismaClient(
+      process.env.AI_KEYS_TEST_URL ||
+        "postgresql://ninguem@127.0.0.1:1/sem_banco_test",
+    ),
   };
 });
 

@@ -22,7 +22,7 @@
  *
  * Executado por: `npm run db:seed-master`.
  */
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../src/lib/prisma-client";
 import { hashPassword } from "../src/lib/auth";
 import { ADMIN_ROLE_NAME, seedRbac } from "./seed-rbac-core";
 
@@ -59,7 +59,7 @@ function assertLocalDatabase(): void {
 async function main(): Promise<void> {
   assertLocalDatabase();
 
-  const prisma = new PrismaClient();
+  const prisma = createPrismaClient();
   try {
     const name = process.env.LOCAL_MASTER_NAME || "Master (Local)";
     const email = (process.env.LOCAL_MASTER_EMAIL || "").trim().toLowerCase();

@@ -18,7 +18,7 @@ import type {
   WorkflowDefinition,
   WorkflowInstance,
 } from "@prisma/client";
-import { PrismaClient as Client } from "@prisma/client";
+import { createPrismaClient } from "../../prisma-client";
 import { computeDefinitionChecksum } from "../definition/versioning";
 import { workflowKeys } from "../engine/keys";
 import type { WorkflowSignalInput } from "../engine/signals";
@@ -40,7 +40,7 @@ export const isLocalDb = /@(localhost|127\.0\.0\.1)[:/]/.test(dbUrl);
 export const DB_TEST_OPTIONS = { timeout: 60_000 };
 
 export function createTestPrisma(): PrismaClient {
-  return new Client({ datasources: { db: { url: dbUrl } } });
+  return createPrismaClient(dbUrl);
 }
 
 class Rollback extends Error {

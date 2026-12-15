@@ -10,7 +10,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  // URL em prisma.config.ts (Prisma 7).
 }
 
 /// Escritório/departamento jurídico contratante do LegisPro (Fase 1.1 —

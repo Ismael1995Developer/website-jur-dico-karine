@@ -4,9 +4,9 @@
  * ao banco de produção). Só roda se DATABASE_URL apontar para o paralelo
  * (mesma trava de segurança do backfill).
  */
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 async function main() {
   const dbUrl = process.env.DATABASE_URL ?? "";
