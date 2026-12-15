@@ -21,8 +21,16 @@
  */
 const path = require("path");
 const { PrismaClient } = require("@prisma/client");
+const { PrismaPg } = require("@prisma/adapter-pg");
 
-const prisma = new PrismaClient();
+// Prisma 7: conexão pelo driver adapter do pg (mesma configuração de
+// src/lib/prisma-client.ts; este script é CommonJS e não importa o TS).
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({
+    connectionString: process.env.DATABASE_URL,
+    connectionTimeoutMillis: 5000,
+  }),
+});
 
 function openSqlite(file) {
   let Database;

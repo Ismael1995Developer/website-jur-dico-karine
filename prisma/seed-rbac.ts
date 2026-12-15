@@ -24,10 +24,10 @@
  * Executado por: `npm run db:seed-rbac`. Rodar uma vez após a migration
  * `add_rbac_roles_departments` — inclusive em staging/produção.
  */
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../src/lib/prisma-client";
 import { seedRbac } from "./seed-rbac-core";
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 seedRbac(prisma)
   .then(() => prisma.$disconnect())

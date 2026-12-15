@@ -9,7 +9,7 @@
  *     npx vitest run src/lib/tenant/mt2-cross-tenant.integration.test.ts
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../prisma-client";
 import {
   getEntry,
   updateEntry,
@@ -37,7 +37,7 @@ const isParaleloDb = /legispro|paralelo/i.test(dbUrl);
 describe.skipIf(!isParaleloDb)(
   "Fase 1.2 — anti-IDOR onda MT-2 (banco paralelo)",
   () => {
-    const prisma = new PrismaClient();
+    const prisma = createPrismaClient();
 
     const KARINE_TENANT_ID = "karine";
     const TENANT_B_ID = "test-tenant-b-mt2";

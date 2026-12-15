@@ -20,11 +20,9 @@ const isDisposableLocalDb =
 
 // O helper usa o `prisma` global — aqui apontado para o banco descartável.
 vi.mock("@/lib/prisma", async () => {
-  const { PrismaClient } = await import("@prisma/client");
+  const { createPrismaClient } = await import("../prisma-client");
   return {
-    prisma: new PrismaClient({
-      datasources: { db: { url: process.env.LOCAL_TENANT_TEST_URL } },
-    }),
+    prisma: createPrismaClient(process.env.LOCAL_TENANT_TEST_URL),
   };
 });
 vi.mock("@/lib/auth", () => {

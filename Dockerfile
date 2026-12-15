@@ -85,6 +85,9 @@ COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
 # Só o que o runtime usa: schema + migrations (migrate deploy) e os JSON lidos
 # pelo init-db. Seeds .ts, data-fixes e utilitários de dev ficam de fora
 # (SEC-03: a imagem não leva scripts que não precisa).
+# Prisma 7: a URL do banco e o caminho do schema/migrations vêm do
+# prisma.config.ts (não há mais `url` no schema); sem ele o migrate deploy falha.
+COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder --chown=nextjs:nodejs /app/prisma/schema.prisma ./prisma/schema.prisma
 COPY --from=builder --chown=nextjs:nodejs /app/prisma/migrations ./prisma/migrations
 COPY --from=builder --chown=nextjs:nodejs /app/prisma/seed-posts.json /app/prisma/seed-document-templates.json /app/prisma/seed-system-options.json ./prisma/

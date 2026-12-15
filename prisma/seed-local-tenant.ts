@@ -7,7 +7,7 @@
  * `npm run dev:setup`) ou `make seed-local-tenant`. Recusa rodar fora do
  * banco local de desenvolvimento ANTES de abrir qualquer conexão.
  */
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../src/lib/prisma-client";
 import {
   assertLocalDevDatabaseUrl,
   ensureLocalKarineTenant,
@@ -16,7 +16,7 @@ import {
 async function main(): Promise<void> {
   // Valida e conecta na MESMA URL — nunca em outra lida depois.
   const url = assertLocalDevDatabaseUrl();
-  const prisma = new PrismaClient({ datasources: { db: { url } } });
+  const prisma = createPrismaClient(url);
   try {
     const report = await ensureLocalKarineTenant(prisma);
     console.log(`✅ Tenant legado local pronto: ${report.tenantId}`);

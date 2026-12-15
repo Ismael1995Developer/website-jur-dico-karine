@@ -8,9 +8,10 @@
  * - `--tenant=<id>` restringe ao tenant (recomendado).
  */
 
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { createPrismaClient } from "../../../src/lib/prisma-client";
 
-export const prisma = new PrismaClient();
+export const prisma = createPrismaClient();
 
 export interface ScriptArgs {
   apply: boolean;

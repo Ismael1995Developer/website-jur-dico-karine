@@ -33,6 +33,10 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
+      # Prisma 7 não gera mais o client no install do @prisma/client.
+      - name: Gerar Prisma Client
+        run: npx prisma generate
+
       - name: Verificar formatação (Prettier)
         run: npm run format:check
 
@@ -102,6 +106,10 @@ jobs:
 
       - name: Instalar dependências
         run: npm ci
+
+      # Prisma 7 não gera mais o client no install do @prisma/client.
+      - name: Gerar Prisma Client
+        run: npx prisma generate
 
       - name: Aplicar migrations no banco de teste
         run: npx prisma migrate deploy

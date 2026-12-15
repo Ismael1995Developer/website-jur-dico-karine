@@ -6,13 +6,13 @@
  *
  * Executado por: `npm run db:seed` ou automaticamente em `prisma db seed`.
  */
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../src/lib/prisma-client";
 import bcrypt from "bcryptjs";
 import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 function estimateReadTime(markdown: string): string {
   const words = markdown.trim().split(/\s+/).filter(Boolean).length;

@@ -25,17 +25,12 @@ import {
 // aponta para o MESMO banco descartável dos testes — nunca para o DATABASE_URL
 // do .env (karine_dev). Sem WORKFLOW_DB_TEST_URL, uma porta sem servidor.
 vi.mock("@/lib/prisma", async () => {
-  const { PrismaClient } = await import("@prisma/client");
+  const { createPrismaClient } = await import("../prisma-client");
   return {
-    prisma: new PrismaClient({
-      datasources: {
-        db: {
-          url:
-            process.env.WORKFLOW_DB_TEST_URL ||
-            "postgresql://ninguem@127.0.0.1:1/sem_banco_test",
-        },
-      },
-    }),
+    prisma: createPrismaClient(
+      process.env.WORKFLOW_DB_TEST_URL ||
+        "postgresql://ninguem@127.0.0.1:1/sem_banco_test",
+    ),
   };
 });
 
