@@ -13,7 +13,7 @@
  * de novo com o mesmo código devolve ALREADY_PUBLISHED; código diferente para
  * a mesma versão é conflito (exit 1), nunca sobrescrita.
  */
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../src/lib/prisma-client";
 import {
   publishTrabalhistaBundle,
   runPublishCli,
@@ -28,7 +28,7 @@ void runPublishCli({
     assertLocalDevDatabaseUrl(env, "workflow-publish"),
   // Conecta na MESMA URL validada — nunca em outra lida depois.
   connect: (url) => {
-    const prisma = new PrismaClient({ datasources: { db: { url } } });
+    const prisma = createPrismaClient(url);
     return { db: prisma, disconnect: () => prisma.$disconnect() };
   },
   publish: publishTrabalhistaBundle,

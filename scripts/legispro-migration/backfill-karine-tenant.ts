@@ -15,9 +15,9 @@
  *     npx tsx scripts/legispro-migration/backfill-karine-tenant.ts
  */
 
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 const KARINE_TENANT_ID = "karine";
 const KARINE_TENANT_SLUG = "karine";

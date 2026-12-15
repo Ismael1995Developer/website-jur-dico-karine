@@ -5,6 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
+import { pgAdapter } from "../prisma-client";
 import { inventariar } from "./datas-inventario";
 
 const URL_TESTE = process.env.INVENTARIO_TEST_URL ?? "";
@@ -24,7 +25,7 @@ const DEPOIS = new Date("2026-10-05T12:00:00.000Z");
 describe.skipIf(!habilitado)("inventariar (banco de teste)", () => {
   const queries: string[] = [];
   const client = new PrismaClient({
-    datasourceUrl: URL_TESTE || undefined,
+    adapter: pgAdapter(URL_TESTE || undefined),
     log: [{ emit: "event", level: "query" }],
   });
   client.$on("query", (e) => queries.push(e.query));

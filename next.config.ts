@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
 
   // (gera .next/standalone)
   output: "standalone",
+  // exceljs fica fora do bundle do webpack: o unzipper corrigido (>= 0.12.5,
+  // forçado em `overrides`) tem um require opcional de @aws-sdk/client-s3
+  // que só roda ao abrir zip direto do S3 — caminho que o sistema não usa.
+  serverExternalPackages: ["exceljs"],
 
   // Evita o Next escolher o root errado quando há múltiplos lockfiles
   outputFileTracingRoot: path.join(__dirname),

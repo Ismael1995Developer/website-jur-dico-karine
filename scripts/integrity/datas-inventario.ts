@@ -25,7 +25,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 import {
   classificarAudiencia,
   classificarPrazo,
@@ -92,7 +92,7 @@ async function main(): Promise<void> {
         `Confirme o alvo: --confirm-db=${banco} (recusado para evitar rodar no banco errado).`,
       );
     }
-    const client = new PrismaClient({ datasourceUrl: url });
+    const client = createPrismaClient(url);
     try {
       itens = await inventariar(client, {
         agora,

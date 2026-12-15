@@ -10,7 +10,7 @@
  *     npx vitest run src/lib/tenant/financial-reports-cross-tenant.integration.test.ts
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../prisma-client";
 import { computeDashboardFinance } from "@/lib/dashboard/repository";
 import { dashboardPeriods } from "@/lib/dashboard/date";
 import {
@@ -25,7 +25,7 @@ const isParaleloDb = /legispro|paralelo/i.test(dbUrl);
 describe.skipIf(!isParaleloDb)(
   "Fase 1.2C — relatórios financeiros tenant-safe (banco paralelo)",
   () => {
-    const prisma = new PrismaClient();
+    const prisma = createPrismaClient();
 
     const TENANT_A_ID = "test-tenant-a-fin";
     const TENANT_B_ID = "test-tenant-b-fin";

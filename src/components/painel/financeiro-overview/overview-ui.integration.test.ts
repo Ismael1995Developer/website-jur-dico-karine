@@ -12,17 +12,12 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/prisma", async () => {
-  const { PrismaClient } = await import("@prisma/client");
+  const { createPrismaClient } = await import("../../../lib/prisma-client");
   return {
-    prisma: new PrismaClient({
-      datasources: {
-        db: {
-          url:
-            process.env.WORKFLOW_DB_TEST_URL ||
-            "postgresql://ninguem@127.0.0.1:1/sem_banco_test",
-        },
-      },
-    }),
+    prisma: createPrismaClient(
+      process.env.WORKFLOW_DB_TEST_URL ||
+        "postgresql://ninguem@127.0.0.1:1/sem_banco_test",
+    ),
   };
 });
 

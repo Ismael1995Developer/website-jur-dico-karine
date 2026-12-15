@@ -14,7 +14,8 @@
  * caso de sucesso.
  */
 import { afterAll, describe, expect, it } from "vitest";
-import { PrismaClient, type Prisma } from "@prisma/client";
+import { type Prisma } from "@prisma/client";
+import { createPrismaClient } from "../prisma-client";
 
 const dbUrl = process.env.WORKFLOW_DB_TEST_URL ?? "";
 const isLocalDb = /@(localhost|127\.0\.0\.1)[:/]/.test(dbUrl);
@@ -30,7 +31,7 @@ type Tx = Prisma.TransactionClient;
 describe.skipIf(!isLocalDb)(
   "Workflow Rodada 1 — models novos no PostgreSQL",
   () => {
-    const prisma = new PrismaClient({ datasources: { db: { url: dbUrl } } });
+    const prisma = createPrismaClient(dbUrl);
     afterAll(() => prisma.$disconnect());
 
     /** Roda `fn` e desfaz tudo no fim. */

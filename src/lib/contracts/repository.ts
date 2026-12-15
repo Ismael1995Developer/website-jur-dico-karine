@@ -18,6 +18,7 @@
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { isUniqueViolationOn } from "@/lib/prisma-errors";
 import { recordAudit } from "@/lib/audit";
 import { runInTransaction, type DbClient } from "@/lib/db-transaction";
 import { parseBrazilDate } from "@/lib/acordos/status";
@@ -115,9 +116,7 @@ export interface ContractWithPreProcess {
 }
 
 const isRequestKeyConflict = (error: unknown) =>
-  error instanceof Prisma.PrismaClientKnownRequestError &&
-  error.code === "P2002" &&
-  JSON.stringify(error.meta?.target ?? "").includes("requestKey");
+  isUniqueViolationOn(error, "requestKey");
 
 /**
  * NÚCLEO da assinatura — Contract + pré-processo (status pre_protocolo,
