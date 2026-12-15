@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 export default defineConfig({
   // JSX automático, como no Next: componentes sem `import React` também
   // podem ser renderizados nos testes de marcação (renderToStaticMarkup).
-  esbuild: { jsx: "automatic" },
+  // (Vite 8 transforma com oxc; o tsconfig do Next usa jsx "preserve".)
+  oxc: { jsx: { runtime: "automatic" } },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
