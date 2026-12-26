@@ -14,7 +14,7 @@ const FUNDOS = {
 } as const;
 
 /**
- * Resumo das avaliações públicas no Google: nota, total e link para o perfil.
+ * Resumo das avaliações públicas no Google: nota média e link para o perfil.
  * Usado na Home e em /quem-somos.
  *
  * Sem textos de depoimentos, nomes de clientes ou resultados de casos
@@ -25,7 +25,7 @@ export default function AvaliacoesGoogleSection({
   location = "google_reviews",
   fundo = "cinza",
 }: AvaliacoesGoogleProps) {
-  const { nota, total, perfilUrl } = AVALIACOES_GOOGLE;
+  const { nota, perfilUrl } = AVALIACOES_GOOGLE;
   const notaTexto = formatarNota(nota);
 
   return (
@@ -57,7 +57,7 @@ export default function AvaliacoesGoogleSection({
             <span className="sr-only">de 5</span>
           </p>
           <p className="mt-2 text-gray-700">
-            {total} avaliações de clientes no Perfil da Empresa no Google
+            Nota média no Perfil da Empresa no Google
           </p>
 
           <a

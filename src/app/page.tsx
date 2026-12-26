@@ -5,7 +5,6 @@ import WebPageSchema from "@/components/structured-data/WebPageSchema";
 import ServicesSection from "@/components/sections/ServicesSection";
 import ComoFunciona from "@/components/sections/ComoFunciona";
 import AboutSection from "@/components/sections/AboutSection";
-import AvaliacoesGoogle from "@/components/sections/AvaliacoesGoogle";
 import ArtigosRecentes from "@/components/sections/ArtigosRecentes";
 import FAQ from "@/components/FAQ";
 import CTASection from "@/components/sections/CTASection";
@@ -100,19 +99,18 @@ export default function Home() {
       <StructuredData type="person" data={{}} />
       <StructuredData type="faq" data={{ faqs: homeFAQs }} />
 
-      {/* Home em 7 blocos, na ordem em que o visitante decide (mobile =
+      {/* Home em 6 blocos, na ordem em que o visitante decide (mobile =
           80% do tráfego): quem é e como falar → o que faz → como funciona →
-          quem atende → o que dizem no Google → conteúdo → dúvidas + contato.
+          quem atende → conteúdo → dúvidas + contato.
           Todos são componentes de servidor, sem animação de entrada. */}
       <Hero />
       <ServicesSection />
       <ComoFunciona mostrarCidades />
       <AboutSection />
-      <AvaliacoesGoogle location="home_google_reviews" fundo="cinza" />
       <ArtigosRecentes
         titulo="Conteúdo informativo"
         descricao="Artigos recentes do blog para entender seus direitos."
-        fundo="branco"
+        fundo="cinza"
       />
       <FAQ faqs={homeFAQs} />
       <CTASection />

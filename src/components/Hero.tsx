@@ -18,7 +18,7 @@ import { BotaoAgendar, BotaoWhatsApp } from "@/components/ui/BotoesContato";
  * sombra preta em `.text-white`.
  */
 export default function Hero() {
-  const { nota, total, perfilUrl } = AVALIACOES_GOOGLE;
+  const { nota, perfilUrl } = AVALIACOES_GOOGLE;
 
   return (
     <section
@@ -59,8 +59,7 @@ export default function Hero() {
               aria-hidden="true"
             />
             <span>
-              <strong>{formatarNota(nota)}</strong> · {total} avaliações no
-              Google
+              <strong>{formatarNota(nota)}</strong> no Google
             </span>
             <span className="sr-only">(abre em nova aba)</span>
           </a>
