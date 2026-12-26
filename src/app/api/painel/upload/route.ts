@@ -4,21 +4,12 @@ import path from "path";
 import crypto from "crypto";
 import { requireStaff } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
+import { detectImageExt, uploadDir } from "@/lib/uploads";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
-const ALLOWED = new Map<string, string>([
-  ["image/jpeg", "jpg"],
-  ["image/png", "png"],
-  ["image/webp", "webp"],
-  ["image/gif", "gif"],
-  ["image/avif", "avif"],
-]);
-
-// Diretório de uploads (volume em produção). Relativo ao cwd do processo.
-const UPLOAD_DIR = process.env.BLOG_UPLOAD_DIR || "public/uploads";
 
 /**
  * Rodada RBAC AÇÃO+ESCOPO — upload de imagem genérico, usado antes de saber
@@ -46,13 +37,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const ext = ALLOWED.get(file.type);
-    if (!ext) {
-      return NextResponse.json(
-        { error: "Formato inválido. Use JPG, PNG, WEBP, AVIF ou GIF." },
-        { status: 400 },
-      );
-    }
     if (file.size > MAX_BYTES) {
       return NextResponse.json(
         { error: "Imagem muito grande (máximo 5 MB)." },
@@ -60,16 +44,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Formato pelo conteúdo, não pelo tipo informado pelo navegador: a rota
+    // que serve /uploads só entrega o que passa nesta mesma verificação.
     const bytes = Buffer.from(await file.arrayBuffer());
+    const ext = detectImageExt(bytes);
+    if (!ext) {
+      return NextResponse.json(
+        { error: "Formato inválido. Use JPG, PNG, WEBP, AVIF ou GIF." },
+        { status: 400 },
+      );
+    }
     const fileName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
 
-    const absDir = path.isAbsolute(UPLOAD_DIR)
-      ? UPLOAD_DIR
-      : path.join(process.cwd(), UPLOAD_DIR);
+    const absDir = uploadDir();
     await fs.mkdir(absDir, { recursive: true });
     await fs.writeFile(path.join(absDir, fileName), bytes);
 
-    // URL pública servida a partir de /uploads
+    // URL pública servida por /api/uploads/[filename] (rewrite de /uploads)
     return NextResponse.json({ url: `/uploads/${fileName}` }, { status: 201 });
   } catch (error) {
     return handleApiError(error);
