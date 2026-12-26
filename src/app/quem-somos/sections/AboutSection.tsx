@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ANO_FUNDACAO,
+  ANO_INICIO_ADVOCACIA,
+  ESCRITORIO_ABERTURA,
   FORMACAO,
   FORMACAO_POS_TEXTO,
   OAB,
@@ -18,9 +19,10 @@ export default function AboutSection() {
               Dra. Karine Paulino
             </h2>
             <p className="text-lg text-gray-800 mb-6">
-              Advogada ({OAB}) com escritório em Caxias do Sul desde{" "}
-              {ANO_FUNDACAO}, a Dra. Karine Paulino atua em Direito do Trabalho,
-              Cível e Previdenciário. Graduada em {FORMACAO.graduacao} pela{" "}
+              Advogada ({OAB}) desde {ANO_INICIO_ADVOCACIA}, com escritório em
+              Caxias do Sul desde {ESCRITORIO_ABERTURA.texto}, a Dra. Karine
+              Paulino atua em Direito do Trabalho, Cível e Previdenciário.
+              Graduada em {FORMACAO.graduacao} pela{" "}
               {FORMACAO.instituicaoGraduacao}. {FORMACAO_POS_TEXTO}.
             </p>
             <p className="text-lg text-gray-600 mb-6">
@@ -35,11 +37,9 @@ export default function AboutSection() {
             <div className="grid grid-cols-2 gap-6 mb-8">
               <div className="text-center">
                 <div className="text-3xl font-bold text-primary mb-2">
-                  {ANO_FUNDACAO}
+                  {ANO_INICIO_ADVOCACIA}
                 </div>
-                <div className="text-sm text-gray-600">
-                  Escritório em Caxias do Sul
-                </div>
+                <div className="text-sm text-gray-600">Início na advocacia</div>
               </div>
               <div className="text-center">
                 <div className="text-3xl font-bold text-primary mb-2">5</div>

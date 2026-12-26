@@ -109,8 +109,14 @@ export const FOTO_KARINE_SOBRE = {
   height: 1280,
 } as const;
 
-/** Ano de início do escritório (texto "desde 2022"). */
-export const ANO_FUNDACAO = 2022;
+/** Ano em que a Dra. Karine começou na advocacia (texto "advogada desde 2022"). */
+export const ANO_INICIO_ADVOCACIA = 2022;
+
+/** Abertura do escritório em Caxias do Sul (março de 2024). */
+export const ESCRITORIO_ABERTURA = {
+  iso: "2024-03",
+  texto: "março de 2024",
+} as const;
 
 export const absoluteUrl = (path: string) => `${SITE_URL}${path}`;
 

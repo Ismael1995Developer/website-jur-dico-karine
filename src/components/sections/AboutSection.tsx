@@ -2,7 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import {
-  ANO_FUNDACAO,
+  ANO_INICIO_ADVOCACIA,
+  ESCRITORIO_ABERTURA,
   FORMACAO,
   FORMACAO_POS_TEXTO,
   FOTO_KARINE_SOBRE,
@@ -39,15 +40,16 @@ export default function AboutSection() {
             Sobre a Dra. Karine Paulino
           </h2>
           <p className="mt-4 leading-relaxed text-gray-700 sm:text-lg">
-            Advogada inscrita na {OAB}, com atuação principal em Direito do
+            Advogada inscrita na {OAB}, na advocacia desde{" "}
+            {ANO_INICIO_ADVOCACIA}, com atuação principal em Direito do
             Trabalho. Graduada em {FORMACAO.graduacao} pela{" "}
             {FORMACAO.instituicaoGraduacao}. {FORMACAO_POS_TEXTO}.
           </p>
           <p className="mt-4 leading-relaxed text-gray-700 sm:text-lg">
             Atua em reclamações trabalhistas, defesas e acordos, e orienta
             trabalhadores e empresas de forma preventiva. O escritório, em
-            Caxias do Sul desde {ANO_FUNDACAO}, também atende questões de
-            Família, Previdenciário, Cível e Penal.
+            Caxias do Sul desde {ESCRITORIO_ABERTURA.texto}, também atende
+            questões de Família, Previdenciário, Cível e Penal.
           </p>
 
           <dl className="mt-6 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">

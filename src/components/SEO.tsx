@@ -17,7 +17,7 @@ interface SEOProps {
 
 export function generateSEOMetadata({
   title = "Dra. Karine Paulino - Advogada",
-  description = `Advogada em Direito do Trabalho com ${calculateExperience("2021-09-01")}+ anos de experiência. Atendimento personalizado e soluções jurídicas eficazes.`,
+  description = `Advogada em Direito do Trabalho com ${calculateExperience()}+ anos de experiência. Escritório em Caxias do Sul, com atendimento presencial e online.`,
   keywords = [],
   canonical,
   ogImage = "/images/social-share-1200x630.webp",
@@ -157,7 +157,7 @@ export function generateStructuredData({
     "@type": "Person",
     name: "Dra. Karine Paulino",
     jobTitle: "Advogada",
-    description: `Advogada em Direito do Trabalho com ${calculateExperience("2021-09-01")}+ anos de experiência`,
+    description: `Advogada em Direito do Trabalho com ${calculateExperience()}+ anos de experiência`,
     url: env.SITE_URL,
     sameAs: [
       "https://www.linkedin.com/in/karine-paulino",
