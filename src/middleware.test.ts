@@ -9,6 +9,16 @@ import { middleware } from "./middleware";
 const forwarded = (res: Response, name: string) =>
   res.headers.get(`x-middleware-request-${name}`);
 
+describe("middleware — cache de /uploads", () => {
+  it("deixa o Cache-Control para a rota (o 404 não pode ficar em cache)", () => {
+    const res = middleware(
+      new NextRequest("https://exemplo.test/uploads/capa.png"),
+    );
+    expect(res.headers.get("Cache-Control")).toBeNull();
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  });
+});
+
 describe("middleware — método e caminho para o log de acesso", () => {
   it("/api/painel: grava método e caminho, sem a query", () => {
     const res = middleware(

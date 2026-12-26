@@ -117,7 +117,7 @@ logs
 *.db
 
 # Uploads
-uploads/
+/public/uploads/
 temp/
 
 # Arquivos privados da importação/exportação em massa (Configurações) — têm

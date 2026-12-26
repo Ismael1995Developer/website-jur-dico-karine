@@ -69,6 +69,22 @@ const nextConfig: NextConfig = {
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
   },
 
+  // Imagens enviadas pelo painel: o standalone só indexa `public/` no boot,
+  // então /uploads é lido do disco pela rota. Em `beforeFiles` a rota atende
+  // todos os uploads, inclusive os que já existiam na inicialização.
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/uploads/:filename",
+          destination: "/api/uploads/:filename",
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
+
   // Redirects
   async redirects() {
     return [

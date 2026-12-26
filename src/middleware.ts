@@ -33,6 +33,12 @@ export function middleware(request: NextRequest) {
   // Cache headers otimizados por tipo de conteúdo
   const { pathname } = request.nextUrl;
 
+  // Uploads: a rota define o próprio cache (imagem = 1 ano, 404 = no-store).
+  // Um Cache-Control posto aqui venceria o dela e deixaria o 404 em cache.
+  if (pathname.startsWith("/uploads/")) {
+    return response;
+  }
+
   // Painel, login e APIs: nunca em cache compartilhado e nunca indexados
   // (o cabeçalho vale também para quem ignora o robots.txt).
   if (
