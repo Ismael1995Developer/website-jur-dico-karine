@@ -23,7 +23,10 @@ export const OAB = "OAB/RS 137.760";
 export const FORMACAO = {
   graduacao: "Direito",
   instituicaoGraduacao: "Faculdade da Serra Gaúcha (FSG)",
-  posGraduacoes: ["Direito e Processo do Trabalho", "Acidente do Trabalho e Doenças Ocupacionais"],
+  posGraduacoes: [
+    "Direito e Processo do Trabalho",
+    "Acidente do Trabalho e Doenças Ocupacionais",
+  ],
 } as const;
 
 /** Ex.: "Pós-graduada em Direito e Processo do Trabalho e em Acidente do Trabalho e Doenças Ocupacionais". */
