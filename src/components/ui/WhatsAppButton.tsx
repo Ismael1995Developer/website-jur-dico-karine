@@ -1,6 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import {
+  ROTULO_WHATSAPP,
+  WHATSAPP_NUMERO,
+  WHATSAPP_MENSAGEM_PADRAO,
+} from "@/config/cta";
 import { cn } from "@/lib/utils";
 import { useBehaviorTracking } from "@/components/BehaviorIntelligenceProvider";
 import { usePathname } from "next/navigation";
@@ -13,16 +17,19 @@ interface WhatsAppButtonProps {
   variant?: "primary" | "secondary" | "outline";
   size?: "sm" | "md" | "lg";
   onClick?: () => void;
+  /** Vira o `location` do evento `whatsapp_click` no GA4. */
+  trackingContext?: string;
 }
 
 export default function WhatsAppButton({
-  phoneNumber = "5554992143922",
-  message = "Olá! Gostaria de agendar uma consulta.",
+  phoneNumber = WHATSAPP_NUMERO,
+  message = WHATSAPP_MENSAGEM_PADRAO,
   className,
-  children = "Falar no WhatsApp",
+  children = ROTULO_WHATSAPP,
   variant = "primary",
   size = "lg",
   onClick,
+  trackingContext,
 }: WhatsAppButtonProps) {
   const { trackWhatsApp } = useBehaviorTracking();
   const pathname = usePathname();
@@ -74,14 +81,15 @@ export default function WhatsAppButton({
   }
 
   return (
-    <Link
+    <a
       href={whatsappUrl}
       target="_blank"
       rel="noopener noreferrer"
       className={buttonClasses}
       onClick={handleClick}
+      data-track-location={trackingContext}
     >
       {children}
-    </Link>
+    </a>
   );
 }

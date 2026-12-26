@@ -1,196 +1,92 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useCookieConsent } from "@/hooks/useCookieConsent";
 import { usePathname } from "next/navigation";
+import { useCookieConsent } from "@/hooks/useCookieConsent";
 import { env } from "@/config/env";
+import { iniciarRastreioDeCliques, isRotaInterna } from "@/lib/analytics";
 
 /**
- * Componente Google Analytics - Gerencia consentimento e tracking
- * Carrega o script do Google Analytics apenas após consentimento para melhor performance
+ * Google Analytics 4 do site público.
+ *
+ * - Consent Mode v2: o padrão "denied" é declarado no <head> (layout.tsx),
+ *   antes de qualquer tag. Aqui só fazemos o `update` conforme o aceite.
+ * - O gtag.js só é baixado depois do aceite de cookies de analytics
+ *   (modo básico: nenhum dado vai ao Google antes do consentimento).
+ * - Rotas internas (painel, login, APIs) nunca carregam o script nem
+ *   enviam page_view ou eventos.
+ * - `send_page_view: false`: o page_view é enviado só aqui, uma vez por
+ *   rota, para não contar em dobro com o automático do `config`.
  */
 export default function GoogleAnalytics() {
   const { preferences, hasConsent, isLoading } = useCookieConsent();
   const pathname = usePathname();
-  const previousPathRef = useRef<string>("");
-  const initialPageViewSent = useRef(false);
-  const scriptLoadedRef = useRef(false);
+  const scriptCarregado = useRef(false);
+  const ultimoPageView = useRef<string | null>(null);
 
-  // Carregar script do Google Analytics apenas após consentimento
-  useEffect(() => {
-    if (
-      isLoading ||
-      !hasConsent ||
-      !preferences?.analytics ||
-      scriptLoadedRef.current ||
-      typeof window === "undefined"
-    )
-      return;
+  const analyticsPermitido = !isLoading && hasConsent && preferences.analytics;
+  const rotaInterna = isRotaInterna(pathname);
 
-    // Verificar se o script já foi carregado
-    if (document.querySelector(`script[src*="googletagmanager.com/gtag/js"]`)) {
-      scriptLoadedRef.current = true;
-      return;
-    }
-
-    // Carregar script dinamicamente após consentimento
-    const script = document.createElement("script");
-    script.async = true;
-    script.src = `https://www.googletagmanager.com/gtag/js?id=${env.GA_ID}`;
-    script.onload = () => {
-      if (typeof window.gtag === "function") {
-        window.gtag("js", new Date());
-        window.gtag("config", env.GA_ID);
-        // Segunda propriedade GA4 (rastreamento em paralelo). Os eventos
-        // page_view sem `send_to` são enviados a TODAS as propriedades
-        // configuradas, então ambas recebem os dados.
-        if (env.GA_ID_2) window.gtag("config", env.GA_ID_2);
-        scriptLoadedRef.current = true;
-      }
-    };
-    document.head.appendChild(script);
-
-    // Cleanup
-    return () => {
-      // Não remover o script após carregado para evitar recarregamento
-    };
-  }, [hasConsent, preferences?.analytics, isLoading]);
-
-  // Atualizar consentimento e enviar pageview inicial quando houver consentimento
+  // Consent Mode: refletir o aceite (ou a revogação) do visitante.
   useEffect(() => {
     if (isLoading || !hasConsent || typeof window.gtag !== "function") return;
-
-    // Atualizar consentimento baseado nas preferências
     window.gtag("consent", "update", {
       analytics_storage: preferences.analytics ? "granted" : "denied",
       ad_storage: preferences.marketing ? "granted" : "denied",
+      ad_user_data: preferences.marketing ? "granted" : "denied",
+      ad_personalization: preferences.marketing ? "granted" : "denied",
       functionality_storage: preferences.functional ? "granted" : "denied",
       personalization_storage: preferences.marketing ? "granted" : "denied",
     });
+  }, [preferences, hasConsent, isLoading]);
 
-    // Enviar pageview inicial apenas uma vez se consentimento foi dado
-    if (preferences.analytics && !initialPageViewSent.current && pathname) {
-      initialPageViewSent.current = true;
-
-      // Usar RAF duplo ao invés de requestIdleCallback para evitar timeout violations
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (typeof window.gtag === "function") {
-            window.gtag("event", "page_view", {
-              page_path: pathname,
-              page_title: document.title,
-            });
-          }
-        });
-      });
-    }
-  }, [preferences, hasConsent, isLoading, pathname]);
-
-  // Tracking de navegação SPA (Single Page Application)
-  // Rastrear mudanças de rota no Next.js
+  // Carregar o gtag.js uma única vez, só no site público e com aceite.
   useEffect(() => {
-    if (
-      !hasConsent ||
-      isLoading ||
-      typeof window.gtag !== "function" ||
-      !preferences.analytics ||
-      pathname === previousPathRef.current
-    ) {
-      previousPathRef.current = pathname;
-      return;
+    if (!analyticsPermitido || rotaInterna || scriptCarregado.current) return;
+    if (typeof window.gtag !== "function") return;
+
+    scriptCarregado.current = true;
+    window.gtag("js", new Date());
+    window.gtag("config", env.GA_ID, { send_page_view: false });
+    // Segunda propriedade GA4 (em paralelo): eventos sem `send_to` vão às duas.
+    if (env.GA_ID_2) {
+      window.gtag("config", env.GA_ID_2, { send_page_view: false });
     }
 
-    // Atualizar página quando a rota mudar
-    // Usar RAF duplo ao invés de requestIdleCallback para evitar timeout violations
+    if (
+      !document.querySelector('script[src*="googletagmanager.com/gtag/js"]')
+    ) {
+      const script = document.createElement("script");
+      script.async = true;
+      script.src = `https://www.googletagmanager.com/gtag/js?id=${env.GA_ID}`;
+      document.head.appendChild(script);
+    }
+  }, [analyticsPermitido, rotaInterna]);
+
+  // page_view: um por rota pública (inclui navegação SPA).
+  useEffect(() => {
+    if (!analyticsPermitido || rotaInterna || !pathname) return;
+    if (!scriptCarregado.current || typeof window.gtag !== "function") return;
+    if (ultimoPageView.current === pathname) return;
+    ultimoPageView.current = pathname;
+
+    // Dois frames: o <title> da nova rota já foi aplicado pelo Next.
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        if (typeof window.gtag === "function") {
-          window.gtag("event", "page_view", {
-            page_path: pathname,
-            page_title: document.title,
-          });
-        }
+        window.gtag?.("event", "page_view", {
+          page_path: pathname,
+          page_location: window.location.href,
+          page_title: document.title,
+        });
       });
     });
+  }, [pathname, analyticsPermitido, rotaInterna]);
 
-    previousPathRef.current = pathname;
-  }, [pathname, preferences.analytics, hasConsent, isLoading]);
-
-  // Inicializar tracking de links de agendamento após o consentimento
+  // Eventos de clique (WhatsApp, agendamento, blog, cards de serviço).
   useEffect(() => {
-    if (
-      isLoading ||
-      !hasConsent ||
-      !preferences?.analytics ||
-      typeof window === "undefined"
-    )
-      return;
-
-    let initialTimeout: NodeJS.Timeout | null = null;
-    let debounceTimeout: NodeJS.Timeout | null = null;
-    let observer: MutationObserver | null = null;
-
-    // Carregar e inicializar tracking de links de agendamento
-    import("@/lib/trackDirectAppointmentLinks")
-      .then((module) => {
-        const { trackDirectAppointmentLinks } = module;
-
-        // Função para rastrear links diretos
-        const setupTracking = () => {
-          try {
-            trackDirectAppointmentLinks();
-          } catch (error) {
-            if (process.env.NODE_ENV === "development") {
-              console.warn("Failed to track appointment links:", error);
-            }
-          }
-        };
-
-        // Função debounced para evitar muitas chamadas
-        const debouncedSetupTracking = () => {
-          if (debounceTimeout) {
-            clearTimeout(debounceTimeout);
-          }
-          debounceTimeout = setTimeout(setupTracking, 300);
-        };
-
-        // Rastrear links diretos após um pequeno delay inicial
-        initialTimeout = setTimeout(setupTracking, 1000);
-
-        // Re-rastrear após mudanças no DOM (SPA navigation)
-        if (document.body) {
-          observer = new MutationObserver(() => {
-            debouncedSetupTracking();
-          });
-
-          observer.observe(document.body, {
-            childList: true,
-            subtree: true,
-          });
-        }
-
-        // Re-rastrear quando a rota mudar (Next.js SPA)
-        setupTracking();
-      })
-      .catch((error) => {
-        if (process.env.NODE_ENV === "development") {
-          console.warn("Failed to load appointment tracking:", error);
-        }
-      });
-
-    // Cleanup
-    return () => {
-      if (initialTimeout) {
-        clearTimeout(initialTimeout);
-      }
-      if (debounceTimeout) {
-        clearTimeout(debounceTimeout);
-      }
-      if (observer) {
-        observer.disconnect();
-      }
-    };
-  }, [preferences?.analytics, hasConsent, isLoading]);
+    if (!analyticsPermitido) return;
+    return iniciarRastreioDeCliques();
+  }, [analyticsPermitido]);
 
   return null;
 }

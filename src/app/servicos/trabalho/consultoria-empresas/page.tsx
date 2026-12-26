@@ -22,7 +22,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 export const metadata: Metadata = {
   title: "Consultoria Trabalhista para Empresas - Dra. Karine Paulino",
   description:
-    "Orientação preventiva para empregadores em questões de RH, contratos e prevenção de passivos trabalhistas. Consultoria especializada.",
+    "Orientação preventiva para empregadores em questões de RH, contratos e prevenção de passivos trabalhistas.",
   keywords:
     "consultoria trabalhista, empresas, RH, contratos, prevenção passivos, empregadores",
 };
@@ -58,16 +58,12 @@ export default function ConsultoriaEmpresasPage() {
                 sua empresa com conhecimento jurídico.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
-                  href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href="/agendamento">
                   <Button
                     size="lg"
                     className="bg-white text-green-500 hover:bg-green-100 font-semibold"
                   >
-                    Agendar Consulta
+                    Agendar atendimento
                   </Button>
                 </Link>
               </div>
@@ -281,12 +277,12 @@ export default function ConsultoriaEmpresasPage() {
             Invista na prevenção e evite problemas futuros. Nossa consultoria
             pode salvar sua empresa de milhares em multas e processos.
           </p>
-          <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
+          <Link href="/agendamento">
             <Button
               size="lg"
               className="bg-white text-green-500 hover:bg-green-50 font-semibold px-8 py-4"
             >
-              Solicitar Consultoria
+              Agendar atendimento
             </Button>
           </Link>
         </div>

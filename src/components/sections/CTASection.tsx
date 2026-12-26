@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
+import { ROTULO_AGENDAR } from "@/config/cta";
 
 export default function CTASection() {
   return (
@@ -49,7 +49,7 @@ export default function CTASection() {
             whileTap={{ scale: 0.95 }}
             aria-label="Agendar consulta jurídica"
           >
-            {getAppointmentButtonText("cta", "main-cta")}
+            {ROTULO_AGENDAR}
           </motion.a>
           <motion.a
             href="https://wa.me/5554992143922"

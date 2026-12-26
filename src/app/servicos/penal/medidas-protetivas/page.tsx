@@ -8,7 +8,7 @@ export const metadata: Metadata = generateSEOMetadata({
   title:
     "Medidas Protetivas - Lei Maria da Penha | Dra. Karine Paulino | Caxias do Sul",
   description:
-    "Solicitação e acompanhamento de medidas protetivas para vítimas de violência doméstica e familiar. Proteção jurídica especializada em Caxias do Sul.",
+    "Solicitação e acompanhamento de medidas protetivas para vítimas de violência doméstica e familiar. Orientação jurídica em Caxias do Sul.",
   keywords: [
     "medidas protetivas",
     "lei maria da penha",
@@ -38,8 +38,8 @@ export default function MedidasProtetivasPage() {
             </h1>
             <p className="text-xl text-neutral-light max-w-3xl mx-auto">
               Solicitação e acompanhamento de medidas protetivas para vítimas de
-              violência doméstica e familiar. Proteção jurídica especializada
-              baseada na Lei Maria da Penha.
+              violência doméstica e familiar. Orientação jurídica baseada na Lei
+              Maria da Penha.
             </p>
           </div>
         </div>
@@ -73,8 +73,7 @@ export default function MedidasProtetivasPage() {
                       <p className="text-blue-700">
                         Em caso de violência imediata, ligue para a Central de
                         Atendimento à Mulher (180) ou para a Polícia Militar
-                        (190). Depois procure assistência jurídica
-                        especializada.
+                        (190). Depois procure assistência jurídica adequada.
                       </p>
                     </div>
                   </div>
@@ -256,17 +255,15 @@ export default function MedidasProtetivasPage() {
                   Sofrendo Violência Doméstica?
                 </h3>
                 <p className="text-gray-700 mb-6">
-                  Você não está sozinha! Busque ajuda jurídica especializada
-                  para proteção imediata.
+                  Você não está sozinha! Busque orientação jurídica para
+                  proteção imediata.
                 </p>
                 <div className="space-y-4">
                   <Link
                     href="/agendamento"
-                    target="_blank"
-                    rel="noopener noreferrer"
                     className="block bg-primary text-white px-6 py-3 rounded-lg font-bold hover:bg-primary-dark transition-all duration-200 text-center"
                   >
-                    Consulta Urgente
+                    Agendar atendimento
                   </Link>
                 </div>
                 <div className="mt-6 pt-6 border-t border-gray-200">
@@ -293,8 +290,9 @@ export default function MedidasProtetivasPage() {
             Quebre o Ciclo da Violência
           </h2>
           <p className="text-xl text-neutral-light mb-8 max-w-2xl mx-auto">
-            Você tem direito à proteção. Não sofra calada. Busque ajuda jurídica
-            especializada para garantir sua segurança e a de sua família.
+            Você tem direito à proteção. Não sofra calada. Busque orientação
+            jurídica sobre as medidas cabíveis para a sua segurança e a de sua
+            família.
           </p>
         </div>
       </section>

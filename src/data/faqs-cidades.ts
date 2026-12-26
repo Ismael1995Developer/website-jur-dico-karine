@@ -8,7 +8,7 @@ export const faqsCidades = {
     {
       question: "Quanto custa um advogado trabalhista em Caxias do Sul?",
       answer:
-        "Os honorários variam conforme a complexidade do caso. Muitos advogados trabalhistas trabalham com honorários de êxito, recebendo um percentual apenas se houver ganho na ação. Agende uma consulta para avaliar seu caso sem compromisso.",
+        "Os honorários variam conforme a complexidade do caso. Os valores são combinados por escrito antes do início do trabalho, conforme a tabela de honorários da OAB/RS, e explicados no primeiro atendimento.",
     },
     {
       question:

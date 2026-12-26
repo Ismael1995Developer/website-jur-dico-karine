@@ -5,6 +5,7 @@ declare global {
     gtag?: (...args: unknown[]) => void;
     dataLayer: unknown[];
     fbq?: (...args: unknown[]) => void;
+    clarity?: ((...args: unknown[]) => void) & { q?: unknown[][] };
     requestIdleCallback?: (
       callback: (deadline: IdleDeadline) => void,
       options?: { timeout?: number },

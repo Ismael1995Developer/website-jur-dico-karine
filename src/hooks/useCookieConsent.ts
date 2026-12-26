@@ -3,7 +3,9 @@
 import { useState, useEffect } from "react";
 import { behaviorDebug } from "@/lib/behavior-tracker/debug";
 
-export const COOKIE_CONSENT_STORAGE_KEY = "cookie-consent";
+import { COOKIE_CONSENT_STORAGE_KEY } from "@/lib/consentimento";
+
+export { COOKIE_CONSENT_STORAGE_KEY };
 export const COOKIE_CONSENT_CHANGE_EVENT = "cookie-consent-change";
 
 export interface CookiePreferences {

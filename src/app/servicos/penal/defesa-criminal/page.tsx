@@ -22,7 +22,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 export const metadata: Metadata = {
   title: "Defesa Criminal - Dra. Karine Paulino",
   description:
-    "Defesa especializada em processos criminais, inquéritos policiais e execução penal. Garantimos os direitos fundamentais do cliente.",
+    "Defesa técnica em processos criminais, inquéritos policiais e execução penal. Atuamos na defesa dos direitos fundamentais do cliente.",
   keywords:
     "defesa criminal, processo criminal, inquérito policial, execução penal, direitos fundamentais",
 };
@@ -50,21 +50,17 @@ export default function DefesaCriminalPage() {
                 Defesa Criminal
               </h1>
               <p className="text-xl text-red-100 mb-8 leading-relaxed">
-                Defesa especializada em processos criminais, inquéritos
-                policiais e execução penal. Garantimos os direitos fundamentais
-                do cliente em todas as fases do processo.
+                Defesa técnica em processos criminais, inquéritos policiais e
+                execução penal. Atuamos na defesa dos direitos fundamentais do
+                cliente em todas as fases do processo.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
-                  href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href="/agendamento">
                   <Button
                     size="lg"
                     className="bg-primary text-white hover:bg-primary-dark font-semibold"
                   >
-                    Agendar Consulta
+                    Agendar atendimento
                   </Button>
                 </Link>
               </div>
@@ -77,7 +73,7 @@ export default function DefesaCriminalPage() {
                       <Shield className="w-8 h-8 text-white" />
                     </div>
                     <h3 className="font-semibold text-white mb-2">
-                      Defesa Especializada
+                      Defesa Técnica
                     </h3>
                     <p className="text-sm text-red-100">Atuação dedicada</p>
                   </div>
@@ -86,9 +82,9 @@ export default function DefesaCriminalPage() {
                       <Clock className="w-8 h-8 text-white" />
                     </div>
                     <h3 className="font-semibold text-white mb-2">
-                      Atendimento 24h
+                      Atendimento Ágil
                     </h3>
-                    <p className="text-sm text-red-100">Para casos urgentes</p>
+                    <p className="text-sm text-red-100">Em horário comercial</p>
                   </div>
                 </div>
               </div>
@@ -350,16 +346,16 @@ export default function DefesaCriminalPage() {
             Precisa de defesa criminal urgente?
           </h2>
           <p className="text-xl text-red-100 mb-8">
-            Em casos criminais, o tempo é crucial. Nossa equipe está disponível
-            24 horas para atendimento de emergência.
+            Em casos criminais, buscar orientação cedo faz diferença. Entre em
+            contato pelos canais do escritório para falar sobre o seu caso.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
+            <Link href="/agendamento">
               <Button
                 size="lg"
                 className="bg-primary text-white hover:bg-primary-dark font-semibold px-8 py-4"
               >
-                Agendar Consulta
+                Agendar atendimento
               </Button>
             </Link>
           </div>

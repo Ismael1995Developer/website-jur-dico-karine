@@ -68,7 +68,7 @@ export const services: Service[] = [
     id: "penal",
     title: "DIREITO PENAL",
     description:
-      "Conte com advogados criminalistas especializados em direito penal para proteger seus direitos com ética e eficiência. Atendimento ágil e suporte em todo o Brasil.",
+      "Atuação em Direito Penal na defesa dos seus direitos, com ética e orientação clara em cada etapa do processo.",
     href: "/servicos/penal",
     icon: "/icons/Direito-Penal.webp",
     features: [
@@ -80,7 +80,7 @@ export const services: Service[] = [
       "Defesa em audiências",
     ],
     longDescription:
-      "Defesa criminal especializada com vasta experiência em inquéritos policiais, processos criminais e execução penal. Atuamos em todas as fases do processo, desde a investigação até a execução da pena, sempre garantindo os direitos fundamentais do cliente.",
+      "Defesa criminal em inquéritos policiais, processos criminais e execução penal. Atuamos em todas as fases do processo, desde a investigação até a execução da pena, sempre garantindo os direitos fundamentais do cliente.",
     keywords: [
       "defesa criminal",
       "habeas corpus",
@@ -120,7 +120,7 @@ export const services: Service[] = [
     id: "civel",
     title: "DIREITO CIVIL",
     description:
-      "Direito Civil protege seus direitos em questões do dia a dia, como contratos, imóveis, família e obrigações. Conte com profissionais especializados para garantir segurança, justiça e soluções eficazes para o seu caso.",
+      "Direito Civil protege seus direitos em questões do dia a dia, como contratos, imóveis, família e obrigações. Conte com profissionais habilitados para garantir segurança, justiça e soluções eficazes para o seu caso.",
     href: "/servicos/civel",
     icon: "/icons/Direito-civil.webp",
     features: [
@@ -158,7 +158,7 @@ export const services: Service[] = [
       "Inventário e partilha",
     ],
     longDescription:
-      "Atendimento especializado em questões familiares com foco na resolução pacífica de conflitos. Oferecemos suporte completo em processos de divórcio, pensão alimentícia, guarda de filhos, regulamentação de visitas e questões patrimoniais, sempre priorizando o bem-estar da família.",
+      "Atendimento em questões familiares com foco na resolução pacífica de conflitos. Oferecemos suporte completo em processos de divórcio, pensão alimentícia, guarda de filhos, regulamentação de visitas e questões patrimoniais, sempre priorizando o bem-estar da família.",
     keywords: [
       "divórcio",
       "pensão alimentícia",

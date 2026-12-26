@@ -86,8 +86,7 @@ export default function StructuredData({
         const serviceData = data as Record<string, unknown>;
         return generateServiceData({
           name: (serviceData.name as string) || "Serviços Jurídicos",
-          description:
-            (serviceData.description as string) || "Advocacia especializada",
+          description: (serviceData.description as string) || "Advocacia",
           provider: "Dra. Karine Paulino - Advogada",
           areaServed: (serviceData.areaServed as string[]) || [
             "Caxias do Sul",
@@ -109,8 +108,7 @@ export default function StructuredData({
         return generateWebPageData({
           name:
             (webPageData.name as string) || "Dra. Karine Paulino - Advogada",
-          description:
-            (webPageData.description as string) || "Advocacia especializada",
+          description: (webPageData.description as string) || "Advocacia",
           url:
             (webPageData.url as string) ||
             "https://karinepaulinoadvocacia.com.br",

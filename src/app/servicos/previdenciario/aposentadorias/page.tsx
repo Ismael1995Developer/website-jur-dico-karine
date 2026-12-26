@@ -52,19 +52,16 @@ export default function AposentadoriasPage() {
               <p className="text-xl text-purple-100 mb-8 leading-relaxed">
                 Assessoria completa para segurados do INSS que buscam
                 aposentadoria por tempo de contribuição, idade, invalidez,
-                especial ou rural. Garantimos seus direitos previdenciários.
+                especial ou rural. Orientação sobre seus direitos
+                previdenciários.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
-                  href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href="/agendamento">
                   <Button
                     size="lg"
                     className="bg-white text-purple-700 hover:bg-purple-50 font-semibold"
                   >
-                    Consulta
+                    Agendar atendimento
                   </Button>
                 </Link>
                 <Link
@@ -77,7 +74,7 @@ export default function AposentadoriasPage() {
                     size="lg"
                     className="border-white text-white hover:bg-white hover:text-purple-700"
                   >
-                    WhatsApp Urgente
+                    Falar pelo WhatsApp
                   </Button>
                 </Link>
               </div>
@@ -345,15 +342,15 @@ export default function AposentadoriasPage() {
             Quer se aposentar? Vamos te ajudar!
           </h2>
           <p className="text-xl text-purple-100 mb-8">
-            Nossa assessoria especializada garante que você receba todos os seus
-            direitos previdenciários de forma rápida e segura.
+            Avaliamos o seu histórico de contribuições e explicamos os caminhos
+            possíveis para o seu pedido de aposentadoria.
           </p>
-          <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
+          <Link href="/agendamento">
             <Button
               size="lg"
               className="bg-white text-purple-700 hover:bg-purple-50 font-semibold px-8 py-4"
             >
-              Agendar Consulta
+              Agendar atendimento
             </Button>
           </Link>
         </div>

@@ -1023,8 +1023,6 @@ export default function VirtualSecretary() {
                     <div className="bg-white rounded-lg p-3 shadow-sm max-w-[80%]">
                       <a
                         href={APPOINTMENT_LINK}
-                        target="_blank"
-                        rel="noopener noreferrer"
                         onClick={handleLinkClick}
                         className="text-sm text-primary hover:underline break-all font-medium"
                       >

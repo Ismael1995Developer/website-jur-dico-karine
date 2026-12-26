@@ -211,8 +211,8 @@ export default function FAQ({
               Não encontrou a resposta que procurava?
             </h3>
             <p className="text-lg text-gray-600 mb-8 max-w-2xl mx-auto">
-              Nossa equipe jurídica especializada está pronta para esclarecer
-              todas as suas dúvidas e orientá-lo da melhor forma possível.
+              Entre em contato para esclarecer suas dúvidas e receber orientação
+              jurídica sobre o seu caso.
             </p>
             <a
               href="/contato"

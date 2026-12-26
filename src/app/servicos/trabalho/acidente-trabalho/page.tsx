@@ -48,19 +48,15 @@ export default function AcidenteTrabalhoPage() {
               <p className="text-xl text-blue-100 mb-8 leading-relaxed">
                 Reparação completa de danos físicos, psicológicos e financeiros
                 decorrentes de acidentes de trabalho e doenças ocupacionais.
-                Garantimos seus direitos e benefícios.
+                Orientação sobre seus direitos e benefícios.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
-                  href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href="/agendamento">
                   <Button
                     size="lg"
                     className="bg-white text-blue-800 hover:bg-blue-50 font-semibold"
                   >
-                    Agendar Consulta
+                    Agendar atendimento
                   </Button>
                 </Link>
               </div>
@@ -84,7 +80,9 @@ export default function AcidenteTrabalhoPage() {
                     <h3 className="font-semibold text-white mb-2">
                       Atendimento Rápido
                     </h3>
-                    <p className="text-sm text-blue-100">24h para urgências</p>
+                    <p className="text-sm text-blue-100">
+                      Em horário comercial
+                    </p>
                   </div>
                 </div>
               </div>
@@ -238,12 +236,12 @@ export default function AcidenteTrabalhoPage() {
             Não perca tempo! Quanto antes buscarmos seus direitos, melhor será o
             resultado.
           </p>
-          <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
+          <Link href="/agendamento">
             <Button
               size="lg"
               className="bg-white text-blue-800 hover:bg-blue-50 font-semibold px-8 py-4"
             >
-              Agendar Consulta
+              Agendar atendimento
             </Button>
           </Link>
         </div>

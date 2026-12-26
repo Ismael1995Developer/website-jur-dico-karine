@@ -55,16 +55,12 @@ export default function DivorcioPage() {
                 eficiente para sua nova vida.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
-                  href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href="/agendamento">
                   <Button
                     size="lg"
                     className="bg-white text-violet-800 hover:bg-violet-100 font-semibold"
                   >
-                    Agendar Consulta
+                    Agendar atendimento
                   </Button>
                 </Link>
               </div>
@@ -392,12 +388,12 @@ export default function DivorcioPage() {
             eficiente, sempre priorizando o bem-estar de todos os envolvidos,
             especialmente dos filhos.
           </p>
-          <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
+          <Link href="/agendamento">
             <Button
               size="lg"
               className="bg-white text-violet-800 hover:bg-violet-50 font-semibold px-8 py-4"
             >
-              Iniciar Processo
+              Agendar atendimento
             </Button>
           </Link>
         </div>

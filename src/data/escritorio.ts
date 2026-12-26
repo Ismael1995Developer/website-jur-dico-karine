@@ -15,6 +15,23 @@ export const WEBSITE_ID = `${SITE_URL}/#website`;
 
 export const OAB = "OAB/RS 137.760";
 
+/**
+ * Formação acadêmica da Dra. Karine (cursos concluídos). Fonte única para
+ * Home, /quem-somos, blog e dados estruturados: ao mudar, mude só aqui.
+ * Texto informativo, sem título de especialista (Provimento 205/2021).
+ */
+export const FORMACAO = {
+  graduacao: "Direito",
+  instituicaoGraduacao: "Faculdade da Serra Gaúcha (FSG)",
+  posGraduacoes: ["Direito e Processo do Trabalho", "Acidente do Trabalho e Doenças Ocupacionais"],
+} as const;
+
+/** Ex.: "Pós-graduada em Direito e Processo do Trabalho e em Acidente do Trabalho e Doenças Ocupacionais". */
+export const FORMACAO_POS_TEXTO = `Pós-graduada em ${FORMACAO.posGraduacoes.join(" e em ")}`;
+
+/** Linha curta para cartões e assinaturas. */
+export const LINHA_CREDENCIAIS = `Advogada (${OAB}) · ${FORMACAO_POS_TEXTO}`;
+
 /** Sede física: o único endereço presencial do escritório. */
 export const OFFICE_ADDRESS = {
   "@type": "PostalAddress",

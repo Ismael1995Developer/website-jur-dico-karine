@@ -58,16 +58,12 @@ export default function RegulamentacaoVisitasPage() {
                 Garanta o direito de conviver com seus filhos.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
-                  href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href="/agendamento">
                   <Button
                     size="lg"
                     className="bg-white text-teal-800 hover:bg-teal-100 font-semibold"
                   >
-                    Agendar Consulta
+                    Agendar atendimento
                   </Button>
                 </Link>
               </div>
@@ -208,7 +204,7 @@ export default function RegulamentacaoVisitasPage() {
               <CardContent>
                 <CardDescription className="text-gray-600 leading-relaxed">
                   Quando há necessidade de supervisão durante as visitas, com
-                  acompanhamento de profissional especializado.
+                  acompanhamento de profissional habilitado.
                 </CardDescription>
               </CardContent>
             </Card>
@@ -471,16 +467,15 @@ export default function RegulamentacaoVisitasPage() {
             Precisa regularizar as visitas aos filhos?
           </h2>
           <p className="text-xl text-white mb-8">
-            Garanta o direito de conviver com seus filhos de forma organizada e
-            harmoniosa. Nossa experiência em direito de família garante o melhor
-            resultado para sua família.
+            Orientação jurídica para organizar a convivência com seus filhos de
+            forma clara e equilibrada, sempre pensando no interesse da criança.
           </p>
-          <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
+          <Link href="/agendamento">
             <Button
               size="lg"
               className="bg-white text-teal-800 hover:bg-teal-100 font-semibold px-8 py-4"
             >
-              Regularizar Visitas
+              Agendar atendimento
             </Button>
           </Link>
         </div>

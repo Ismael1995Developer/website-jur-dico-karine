@@ -207,7 +207,9 @@ export default function CookieBanner() {
                       Cookies de Analytics
                     </h4>
                     <p className="text-sm text-gray-600">
-                      Ajudam a entender como os visitantes interagem com o site
+                      Ajudam a entender como os visitantes usam o site (Google
+                      Analytics e Microsoft Clarity, com mapa de calor de
+                      cliques)
                     </p>
                   </div>
                   <button

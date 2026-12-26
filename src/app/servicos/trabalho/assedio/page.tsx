@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { generateSEOMetadata } from "@/components/SEO";
 import { CheckCircle, Clock, AlertTriangle } from "lucide-react";
-import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
+import { ROTULO_AGENDAR } from "@/config/cta";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
 export const metadata: Metadata = generateSEOMetadata({
@@ -38,18 +38,16 @@ export default function AssedioPage() {
               Assédio Moral e Sexual no Trabalho
             </h1>
             <p className="text-xl text-neutral-light max-w-3xl mx-auto">
-              Atuação especializada em ações que envolvem humilhações,
-              constrangimentos ou abusos no ambiente de trabalho, com pedido de
-              indenização e medidas protetivas para vítimas.
+              Atuação em ações que envolvem humilhações, constrangimentos ou
+              abusos no ambiente de trabalho, com pedido de indenização e
+              medidas protetivas para vítimas.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
               <Link
                 href="/agendamento"
-                target="_blank"
-                rel="noopener noreferrer"
                 className="bg-white text-primary px-8 py-4 rounded-lg font-bold hover:bg-neutral-light transition-all duration-200 text-center"
               >
-                {getAppointmentButtonText("service", "assedio")}
+                {ROTULO_AGENDAR}
               </Link>
             </div>
           </div>
@@ -68,9 +66,9 @@ export default function AssedioPage() {
                 </h2>
                 <p className="text-gray-700 mb-6 leading-relaxed">
                   O assédio moral e sexual no trabalho são práticas que violam a
-                  dignidade e a integridade dos trabalhadores. Oferecemos defesa
-                  especializada para vítimas, buscando reparação dos danos
-                  sofridos e medidas para prevenir novas ocorrências.
+                  dignidade e a integridade dos trabalhadores. Atuamos na defesa
+                  das vítimas, buscando reparação dos danos sofridos e medidas
+                  para prevenir novas ocorrências.
                 </p>
 
                 <div className="bg-red-50 border-l-4 border-red-400 p-6 mb-8">
@@ -150,7 +148,7 @@ export default function AssedioPage() {
                     <CheckCircle className="text-primary mt-1 mr-3 flex-shrink-0" />
                     <span>
                       <strong>Orientação psicológica:</strong> Encaminhamento
-                      para profissionais especializados
+                      para profissionais habilitados
                     </span>
                   </li>
                   <li className="flex items-start">
@@ -218,17 +216,15 @@ export default function AssedioPage() {
                   Sofrendo Assédio?
                 </h3>
                 <p className="text-gray-700 mb-6">
-                  Não sofra calado. Busque ajuda jurídica especializada para
-                  proteger seus direitos.
+                  Não sofra calado. Busque orientação jurídica para proteger
+                  seus direitos.
                 </p>
                 <div className="space-y-4">
                   <Link
                     href="/agendamento"
-                    target="_blank"
-                    rel="noopener noreferrer"
                     className="block bg-primary text-white px-6 py-3 rounded-lg font-bold hover:bg-primary-dark transition-all duration-200 text-center"
                   >
-                    Consulta Urgente
+                    Agendar atendimento
                   </Link>
                 </div>
                 <div className="mt-6 pt-6 border-t border-gray-200">
@@ -250,16 +246,14 @@ export default function AssedioPage() {
             Não Aceite Assédio no Trabalho
           </h2>
           <p className="text-xl text-neutral-light mb-8 max-w-2xl mx-auto">
-            Você tem direitos. Busque ajuda especializada para combater o
+            Você tem direitos. Busque orientação jurídica para combater o
             assédio e garantir sua dignidade no ambiente de trabalho.
           </p>
           <Link
             href="/agendamento"
-            target="_blank"
-            rel="noopener noreferrer"
             className="bg-white text-primary px-8 py-4 rounded-lg font-bold hover:bg-neutral-light transition-all duration-200 inline-block"
           >
-            Buscar Proteção Jurídica
+            Agendar atendimento
           </Link>
         </div>
       </section>

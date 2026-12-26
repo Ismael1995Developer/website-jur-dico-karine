@@ -5,7 +5,6 @@ import {
   Mail,
   Search,
   Scale,
-  FileText,
   ChevronDown,
   ExternalLink,
   Loader2,
@@ -215,25 +214,6 @@ export default function BlogSidebar() {
         </summary>
 
         <div className="px-5 pb-5 space-y-5 border-t border-gray-100 pt-5">
-          {/* Gerador de Procuração */}
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <FileText className="w-4 h-4 text-gray-400" />
-              <h3 className="text-sm font-semibold text-gray-800">
-                Gerador de Procuração
-              </h3>
-            </div>
-            <p className="text-xs text-gray-500 mb-3">
-              Gere uma procuração simples para processos administrativos.
-            </p>
-            <button
-              onClick={() => alert("Funcionalidade em desenvolvimento")}
-              className="w-full bg-secondary text-primary-dark px-4 py-2 rounded-lg font-semibold text-sm hover:bg-secondary-dark transition-colors"
-            >
-              Gerar Procuração
-            </button>
-          </div>
-
           {/* Links Úteis */}
           <div>
             <h3 className="text-sm font-semibold text-gray-800 mb-3">

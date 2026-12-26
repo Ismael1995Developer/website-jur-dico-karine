@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { useCookieConsent } from "@/hooks/useCookieConsent";
 import { env } from "@/config/env";
+import { isRotaInterna } from "@/lib/analytics";
 
 export default function ConditionalScripts() {
   const { preferences, hasConsent, isLoading } = useCookieConsent();
@@ -43,7 +44,8 @@ export default function ConditionalScripts() {
   }, []);
 
   useEffect(() => {
-    if (isLoading || !hasConsent) return;
+    // Rotas internas (painel, login) não carregam scripts de terceiros.
+    if (isLoading || !hasConsent || isRotaInterna(pathname)) return;
 
     // Carregar scripts baseado no consentimento
     if (preferences.analytics) {
@@ -59,6 +61,7 @@ export default function ConditionalScripts() {
     preferences,
     hasConsent,
     isLoading,
+    pathname,
     loadAnalyticsScripts,
     loadMarketingScripts,
     loadFunctionalScripts,

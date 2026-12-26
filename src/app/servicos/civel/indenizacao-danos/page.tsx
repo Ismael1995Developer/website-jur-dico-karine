@@ -55,16 +55,12 @@ export default function IndenizacaoDanosPage() {
                 indenização justa e adequada.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
-                  href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href="/agendamento">
                   <Button
                     size="lg"
                     className="bg-white text-rose-800 hover:bg-rose-50 font-semibold"
                   >
-                    Agendar Consulta
+                    Agendar atendimento
                   </Button>
                 </Link>
               </div>
@@ -392,15 +388,16 @@ export default function IndenizacaoDanosPage() {
             Sofreu danos morais ou materiais?
           </h2>
           <p className="text-xl text-rose-100 mb-8">
-            Você tem direito à indenização! Nossa experiência garante que seus
-            direitos sejam respeitados e você receba uma compensação justa.
+            Se você sofreu um dano, pode ter direito à indenização. Em um
+            atendimento, avaliamos o seu caso e explicamos os caminhos
+            possíveis.
           </p>
-          <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
+          <Link href="/agendamento">
             <Button
               size="lg"
               className="bg-white text-rose-800 hover:bg-rose-50 font-semibold px-8 py-4"
             >
-              Avaliar meu Caso
+              Agendar atendimento
             </Button>
           </Link>
         </div>

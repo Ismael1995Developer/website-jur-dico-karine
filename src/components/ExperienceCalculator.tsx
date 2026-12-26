@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { LAWYER_CONFIG } from "@/config/lawyer";
 
 interface ExperienceCalculatorProps {
@@ -13,6 +12,23 @@ interface ExperienceCalculatorProps {
   variant?: "box" | "text" | "inline";
 }
 
+/**
+ * Anos completos desde `foundingDate` (AAAA-MM-DD), lida como data local:
+ * `new Date("2022-01-01")` seria meia-noite UTC, que no Brasil ainda é o dia
+ * anterior.
+ */
+export function calcularAnosDeAtuacao(
+  foundingDate: string,
+  agora: Date = new Date(),
+): number {
+  const [ano, mes, dia] = foundingDate.split("-").map(Number);
+  if (!ano || !mes || !dia) return 0;
+  let anos = agora.getFullYear() - ano;
+  const mesAtual = agora.getMonth() + 1;
+  if (mesAtual < mes || (mesAtual === mes && agora.getDate() < dia)) anos--;
+  return Math.max(0, anos);
+}
+
 export default function ExperienceCalculator({
   foundingDate,
   className = "",
@@ -22,29 +38,9 @@ export default function ExperienceCalculator({
   size = "md",
   variant = "box",
 }: ExperienceCalculatorProps) {
-  const [years, setYears] = useState(0);
-
-  useEffect(() => {
-    const calculateExperience = () => {
-      const founding = new Date(foundingDate);
-      const now = new Date();
-
-      let yearsDiff = now.getFullYear() - founding.getFullYear();
-      const monthDiff = now.getMonth() - founding.getMonth();
-
-      // Se ainda não chegou o mês de aniversário, subtrai 1 ano
-      if (
-        monthDiff < 0 ||
-        (monthDiff === 0 && now.getDate() < founding.getDate())
-      ) {
-        yearsDiff--;
-      }
-
-      setYears(Math.max(0, yearsDiff));
-    };
-
-    calculateExperience();
-  }, [foundingDate]);
+  // Calculado já na renderização (inclusive no servidor): antes o estado
+  // começava em 0 e o HTML saía como "0+ anos" até o JavaScript rodar.
+  const years = calcularAnosDeAtuacao(foundingDate);
 
   const getSizeClasses = () => {
     switch (size) {
@@ -109,30 +105,7 @@ export default function ExperienceCalculator({
 
 // Hook para usar o cálculo de experiência
 export function useExperience(foundingDate: string) {
-  const [years, setYears] = useState(0);
-
-  useEffect(() => {
-    const calculateExperience = () => {
-      const founding = new Date(foundingDate);
-      const now = new Date();
-
-      let yearsDiff = now.getFullYear() - founding.getFullYear();
-      const monthDiff = now.getMonth() - founding.getMonth();
-
-      if (
-        monthDiff < 0 ||
-        (monthDiff === 0 && now.getDate() < founding.getDate())
-      ) {
-        yearsDiff--;
-      }
-
-      setYears(Math.max(0, yearsDiff));
-    };
-
-    calculateExperience();
-  }, [foundingDate]);
-
-  return years;
+  return calcularAnosDeAtuacao(foundingDate);
 }
 
 // Componente específico para o escritório da Dra. Karine Paulino

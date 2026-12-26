@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import { trackEvent } from "@/lib/analytics";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -77,6 +78,9 @@ export default function ContactForm() {
         throw new Error(message || apiError || "Falha no envio");
       }
 
+      trackEvent("contact_form_submit", {
+        location: "contact_page",
+      });
       toast.success(
         json?.message ||
           "Mensagem enviada com sucesso! Entraremos em contato em breve.",

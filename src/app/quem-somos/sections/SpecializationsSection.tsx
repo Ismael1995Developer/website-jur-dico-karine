@@ -13,7 +13,7 @@ export default function SpecializationsSection() {
             Áreas de Atuação
           </h2>
           <p className="text-xl text-gray-600">
-            Áreas de atuação com foco em resultados
+            Áreas de atuação do escritório
           </p>
         </div>
 

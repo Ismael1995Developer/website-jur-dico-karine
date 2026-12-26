@@ -83,8 +83,14 @@ module.exports = {
   siteUrl: "https://karinepaulinoadvocacia.com.br",
   generateRobotsTxt: false, // Desabilitado para usar o arquivo manual (public/robots.txt)
   // O arquivo manual não contém diretivas inválidas como Content-Signal
-  generateIndexSitemap: false,
+  // sitemap.xml vira índice: páginas estáticas (sitemap-0.xml, gerado aqui)
+  // + blog (sitemap-blog.xml, gerado na hora pelo app a partir do banco).
+  generateIndexSitemap: true,
   exclude: [
+    // Blog fica no sitemap dinâmico (src/app/sitemap-blog.xml/route.ts).
+    "/blog",
+    "/blog/*",
+    "/sitemap-blog.xml",
     // BUG-025: prefixo real do painel administrativo (as entradas abaixo,
     // /dashboard, /login, /erp, são de uma estrutura de rotas anterior que
     // não existe mais — mantidas para não perder o registro histórico, mas
@@ -133,7 +139,9 @@ module.exports = {
         ],
       },
     ],
-    additionalSitemaps: ["https://karinepaulinoadvocacia.com.br/sitemap.xml"],
+    additionalSitemaps: [
+      "https://karinepaulinoadvocacia.com.br/sitemap-blog.xml",
+    ],
     // Não adicionar diretivas customizadas que não são padrão robots.txt
     // A diretiva "Content-Signal" não é padrão e causa erro de validação
   },

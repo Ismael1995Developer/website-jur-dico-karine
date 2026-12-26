@@ -65,7 +65,6 @@ export function generateSEOMetadata({
     // Atendimento
     "consulta jurídica online",
     "advogada whatsapp",
-    "atendimento jurídico 24h",
     "consultoria jurídica",
 
     // Identificação profissional

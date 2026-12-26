@@ -22,6 +22,8 @@ import {
 import { faqsCidades, getFAQSchema } from "@/data/faqs-cidades";
 
 import { env } from "@/config/env";
+import ArtigosRecentes from "@/components/sections/ArtigosRecentes";
+import { CATEGORIAS_POR_AREA } from "@/lib/blog";
 
 const TITLE = "Advocacia Trabalhista em Caxias do Sul/RS | Dra. Karine Paulino";
 const DESCRIPTION =
@@ -407,6 +409,13 @@ export default function CaxiasDoSulPage() {
             </div>
           </div>
         </section>
+
+        {/* Links contextuais para o blog */}
+        <ArtigosRecentes
+          titulo="Artigos sobre Direito do Trabalho"
+          categorias={CATEGORIAS_POR_AREA.trabalho}
+          fundo="cinza"
+        />
 
         {/* CTA Section */}
         <section className="py-16 bg-gradient-to-r from-primary to-primary-dark text-white">

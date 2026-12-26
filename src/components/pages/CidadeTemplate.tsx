@@ -19,6 +19,8 @@ import {
 import LocalBusinessSchema from "@/components/structured-data/LocalBusinessSchema";
 import WebPageSchema from "@/components/structured-data/WebPageSchema";
 import { faqsCidades, getFAQSchema } from "@/data/faqs-cidades";
+import ArtigosRecentes from "@/components/sections/ArtigosRecentes";
+import { CATEGORIAS_POR_AREA } from "@/lib/blog";
 
 interface CidadeTemplateProps {
   cidade: {
@@ -378,6 +380,13 @@ export default function CidadeTemplate({ cidade, slug }: CidadeTemplateProps) {
             </div>
           </div>
         </section>
+
+        {/* Links contextuais para o blog */}
+        <ArtigosRecentes
+          titulo="Artigos sobre Direito do Trabalho"
+          categorias={CATEGORIAS_POR_AREA.trabalho}
+          fundo="cinza"
+        />
 
         {/* CTA Section */}
         <section className="py-16 bg-gradient-to-r from-primary to-primary-dark text-white">

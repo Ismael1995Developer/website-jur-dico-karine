@@ -96,6 +96,10 @@ export default function CookiePolicyPage() {
                   </p>
                   <ul className="list-disc list-inside text-gray-600 space-y-1">
                     <li>Google Analytics (anônimo)</li>
+                    <li>
+                      Microsoft Clarity (mapa de calor e gravação anônima da
+                      navegação, com campos de formulário mascarados)
+                    </li>
                     <li>Métricas de performance</li>
                     <li>Análise de comportamento do usuário</li>
                   </ul>
@@ -176,6 +180,11 @@ export default function CookiePolicyPage() {
                 <li>
                   <strong>Google Analytics:</strong> Para análise de tráfego e
                   comportamento do usuário
+                </li>
+                <li>
+                  <strong>Microsoft Clarity:</strong> Para mapa de calor de
+                  cliques e análise anônima da navegação (só com o seu aceite de
+                  cookies de analytics)
                 </li>
                 <li>
                   <strong>Google Maps:</strong> Para exibir mapas interativos

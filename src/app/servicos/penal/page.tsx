@@ -4,8 +4,10 @@ import FAQ from "@/components/FAQ";
 import { getServiceById } from "@/data/services";
 import { getFAQsByCategory } from "@/data/faqs";
 import { generateSEOMetadata } from "@/components/SEO";
-import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
+import { ROTULO_AGENDAR } from "@/config/cta";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import ArtigosRecentes from "@/components/sections/ArtigosRecentes";
+import { CATEGORIAS_POR_AREA } from "@/lib/blog";
 
 export const metadata: Metadata = generateSEOMetadata({
   title: "Direito Penal - Advogado atuante | Dra. Karine Paulino",
@@ -54,11 +56,9 @@ export default function PenalPage() {
               <div className="flex flex-col sm:flex-row gap-4">
                 <a
                   href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className="bg-primary text-white px-8 py-4 rounded-lg text-lg font-semibold hover:bg-primary-dark transition-colors duration-200 text-center shadow-lg"
                 >
-                  {getAppointmentButtonText("service", "penal-hero")}
+                  {ROTULO_AGENDAR}
                 </a>
               </div>
             </div>
@@ -122,10 +122,10 @@ export default function PenalPage() {
                   </div>
                   <div>
                     <h4 className="font-semibold text-gray-900">
-                      Defesa Imediata
+                      Defesa Técnica
                     </h4>
                     <p className="text-gray-600">
-                      Atendimento 24h para casos urgentes
+                      Acompanhamento em todas as fases do processo
                     </p>
                   </div>
                 </li>
@@ -192,10 +192,10 @@ export default function PenalPage() {
                 1
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                Atendimento Imediato
+                Contato pelo WhatsApp
               </h3>
               <p className="text-gray-600">
-                Contato imediato para casos urgentes e emergenciais
+                Primeiro contato rápido pelos canais oficiais do escritório
               </p>
             </div>
 
@@ -245,6 +245,12 @@ export default function PenalPage() {
         description="Encontre respostas para as principais dúvidas sobre defesa criminal"
       />
 
+      {/* Links contextuais para o blog */}
+      <ArtigosRecentes
+        titulo="Artigos sobre Direito Penal"
+        categorias={CATEGORIAS_POR_AREA.penal}
+      />
+
       {/* CTA Section */}
       <section className="py-20 bg-gradient-to-r from-primary-dark to-primary text-white">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
@@ -258,11 +264,9 @@ export default function PenalPage() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a
               href="/agendamento"
-              target="_blank"
-              rel="noopener noreferrer"
               className="bg-primary text-white px-8 py-4 rounded-lg text-lg font-semibold hover:bg-primary-dark transition-colors duration-200 shadow-lg"
             >
-              Agendar Consulta
+              Agendar atendimento
             </a>
           </div>
         </div>

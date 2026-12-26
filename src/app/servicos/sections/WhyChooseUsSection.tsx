@@ -154,10 +154,10 @@ export default function WhyChooseUsSection() {
               </svg>
             </div>
             <h3 className="text-xl font-semibold text-gray-900 mb-2">
-              Atendimento 24/7
+              Canais de Contato
             </h3>
             <p className="text-gray-600">
-              Suporte disponível para emergências e dúvidas urgentes.
+              WhatsApp, e-mail e formulário, com retorno em horário comercial.
             </p>
           </div>
         </div>

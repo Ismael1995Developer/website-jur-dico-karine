@@ -48,16 +48,12 @@ export default function BPCLOASPage() {
                 social. Garanta seus direitos.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
-                  href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href="/agendamento">
                   <Button
                     size="lg"
                     className="bg-white text-pink-700 hover:bg-pink-50 font-semibold"
                   >
-                    Agendar Consulta
+                    Agendar atendimento
                   </Button>
                 </Link>
               </div>
@@ -347,16 +343,15 @@ export default function BPCLOASPage() {
             Precisa de ajuda com o BPC/LOAS?
           </h2>
           <p className="text-xl text-pink-100 mb-8">
-            Nossa assessoria especializada garante que você tenha todos os
-            documentos necessários e acompanha todo o processo até a concessão
-            do benefício.
+            Orientamos sobre os documentos necessários e acompanhamos o pedido
+            em cada etapa, com informação clara sobre o andamento.
           </p>
-          <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
+          <Link href="/agendamento">
             <Button
               size="lg"
               className="bg-white text-pink-700 hover:bg-pink-50 font-semibold px-8 py-4"
             >
-              Solicitar Assessoria
+              Agendar atendimento
             </Button>
           </Link>
         </div>

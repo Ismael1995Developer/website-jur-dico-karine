@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { User, MessageCircle } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import MobileMenuButton from "./MobileMenuButton";
-import { LEGISPRO_LOGIN_URL } from "@/config/lawyer";
+import { ROTULO_AGENDAR } from "@/config/cta";
 
 interface MobileHeaderProps {
   isMenuOpen: boolean;
@@ -16,23 +16,16 @@ export default function MobileHeader({
 }: MobileHeaderProps) {
   return (
     <div className="md:hidden flex flex-row items-center justify-end space-x-2 w-auto mobile-header-flex">
-      {/* Mobile Login Icon */}
-      <a
-        href={LEGISPRO_LOGIN_URL}
-        className="text-gray-700 hover:text-primary-dark transition-colors duration-200 p-1.5 flex-shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center"
-        title="Sistema"
-        aria-label="Sistema"
-      >
-        <User className="h-4 w-4" />
-      </a>
-
-      {/* Mobile Message Icon */}
+      {/* Agendamento sempre visível no mobile (o login do sistema fica no
+          rodapé do menu, para caber na largura de 360-390 px). */}
       <Link
-        href="/contato"
-        className="text-gray-700 hover:text-primary-dark transition-colors duration-200 p-1.5 flex-shrink-0 min-h-[44px] min-w-[44px] flex items-center justify-center"
-        title="Enviar Mensagem"
+        href="/agendamento"
+        data-track-location="header_mobile"
+        aria-label={ROTULO_AGENDAR}
+        className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-white min-h-[40px] flex-shrink-0"
       >
-        <MessageCircle className="h-4 w-4" />
+        <CalendarDays className="h-4 w-4" aria-hidden="true" />
+        Agendar
       </Link>
 
       {/* Mobile menu button */}

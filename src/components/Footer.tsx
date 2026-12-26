@@ -4,7 +4,7 @@ import { MessageCircle, Instagram, Linkedin } from "lucide-react";
 import CookieManager from "./CookieManager";
 import DeveloperBanner from "./ui/DeveloperBanner";
 import ExperienceDisplay from "./ExperienceDisplay";
-import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
+import { ROTULO_AGENDAR } from "@/config/cta";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -53,7 +53,7 @@ export default function Footer() {
               Dra. Karine Paulino
             </h3>
             <p className="text-white mb-4 leading-relaxed text-sm">
-              Advogada especializada com mais de{" "}
+              Advogada atuante há mais de{" "}
               <ExperienceDisplay
                 variant="inline"
                 key="experience"
@@ -132,11 +132,9 @@ export default function Footer() {
                   <p className="text-white text-sm">Seg. a Sex., 9h às 18h</p>
                   <a
                     href="/agendamento"
-                    target="_blank"
-                    rel="noopener noreferrer"
                     className="text-secondary hover:text-white transition-colors duration-200 text-sm font-semibold mt-1 inline-block"
                   >
-                    📅 {getAppointmentButtonText("footer", "footer-link")}
+                    📅 {ROTULO_AGENDAR}
                   </a>
                 </div>
               </div>

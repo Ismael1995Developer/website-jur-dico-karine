@@ -58,16 +58,12 @@ export default function NegativacaoIndevidaPage() {
                 nome e recupere seu crédito.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
-                  href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href="/agendamento">
                   <Button
                     size="lg"
                     className="bg-white text-amber-800 hover:bg-amber-100 font-semibold"
                   >
-                    Agendar Consulta
+                    Agendar atendimento
                   </Button>
                 </Link>
               </div>
@@ -394,12 +390,12 @@ export default function NegativacaoIndevidaPage() {
             Negativação indevida pode gerar direito à retirada do nome dos
             cadastros e à indenização por danos morais. Busque orientação.
           </p>
-          <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
+          <Link href="/agendamento">
             <Button
               size="lg"
               className="bg-white text-amber-800 hover:bg-amber-100 font-semibold px-8 py-4"
             >
-              Limpar meu Nome
+              Agendar atendimento
             </Button>
           </Link>
         </div>

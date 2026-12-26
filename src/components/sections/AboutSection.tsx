@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Play } from "lucide-react";
 import ExperienceDisplay from "../ExperienceDisplay";
-import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
+import { ROTULO_AGENDAR } from "@/config/cta";
+import { FORMACAO_POS_TEXTO } from "@/data/escritorio";
 
 export default function AboutSection() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -144,14 +145,11 @@ export default function AboutSection() {
                 }}
                 viewport={{ once: true, margin: "-100px" }}
               >
-                É pós-graduanda em Direito e Processo do Trabalho e também em
-                Acidente do Trabalho e Doenças Ocupacionais, aprimorando
-                constantemente seus conhecimentos para oferecer uma atuação
-                técnica, atualizada e comprometida com a defesa dos direitos
-                trabalhistas. Possui ampla vivência na condução de reclamações
-                trabalhistas, elaboração de defesas e acordos extrajudiciais,
-                além de atuar na assessoria preventiva a empresas e
-                trabalhadores.
+                {FORMACAO_POS_TEXTO}, base técnica para a atuação em questões
+                trabalhistas, de acidentes e de saúde no trabalho. Possui
+                vivência na condução de reclamações trabalhistas, elaboração de
+                defesas e acordos extrajudiciais, além de atuar na assessoria
+                preventiva a empresas e trabalhadores.
               </motion.p>
               <motion.p
                 className="text-lg sm:text-xl text-gray-800 mb-8 sm:mb-10 leading-relaxed"
@@ -164,11 +162,11 @@ export default function AboutSection() {
                 }}
                 viewport={{ once: true, margin: "-100px" }}
               >
-                O escritório conta com profissionais especializados em Direito
-                Cível, Previdenciário e de Família, garantindo uma atuação
-                integrada em diversas áreas. Nossa missão é assegurar que seus
-                direitos sejam respeitados, oferecendo atendimento personalizado
-                e acompanhamento completo do seu caso.
+                O escritório também atua em Direito Cível, Previdenciário e de
+                Família, com uma atuação integrada em diversas áreas. Nossa
+                missão é assegurar que seus direitos sejam respeitados,
+                oferecendo atendimento personalizado e acompanhamento completo
+                do seu caso.
               </motion.p>
               <motion.div
                 className="flex flex-col sm:flex-row gap-4 sm:gap-6"
@@ -199,12 +197,10 @@ export default function AboutSection() {
                 >
                   <a
                     href="/agendamento"
-                    target="_blank"
-                    rel="noopener noreferrer"
                     className="bg-primary text-white px-6 sm:px-8 py-4 rounded-lg font-bold hover:bg-primary-dark transition-all duration-200 text-center text-base sm:text-lg shadow-lg hover:shadow-xl transform hover:-translate-y-1 min-h-[48px] flex items-center justify-center"
                     aria-label="Agendar consulta jurídica"
                   >
-                    {getAppointmentButtonText("about", "about-section")}
+                    {ROTULO_AGENDAR}
                   </a>
                 </motion.div>
               </motion.div>

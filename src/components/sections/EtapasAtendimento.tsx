@@ -13,9 +13,9 @@ export default function EtapasAtendimento() {
       icone: "phone",
       detalhes: [
         "Formulário online disponível 24h",
-        "WhatsApp para atendimento imediato",
+        "WhatsApp para o primeiro contato",
         "Telefone para consultas diretas",
-        "Resposta garantida em 24 horas",
+        "Retorno em horário comercial",
       ],
     },
     {
@@ -25,7 +25,7 @@ export default function EtapasAtendimento() {
         "Realizamos uma análise detalhada da sua situação jurídica, estudando todos os aspectos do seu caso.",
       icone: "search",
       detalhes: [
-        "Análise jurídica especializada",
+        "Análise jurídica do caso",
         "Estudo de precedentes",
         "Avaliação de provas e documentos",
         "Identificação de oportunidades",
