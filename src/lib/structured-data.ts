@@ -1,3 +1,19 @@
+import {
+  EMAIL,
+  FOTO_KARINE,
+  LOGO,
+  OFFICE_ADDRESS,
+  OFFICE_GEO,
+  OPENING_HOURS,
+  ORGANIZATION_ID,
+  PERSON_ID,
+  SAME_AS,
+  SITE_URL,
+  SOCIAL_IMAGE,
+  TELEPHONE,
+  absoluteUrl,
+} from "@/data/escritorio";
+
 // Structured Data para SEO avançado
 export interface StructuredDataProps {
   type:
@@ -12,283 +28,86 @@ export interface StructuredDataProps {
   data: unknown;
 }
 
-// Dados da organização/escritório
+// Dados da organização/escritório.
+// ÚNICA entidade com @id #organization: é renderizada em todas as páginas pelo
+// layout (OrganizationSchema). Não renderize de novo em páginas específicas.
+const cidadeAtendida = (name: string) => ({
+  "@type": "City",
+  name,
+  containedInPlace: { "@type": "State", name: "Rio Grande do Sul" },
+});
+
 export const organizationData = {
   "@context": "https://schema.org",
   "@type": "LegalService",
-  "@id": "https://karinepaulinoadvocacia.com.br/#organization",
+  "@id": ORGANIZATION_ID,
   name: "Dra. Karine Paulino - Advogada",
   alternateName: "Karine Paulino Advocacia",
+  legalName: "Karine Paulino Advocacia",
   description:
-    "Escritório de advocacia especializado em Direito do Trabalho, Família e Criminal em Caxias do Sul-RS. OAB/RS 137.760. Atendimento presencial e online.",
-  url: "https://karinepaulinoadvocacia.com.br",
-  logo: "https://karinepaulinoadvocacia.com.br/images/logo-tranparente-e-circular.webp",
-  image:
-    "https://karinepaulinoadvocacia.com.br/images/logo-tranparente-e-circular.webp",
-  telephone: "+55-54-99214-3922",
-  email: "advkarinecorreia@gmail.com",
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: "Rua Marquês do Herval, 1439 - Sala 303 - Centro",
-    addressLocality: "Caxias do Sul",
-    addressRegion: "RS",
-    postalCode: "95020-261",
-    addressCountry: "BR",
+    "Escritório de advocacia em Caxias do Sul-RS com atuação em Direito do Trabalho, Família, Previdenciário, Cível e Penal. OAB/RS 137.760. Atendimento presencial e online.",
+  url: SITE_URL,
+  logo: {
+    "@type": "ImageObject",
+    url: absoluteUrl(LOGO.path),
+    width: LOGO.width,
+    height: LOGO.height,
   },
-  geo: {
-    "@type": "GeoCoordinates",
-    latitude: -29.1634,
-    longitude: -51.1796,
+  image: [absoluteUrl(SOCIAL_IMAGE.path), absoluteUrl(FOTO_KARINE.path)],
+  telephone: TELEPHONE,
+  email: EMAIL,
+  address: OFFICE_ADDRESS,
+  geo: OFFICE_GEO,
+  openingHoursSpecification: OPENING_HOURS,
+  contactPoint: {
+    "@type": "ContactPoint",
+    telephone: TELEPHONE,
+    contactType: "customer service",
+    areaServed: "BR",
+    availableLanguage: "pt-BR",
   },
-  openingHours: ["Mo-Fr 08:00-18:00", "Sa 08:00-12:00"],
   priceRange: "$$",
   currenciesAccepted: "BRL",
-  paymentAccepted: "Cash, Credit Card, Bank Transfer",
   areaServed: [
-    {
-      "@type": "City",
-      name: "Caxias do Sul",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "São Marcos",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Bento Gonçalves",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Flores da Cunha",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Bom Princípio",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Feliz",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Viamão",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Canoas",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Novo Hamburgo",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Gramado",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "State",
-      name: "Rio Grande do Sul",
-      addressCountry: "BR",
-    },
+    ...[
+      "Caxias do Sul",
+      "Bento Gonçalves",
+      "Farroupilha",
+      "Flores da Cunha",
+      "São Marcos",
+      "Garibaldi",
+      "Carlos Barbosa",
+      "Nova Petrópolis",
+      "Antônio Prado",
+      "São Sebastião do Caí",
+      "Capão da Canoa",
+    ].map(cidadeAtendida),
+    { "@type": "State", name: "Rio Grande do Sul", addressCountry: "BR" },
   ],
-  serviceType: [
+  knowsAbout: [
     "Direito do Trabalho",
     "Direito de Família",
-    "Direito Criminal",
     "Direito Previdenciário",
     "Direito Civil",
+    "Direito Penal",
     "Direito Empresarial",
   ],
-  hasOfferCatalog: {
-    "@type": "OfferCatalog",
-    name: "Serviços Jurídicos",
-    itemListElement: [
-      {
-        "@type": "Offer",
-        itemOffered: {
-          "@type": "Service",
-          name: "Direito do Trabalho",
-          description: "Advocacia atuante em questões trabalhistas",
-        },
-      },
-      {
-        "@type": "Offer",
-        itemOffered: {
-          "@type": "Service",
-          name: "Direito de Família",
-          description: "Advocacia atuante em questões familiares",
-        },
-      },
-      {
-        "@type": "Offer",
-        itemOffered: {
-          "@type": "Service",
-          name: "Direito Criminal",
-          description: "Advocacia atuante em direito criminal",
-        },
-      },
-    ],
+  founder: { "@id": PERSON_ID },
+  memberOf: {
+    "@type": "Organization",
+    name: "Ordem dos Advogados do Brasil - Seccional Rio Grande do Sul",
+    alternateName: "OAB/RS",
   },
-  sameAs: [
-    "https://www.instagram.com/karinepaulino",
-    "https://www.linkedin.com/in/karinepaulino",
-    "https://www.facebook.com/karinepaulino",
-  ],
+  sameAs: SAME_AS,
   foundingDate: "2021-01-01",
-  numberOfEmployees: "1-10",
-  legalName: "Karine Paulino Advocacia",
   taxID: "67.112.211/0001-97",
-  vatID: "67.112.211/0001-97",
-};
-
-// Google Business Profile com avaliações (Rich Snippets)
-export const localBusinessWithReviews = {
-  "@context": "https://schema.org",
-  "@type": "LegalService",
-  "@id": "https://karinepaulinoadvocacia.com.br/#business",
-  name: "Dra. Karine Paulino - Advogada",
-  alternateName: "Escritório Dra. Karine Paulino",
-  description:
-    "Advocacia atuante em Direito do Trabalho, Família e Criminal. Atendimento personalizado e soluções jurídicas eficazes.",
-  url: "https://karinepaulinoadvocacia.com.br",
-  logo: "https://karinepaulinoadvocacia.com.br/images/logo-tranparente-e-circular.webp",
-  image:
-    "https://karinepaulinoadvocacia.com.br/images/foto-karine-home-page.webp",
-  telephone: "+55-54-99214-3922",
-  email: "advkarinecorreia@gmail.com",
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: "Rua Marquês do Herval, 1439 - Sala 303 - Centro",
-    addressLocality: "Caxias do Sul",
-    addressRegion: "RS",
-    postalCode: "95020-261",
-    addressCountry: "BR",
-  },
-  geo: {
-    "@type": "GeoCoordinates",
-    latitude: -29.1634,
-    longitude: -51.1796,
-  },
-  openingHoursSpecification: [
-    {
-      "@type": "OpeningHoursSpecification",
-      dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-      opens: "08:00",
-      closes: "18:00",
-    },
-    {
-      "@type": "OpeningHoursSpecification",
-      dayOfWeek: "Saturday",
-      opens: "08:00",
-      closes: "12:00",
-    },
-  ],
-  priceRange: "$$",
-  currenciesAccepted: "BRL",
-  paymentAccepted: "Cash, Credit Card, Bank Transfer",
-  // NOTA: aggregateRating/review removidos por conterem dados fictícios.
-  // Para reexibir rich snippets de avaliação com segurança (política do Google):
-  //   1) usar a nota e a contagem REAIS do Google Business Profile;
-  //   2) as avaliações precisam estar visíveis na própria página.
-  areaServed: [
-    {
-      "@type": "City",
-      name: "Caxias do Sul",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "São Marcos",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Bento Gonçalves",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Flores da Cunha",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Bom Princípio",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Feliz",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Viamão",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Canoas",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Novo Hamburgo",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "City",
-      name: "Gramado",
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    {
-      "@type": "State",
-      name: "Rio Grande do Sul",
-      addressCountry: "BR",
-    },
-  ],
-  sameAs: [
-    "https://www.instagram.com/advkarinepaulino/",
-    "https://www.linkedin.com/in/karine-alves-paulino-6062121b6/",
-    "https://www.facebook.com/karinepaulino",
-  ],
 };
 
 // Dados da pessoa/advogada
 export const personData = {
   "@context": "https://schema.org",
   "@type": "Person",
-  "@id": "https://karinepaulinoadvocacia.com.br/#person",
+  "@id": PERSON_ID,
   name: "Dra. Karine Paulino",
   alternateName: "Karine Paulino",
   givenName: "Karine",
@@ -296,23 +115,18 @@ export const personData = {
   honorificPrefix: "Dra.",
   jobTitle: "Advogada",
   description:
-    "Advogada atuante em Direito do Trabalho, Família e Criminal. OAB/RS 137.760",
-  url: "https://karinepaulinoadvocacia.com.br",
-  image: "https://karinepaulinoadvocacia.com.br/images/logokarinepaulino.svg",
-  telephone: "+55-54-99214-3922",
-  email: "advkarinecorreia@gmail.com",
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: "Rua Marquês do Herval, 1439 - Sala 303 - Centro",
-    addressLocality: "Caxias do Sul",
-    addressRegion: "RS",
-    postalCode: "95020-261",
-    addressCountry: "BR",
+    "Advogada com atuação em Direito do Trabalho, Família, Previdenciário, Cível e Penal. OAB/RS 137.760",
+  url: SITE_URL,
+  image: {
+    "@type": "ImageObject",
+    url: absoluteUrl(FOTO_KARINE.path),
+    width: FOTO_KARINE.width,
+    height: FOTO_KARINE.height,
   },
-  worksFor: {
-    "@type": "LegalService",
-    name: "Dra. Karine Paulino - Advogada",
-  },
+  telephone: TELEPHONE,
+  email: EMAIL,
+  address: OFFICE_ADDRESS,
+  worksFor: { "@id": ORGANIZATION_ID },
   hasCredential: [
     {
       "@type": "EducationalOccupationalCredential",
@@ -327,22 +141,17 @@ export const personData = {
   knowsAbout: [
     "Direito do Trabalho",
     "Direito de Família",
-    "Direito Criminal",
+    "Direito Penal",
     "Direito Previdenciário",
     "Direito Civil",
     "Direito Empresarial",
-    "Advocacia",
-    "Consultoria Jurídica",
   ],
+  // Mesmo dado exibido na Home (seção Sobre): formada pela FSG.
   alumniOf: {
     "@type": "CollegeOrUniversity",
-    name: "Universidade de Caxias do Sul",
+    name: "Faculdade da Serra Gaúcha (FSG)",
   },
-  sameAs: [
-    "https://www.instagram.com/advkarinepaulino/",
-    "https://www.linkedin.com/in/karine-alves-paulino-6062121b6/",
-    "https://www.facebook.com/profile.php?id=61578531631856",
-  ],
+  sameAs: SAME_AS,
   gender: "Female",
   nationality: "Brazilian",
 };
@@ -408,7 +217,7 @@ export const generateArticleData = ({
     name: "Dra. Karine Paulino - Advogada",
     logo: {
       "@type": "ImageObject",
-      url: "https://karinepaulinoadvocacia.com.br/images/logokarinepaulino.svg",
+      url: absoluteUrl(LOGO.path),
     },
   },
   datePublished,
@@ -463,51 +272,9 @@ export const generateServiceData = ({
 });
 
 // Local Business Structured Data
-export const localBusinessData = {
-  "@context": "https://schema.org",
-  "@type": "LegalService",
-  "@id": "https://karinepaulinoadvocacia.com.br/#business",
-  name: "Dra. Karine Paulino - Advogada",
-  image: "https://karinepaulinoadvocacia.com.br/images/logokarinepaulino.svg",
-  telephone: "+55-54-99214-3922",
-  email: "advkarinecorreia@gmail.com",
-  url: "https://karinepaulinoadvocacia.com.br",
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: "Rua Marquês do Herval, 1439 - Sala 303 - Centro",
-    addressLocality: "Caxias do Sul",
-    addressRegion: "RS",
-    postalCode: "95020-261",
-    addressCountry: "BR",
-  },
-  geo: {
-    "@type": "GeoCoordinates",
-    latitude: -29.1634,
-    longitude: -51.1796,
-  },
-  openingHoursSpecification: [
-    {
-      "@type": "OpeningHoursSpecification",
-      dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-      opens: "09:00",
-      closes: "18:00",
-    },
-    {
-      "@type": "OpeningHoursSpecification",
-      dayOfWeek: "Saturday",
-      opens: "08:00",
-      closes: "12:00",
-    },
-  ],
-  priceRange: "$$",
-  paymentAccepted: "Cash, Credit Card, Bank Transfer",
-  currenciesAccepted: "BRL",
-  areaServed: {
-    "@type": "State",
-    name: "Rio Grande do Sul",
-    addressCountry: "BR",
-  },
-};
+// Alias da entidade única do escritório (evita um segundo LegalService com
+// horário ou endereço divergentes).
+export const localBusinessData = organizationData;
 
 // WebSite Structured Data
 export const websiteData = {
@@ -518,7 +285,7 @@ export const websiteData = {
   name: "Dra. Karine Paulino - Advogada",
   description: "Advocacia atuante em Direito do Trabalho, Família e Criminal",
   publisher: {
-    "@id": "https://karinepaulinoadvocacia.com.br/#organization",
+    "@id": ORGANIZATION_ID,
   },
   potentialAction: {
     "@type": "SearchAction",

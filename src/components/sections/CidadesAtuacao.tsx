@@ -62,7 +62,7 @@ export default function CidadesAtuacao() {
         "Capão da Canoa, no Litoral Norte gaúcho, tem forte sazonalidade e trabalho temporário. Atuamos em rescisões irregulares, verbas rescisórias, horas extras e direitos de trabalhadores da temporada.",
     },
     {
-      nome: "São Sebastião do Cai",
+      nome: "São Sebastião do Caí",
       slug: "sao-sebastiao-do-cai",
       destaque: false,
       tipoDireito: "Direito de Família",
@@ -110,8 +110,9 @@ export default function CidadesAtuacao() {
             Atuação em Direito Trabalhista
           </h2>
           <p className="text-lg text-gray-600 max-w-3xl mx-auto">
-            Atendimento especializado em Direito do Trabalho na Serra Gaúcha,
-            Litoral Norte e região. Experiência local com qualidade jurídica.
+            Atuação em Direito do Trabalho na Serra Gaúcha, Litoral Norte e
+            região: atendimento online para as cidades atendidas e presencial no
+            escritório em Caxias do Sul.
           </p>
         </div>
 

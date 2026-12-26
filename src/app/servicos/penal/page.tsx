@@ -108,7 +108,7 @@ export default function PenalPage() {
 
             <div className="bg-gray-50 p-8 rounded-2xl">
               <h3 className="text-2xl font-bold text-gray-900 mb-4">
-                Nossa Especialização
+                Nossa Atuação
               </h3>
               <p className="text-gray-600 mb-6">
                 No Direito Penal, nossa experiência abrange todas as fases do
@@ -135,10 +135,10 @@ export default function PenalPage() {
                   </div>
                   <div>
                     <h4 className="font-semibold text-gray-900">
-                      Experiência Comprovada
+                      Atuação Dedicada
                     </h4>
                     <p className="text-gray-600">
-                      Vasta experiência em casos complexos
+                      Acompanhamento próximo em cada etapa
                     </p>
                   </div>
                 </li>

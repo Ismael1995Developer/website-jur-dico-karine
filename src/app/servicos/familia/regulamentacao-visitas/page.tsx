@@ -224,7 +224,7 @@ export default function RegulamentacaoVisitasPage() {
               Nossos serviços
             </h2>
             <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-              Atendimento especializado em regulamentação de visitas
+              Atendimento dedicado em regulamentação de visitas
             </p>
           </div>
 

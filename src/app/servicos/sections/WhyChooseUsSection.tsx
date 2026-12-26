@@ -32,8 +32,8 @@ export default function WhyChooseUsSection() {
               Consulta
             </h3>
             <p className="text-gray-600">
-              Primeira consulta sem custo para avaliar seu caso e apresentar as
-              melhores estratégias.
+              Consulta para avaliar o seu caso e explicar, com clareza, os
+              caminhos possíveis.
             </p>
           </div>
 
@@ -79,10 +79,11 @@ export default function WhyChooseUsSection() {
               </svg>
             </div>
             <h3 className="text-xl font-semibold text-gray-900 mb-2">
-              Experiência Comprovada
+              Atuação Dedicada
             </h3>
             <p className="text-gray-600">
-              Mais de 3 anos de experiência e +60 casos resolvidos com sucesso.
+              Acompanhamento próximo de cada caso, com informação clara em todas
+              as etapas.
             </p>
           </div>
 
@@ -128,10 +129,11 @@ export default function WhyChooseUsSection() {
               </svg>
             </div>
             <h3 className="text-xl font-semibold text-gray-900 mb-2">
-              Honorários de Êxito
+              Honorários Transparentes
             </h3>
             <p className="text-gray-600">
-              Para casos trabalhistas, só cobramos se ganharmos o processo.
+              Valores combinados por escrito antes do início do trabalho,
+              conforme a tabela de honorários da OAB/RS.
             </p>
           </div>
 

@@ -111,9 +111,9 @@ export default function Header() {
                 priority
               />
               <div className="ml-4">
-                <h1 className="text-xl font-bold text-primary-dark">
+                <p className="text-xl font-bold text-primary-dark">
                   Advogada - Karine Paulino
-                </h1>
+                </p>
                 <p className="text-sm text-gray-600">OAB/RS 137.760</p>
               </div>
             </Link>
@@ -131,9 +131,9 @@ export default function Header() {
                 priority
               />
               <div className="flex flex-col">
-                <h1 className="text-lg font-bold text-primary-dark leading-tight">
+                <p className="text-lg font-bold text-primary-dark leading-tight">
                   Dra. Karine Paulino
-                </h1>
+                </p>
                 <p className="text-xs text-gray-600">OAB/RS 137.760</p>
               </div>
             </Link>

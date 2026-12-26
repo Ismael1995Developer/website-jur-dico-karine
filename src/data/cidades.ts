@@ -11,8 +11,9 @@ export const cidadesData = {
       "Acidentes de trabalho e doenças ocupacionais",
     ],
     titulo: "Advogada Trabalhista em Flores da Cunha RS",
+    tituloSeo: "Advocacia Trabalhista em Flores da Cunha | Dra. Karine Paulino",
     descricao:
-      "Foi demitido ou não recebeu seus direitos? Problemas no trabalho na Serra Gaúcha? Demissão, horas extras, verbas rescisórias. Atendimento presencial e online para trabalhadores. OAB/RS 137.760.",
+      "Direito do Trabalho: rescisão, horas extras na safra e insalubridade. Atendimento online em Flores da Cunha e presencial em Caxias do Sul. OAB/RS 137.760.",
     keywords: [
       "advogado trabalhista flores da cunha",
       "advogada trabalhista flores da cunha",
@@ -26,7 +27,7 @@ export const cidadesData = {
       "advogado trabalhador flores da cunha",
     ],
     contexto:
-      "Flores da Cunha, conhecida por sua produção vitivinícola e comércio local, possui economia diversificada com relações trabalhistas ativas na região. Trabalhadores da cidade frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas no setor vitivinícola e condições de trabalho inadequadas. Nossa atuação em Flores da Cunha é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento próximo para quem precisa buscar seus direitos na Justiça do Trabalho.",
+      "Flores da Cunha, conhecida por sua produção vitivinícola e comércio local, possui economia diversificada com relações trabalhistas ativas na região. Trabalhadores da cidade frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas no setor vitivinícola e condições de trabalho inadequadas. Nossa atuação em Flores da Cunha é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento online, com escritório presencial em Caxias do Sul, para quem precisa buscar seus direitos na Justiça do Trabalho.",
   },
   "sao-marcos": {
     nome: "São Marcos",
@@ -40,8 +41,9 @@ export const cidadesData = {
       "Reconhecimento de vínculo empregatício",
     ],
     titulo: "Advogada Trabalhista em São Marcos RS",
+    tituloSeo: "Advocacia Trabalhista em São Marcos/RS | Dra. Karine Paulino",
     descricao:
-      "Foi demitido ou não recebeu seus direitos? Problemas no trabalho em São Marcos? Demissão, horas extras, verbas rescisórias. Atendimento presencial e online para trabalhadores. OAB/RS 137.760.",
+      "Direito do Trabalho: rescisão, verbas rescisórias, horas extras e FGTS. Atendimento online em São Marcos e presencial em Caxias do Sul. OAB/RS 137.760.",
     keywords: [
       "advogado trabalhista são marcos",
       "advogada trabalhista são marcos",
@@ -55,7 +57,7 @@ export const cidadesData = {
       "advogado trabalhador são marcos",
     ],
     contexto:
-      "São Marcos, cidade em crescimento na Serra Gaúcha, possui economia diversificada com relações trabalhistas ativas. Trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas e questões com FGTS no setor comercial e de serviços. Nossa atuação em São Marcos é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento próximo para quem precisa buscar seus direitos na Justiça do Trabalho.",
+      "São Marcos, cidade em crescimento na Serra Gaúcha, possui economia diversificada com relações trabalhistas ativas. Trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas e questões com FGTS no setor comercial e de serviços. Nossa atuação em São Marcos é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento online, com escritório presencial em Caxias do Sul, para quem precisa buscar seus direitos na Justiça do Trabalho.",
   },
   "bento-goncalves": {
     nome: "Bento Gonçalves",
@@ -75,8 +77,9 @@ export const cidadesData = {
       "Acidentes de trabalho e doenças ocupacionais",
     ],
     titulo: "Advogada Trabalhista em Bento Gonçalves RS",
+    tituloSeo: "Advocacia Trabalhista em Bento Gonçalves | Dra. Karine Paulino",
     descricao:
-      "Foi demitido na indústria do vinho ou não recebeu seus direitos? Problemas no trabalho em Bento Gonçalves? Demissão, horas extras, verbas rescisórias. Atendimento presencial e online para trabalhadores. OAB/RS 137.760.",
+      "Rescisão, horas extras, insalubridade e acidente de trabalho. Atendimento online em Bento Gonçalves e presencial em Caxias do Sul. OAB/RS 137.760.",
     keywords: [
       "advogado trabalhista bento gonçalves",
       "advogada trabalhista bento gonçalves",
@@ -91,7 +94,7 @@ export const cidadesData = {
       "advogado trabalhador bento gonçalves",
     ],
     contexto:
-      "Bento Gonçalves, capital brasileira do vinho, possui forte presença de indústrias vitivinícolas, metalúrgicas e comércio. Com um mercado de trabalho robusto, trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas na indústria vitivinícola e condições de trabalho inadequadas. Nossa atuação em Bento Gonçalves é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento próximo para quem precisa buscar seus direitos na Justiça do Trabalho, especialmente trabalhadores do setor vitivinícola, metalúrgico e comércio local.",
+      "Bento Gonçalves, capital brasileira do vinho, possui forte presença de indústrias vitivinícolas, metalúrgicas e comércio. Com um mercado de trabalho robusto, trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas na indústria vitivinícola e condições de trabalho inadequadas. Nossa atuação em Bento Gonçalves é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento online, com escritório presencial em Caxias do Sul, para quem precisa buscar seus direitos na Justiça do Trabalho, especialmente trabalhadores do setor vitivinícola, metalúrgico e comércio local.",
   },
   farroupilha: {
     nome: "Farroupilha",
@@ -105,8 +108,9 @@ export const cidadesData = {
       "Adicional de insalubridade",
     ],
     titulo: "Advogada Trabalhista em Farroupilha RS",
+    tituloSeo: "Advocacia Trabalhista em Farroupilha/RS | Dra. Karine Paulino",
     descricao:
-      "Foi demitido ou não recebeu seus direitos? Problemas no trabalho em Farroupilha? Demissão, horas extras, verbas rescisórias. Atendimento presencial e online para trabalhadores. OAB/RS 137.760.",
+      "Verbas rescisórias, horas extras, insalubridade e acidente de trabalho. Atendimento online em Farroupilha e presencial em Caxias do Sul. OAB/RS 137.760.",
     keywords: [
       "advogado trabalhista farroupilha",
       "advogada trabalhista farroupilha",
@@ -120,7 +124,7 @@ export const cidadesData = {
       "advogado trabalhador farroupilha",
     ],
     contexto:
-      "Farroupilha, conhecida por sua produção de vinhos e espumantes, além de indústrias diversificadas, possui um mercado de trabalho ativo. Trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas na indústria vitivinícola e acidentes de trabalho. Nossa atuação em Farroupilha é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento próximo para quem precisa buscar seus direitos na Justiça do Trabalho, com foco em rescisões, verbas rescisórias e ações trabalhistas.",
+      "Farroupilha, conhecida por sua produção de vinhos e espumantes, além de indústrias diversificadas, possui um mercado de trabalho ativo. Trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas na indústria vitivinícola e acidentes de trabalho. Nossa atuação em Farroupilha é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento online, com escritório presencial em Caxias do Sul, para quem precisa buscar seus direitos na Justiça do Trabalho, com foco em rescisões, verbas rescisórias e ações trabalhistas.",
   },
   "antonio-prado": {
     nome: "Antônio Prado",
@@ -134,8 +138,10 @@ export const cidadesData = {
       "Irregularidades no FGTS e seguro-desemprego",
     ],
     titulo: "Advogada Trabalhista em Antônio Prado RS",
+    tituloSeo:
+      "Advocacia Trabalhista em Antônio Prado/RS | Dra. Karine Paulino",
     descricao:
-      "Foi demitido ou não recebeu seus direitos? Problemas no trabalho? Demissão, horas extras. Atendimento presencial e online para trabalhadores. OAB/RS 137.760.",
+      "Direito do Trabalho: rescisão, verbas rescisórias, horas extras e FGTS. Atendimento online em Antônio Prado e presencial em Caxias do Sul. OAB/RS 137.760.",
     keywords: [
       "advogado trabalhista em antonio prado",
       "advogada trabalhista antonio prado rs",
@@ -147,7 +153,7 @@ export const cidadesData = {
       "advogado serra gaúcha",
     ],
     contexto:
-      "Antônio Prado, localizada na Serra Gaúcha, possui forte atividade industrial, comercial e de serviços. Trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias e horas extras não pagas. Nossa atuação em Antônio Prado é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento próximo para quem precisa buscar seus direitos na Justiça do Trabalho.",
+      "Antônio Prado, localizada na Serra Gaúcha, possui forte atividade industrial, comercial e de serviços. Trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias e horas extras não pagas. Nossa atuação em Antônio Prado é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento online, com escritório presencial em Caxias do Sul, para quem precisa buscar seus direitos na Justiça do Trabalho.",
   },
   "capao-da-canoa": {
     nome: "Capão da Canoa",
@@ -161,8 +167,10 @@ export const cidadesData = {
       "Rescisões irregulares e direitos não reconhecidos",
     ],
     titulo: "Advogada Trabalhista em Capão da Canoa RS",
+    tituloSeo:
+      "Advocacia Trabalhista em Capão da Canoa/RS | Dra. Karine Paulino",
     descricao:
-      "Foi demitido na temporada ou não recebeu seus direitos? Problemas no trabalho no Litoral Norte? Demissão, horas extras, verbas rescisórias. Atendimento presencial e online para trabalhadores. OAB/RS 137.760.",
+      "Trabalho sem registro, verbas rescisórias e horas extras na temporada. Atendimento online em Capão da Canoa e presencial em Caxias do Sul. OAB/RS 137.760.",
     keywords: [
       "advogado trabalhista capão da canoa",
       "advogada trabalhista capão da canoa",
@@ -178,11 +186,11 @@ export const cidadesData = {
       "advogado trabalhador temporada capão da canoa",
     ],
     contexto:
-      "Capão da Canoa, importante cidade do Litoral Norte do Rio Grande do Sul, possui economia fortemente baseada em turismo, comércio e serviços. A alta sazonalidade da região gera situações específicas: trabalhadores temporários que não recebem verbas rescisórias, horas extras não pagas durante a temporada, demissões irregulares e falta de pagamento de direitos trabalhistas. Nossa atuação em Capão da Canoa é voltada à defesa dos direitos do trabalhador do setor turístico, comercial e de serviços, oferecendo orientação jurídica clara e atendimento próximo para quem precisa buscar seus direitos na Justiça do Trabalho, especialmente em casos relacionados à sazonalidade e trabalho temporário.",
+      "Capão da Canoa, importante cidade do Litoral Norte do Rio Grande do Sul, possui economia fortemente baseada em turismo, comércio e serviços. A alta sazonalidade da região gera situações específicas: trabalhadores temporários que não recebem verbas rescisórias, horas extras não pagas durante a temporada, demissões irregulares e falta de pagamento de direitos trabalhistas. Nossa atuação em Capão da Canoa é voltada à defesa dos direitos do trabalhador do setor turístico, comercial e de serviços, oferecendo orientação jurídica clara e atendimento online, com escritório presencial em Caxias do Sul, para quem precisa buscar seus direitos na Justiça do Trabalho, especialmente em casos relacionados à sazonalidade e trabalho temporário.",
   },
   "sao-sebastiao-do-cai": {
-    nome: "São Sebastião do Cai",
-    nomeCompleto: "São Sebastião do Cai - RS",
+    nome: "São Sebastião do Caí",
+    nomeCompleto: "São Sebastião do Caí - RS",
     regiao: "Vale do Caí",
     setores: ["Indústria", "Comércio", "Serviços", "Calçadista"],
     demandasComuns: [
@@ -191,25 +199,27 @@ export const cidadesData = {
       "Horas extras não pagas na indústria",
       "Irregularidades no recolhimento do FGTS",
     ],
-    titulo: "Advogada Trabalhista em São Sebastião do Cai RS",
+    titulo: "Advogada Trabalhista em São Sebastião do Caí RS",
+    tituloSeo:
+      "Direito do Trabalho em São Sebastião do Caí | Dra. Karine Paulino",
     descricao:
-      "Foi demitido ou não recebeu seus direitos? Problemas no trabalho no Vale do Cai? Demissão, horas extras, verbas rescisórias. Atendimento presencial e online para trabalhadores. OAB/RS 137.760.",
+      "Rescisão, horas extras, FGTS e acidente de trabalho. Atendimento online em São Sebastião do Caí e presencial em Caxias do Sul. OAB/RS 137.760.",
     keywords: [
-      "advogado trabalhista são sebastião do cai",
-      "advogada trabalhista são sebastião do cai",
-      "advogados trabalhistas são sebastião do cai",
-      "advogado direito do trabalho são sebastião do cai",
-      "advogada direito trabalhista são sebastião do cai",
-      "escritório advocacia trabalhista são sebastião do cai",
-      "advogado rescisão trabalhista são sebastião do cai",
-      "advogado trabalhista vale do cai",
+      "advogado trabalhista são sebastião do caí",
+      "advogada trabalhista são sebastião do caí",
+      "advogados trabalhistas são sebastião do caí",
+      "advogado direito do trabalho são sebastião do caí",
+      "advogada direito trabalhista são sebastião do caí",
+      "escritório advocacia trabalhista são sebastião do caí",
+      "advogado rescisão trabalhista são sebastião do caí",
+      "advogado trabalhista vale do caí",
       "advogado trabalhista serra gaúcha",
       "advogado trabalhista região metropolitana porto alegre",
-      "advogado demissão são sebastião do cai",
-      "advogado trabalhador são sebastião do cai",
+      "advogado demissão são sebastião do caí",
+      "advogado trabalhador são sebastião do caí",
     ],
     contexto:
-      "São Sebastião do Cai, localizada no Vale do Cai e próxima à Região Metropolitana de Porto Alegre, possui economia diversificada baseada em indústria, comércio e serviços. Trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas, acidentes de trabalho e questões com FGTS. Nossa atuação em São Sebastião do Cai é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento próximo para quem precisa buscar seus direitos na Justiça do Trabalho, com foco em rescisões, verbas rescisórias e ações trabalhistas.",
+      "São Sebastião do Caí, localizada no Vale do Caí e próxima à Região Metropolitana de Porto Alegre, possui economia diversificada baseada em indústria, comércio e serviços. Trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas, acidentes de trabalho e questões com FGTS. Nossa atuação em São Sebastião do Caí é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento online, com escritório presencial em Caxias do Sul, para quem precisa buscar seus direitos na Justiça do Trabalho, com foco em rescisões, verbas rescisórias e ações trabalhistas.",
   },
   "nova-petropolis": {
     nome: "Nova Petrópolis",
@@ -223,8 +233,9 @@ export const cidadesData = {
       "Trabalho sazonal e contratos temporários",
     ],
     titulo: "Advogada Trabalhista em Nova Petrópolis RS",
+    tituloSeo: "Advocacia Trabalhista em Nova Petrópolis | Dra. Karine Paulino",
     descricao:
-      "Foi demitido ou não recebeu seus direitos? Problemas no trabalho em Nova Petrópolis? Demissão, horas extras, verbas rescisórias. Atendimento presencial e online para trabalhadores. OAB/RS 137.760.",
+      "Direito do Trabalho: rescisão, horas extras e contrato temporário. Atendimento online em Nova Petrópolis e presencial em Caxias do Sul. OAB/RS 137.760.",
     keywords: [
       "advogado trabalhista nova petrópolis",
       "advogada trabalhista nova petrópolis",
@@ -240,7 +251,7 @@ export const cidadesData = {
       "advogado trabalhador nova petrópolis",
     ],
     contexto:
-      "Nova Petrópolis, conhecida como a Capital Nacional do Cooperativismo, possui forte tradição alemã com economia baseada em turismo, comércio, indústria têxtil e cooperativas. Trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas no setor turístico e questões específicas relacionadas ao cooperativismo. Nossa atuação em Nova Petrópolis é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento próximo para quem precisa buscar seus direitos na Justiça do Trabalho, com atenção às particularidades do cooperativismo e do setor turístico.",
+      "Nova Petrópolis, conhecida como a Capital Nacional do Cooperativismo, possui forte tradição alemã com economia baseada em turismo, comércio, indústria têxtil e cooperativas. Trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas no setor turístico e questões específicas relacionadas ao cooperativismo. Nossa atuação em Nova Petrópolis é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento online, com escritório presencial em Caxias do Sul, para quem precisa buscar seus direitos na Justiça do Trabalho, com atenção às particularidades do cooperativismo e do setor turístico.",
   },
   garibaldi: {
     nome: "Garibaldi",
@@ -254,8 +265,9 @@ export const cidadesData = {
       "Acidentes de trabalho e doenças ocupacionais",
     ],
     titulo: "Advogada Trabalhista em Garibaldi RS",
+    tituloSeo: "Advocacia Trabalhista em Garibaldi/RS | Dra. Karine Paulino",
     descricao:
-      "Foi demitido na indústria do espumante ou não recebeu seus direitos? Problemas no trabalho em Garibaldi? Demissão, horas extras, verbas rescisórias. Atendimento presencial e online para trabalhadores. OAB/RS 137.760.",
+      "Rescisão, horas extras, insalubridade e acidente de trabalho. Atendimento online em Garibaldi e presencial em Caxias do Sul. OAB/RS 137.760.",
     keywords: [
       "advogado trabalhista garibaldi",
       "advogada trabalhista garibaldi",
@@ -271,7 +283,7 @@ export const cidadesData = {
       "advogado trabalhador garibaldi",
     ],
     contexto:
-      "Garibaldi, conhecida como a Capital Nacional do Espumante, possui forte presença da indústria vitivinícola, além de metalúrgicas e comércio diversificado. Trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas na indústria vitivinícola e condições de trabalho inadequadas. Nossa atuação em Garibaldi é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento próximo para quem precisa buscar seus direitos na Justiça do Trabalho, especialmente trabalhadores do setor vitivinícola, metalúrgico e comércio local.",
+      "Garibaldi, conhecida como a Capital Nacional do Espumante, possui forte presença da indústria vitivinícola, além de metalúrgicas e comércio diversificado. Trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas na indústria vitivinícola e condições de trabalho inadequadas. Nossa atuação em Garibaldi é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento online, com escritório presencial em Caxias do Sul, para quem precisa buscar seus direitos na Justiça do Trabalho, especialmente trabalhadores do setor vitivinícola, metalúrgico e comércio local.",
   },
   "carlos-barbosa": {
     nome: "Carlos Barbosa",
@@ -285,8 +297,10 @@ export const cidadesData = {
       "Adicional de insalubridade",
     ],
     titulo: "Advogada Trabalhista em Carlos Barbosa RS",
+    tituloSeo:
+      "Advocacia Trabalhista em Carlos Barbosa/RS | Dra. Karine Paulino",
     descricao:
-      "Foi demitido ou não recebeu seus direitos? Problemas no trabalho em Carlos Barbosa? Demissão, horas extras, verbas rescisórias. Atendimento presencial e online para trabalhadores. OAB/RS 137.760.",
+      "Rescisão, horas extras, adicional noturno e acidente de trabalho. Atendimento online em Carlos Barbosa e presencial em Caxias do Sul. OAB/RS 137.760.",
     keywords: [
       "advogado trabalhista carlos barbosa",
       "advogada trabalhista carlos barbosa",
@@ -302,7 +316,7 @@ export const cidadesData = {
       "advogado trabalhador carlos barbosa",
     ],
     contexto:
-      "Carlos Barbosa, localizada na Serra Gaúcha próxima a Bento Gonçalves, possui economia baseada em indústria metalúrgica, comércio e serviços. Trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas nas indústrias metalúrgicas e condições de trabalho inadequadas. Nossa atuação em Carlos Barbosa é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento próximo para quem precisa buscar seus direitos na Justiça do Trabalho, com foco em rescisões contratuais, verbas rescisórias e ações trabalhistas.",
+      "Carlos Barbosa, localizada na Serra Gaúcha próxima a Bento Gonçalves, possui economia baseada em indústria metalúrgica, comércio e serviços. Trabalhadores da região frequentemente enfrentam situações como demissões irregulares, falta de pagamento de verbas rescisórias, horas extras não pagas nas indústrias metalúrgicas e condições de trabalho inadequadas. Nossa atuação em Carlos Barbosa é voltada à defesa dos direitos do trabalhador, oferecendo orientação jurídica clara e atendimento online, com escritório presencial em Caxias do Sul, para quem precisa buscar seus direitos na Justiça do Trabalho, com foco em rescisões contratuais, verbas rescisórias e ações trabalhistas.",
   },
 };
 
@@ -317,10 +331,12 @@ export const servicosTrabalhistas = [
   "Negociação e Acordo Trabalhista",
 ];
 
+// Diferenciais das páginas de cidade: informativos, sem título de
+// especialista nem promessa de resultado (Provimento 205/2021 da OAB).
 export const diferenciais = [
-  "Especialização em Direito Trabalhista",
-  "Atendimento Presencial na Região",
-  "Consultoria Online Disponível",
+  "Atuação em Direito do Trabalho",
+  "Atendimento online para toda a região",
+  "Atendimento presencial no escritório em Caxias do Sul",
+  "Orientação jurídica clara em cada etapa",
   "OAB/RS 137.760 - Registro Ativo",
-  "Atuação Conforme Ética OAB",
 ];

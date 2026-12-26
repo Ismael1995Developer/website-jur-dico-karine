@@ -2,7 +2,7 @@
 <browserconfig>
     <msapplication>
         <tile>
-            <square150x150logo src="/images/logo-tranparente-e-circular.webp"/>
+            <square150x150logo src="/icon-192.png"/>
             <TileColor>#1e40af</TileColor>
         </tile>
     </msapplication>

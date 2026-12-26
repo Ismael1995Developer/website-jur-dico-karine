@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import dynamic from "next/dynamic";
 import Hero from "@/components/Hero";
 import StructuredData from "@/components/StructuredData";
+import WebPageSchema from "@/components/structured-data/WebPageSchema";
 import {
   ServicesSection,
   SpecificServicesSection,
@@ -53,29 +54,32 @@ const CTASection = dynamic(() => import("@/components/sections/CTASection"), {
 });
 
 import { env } from "@/config/env";
+import { SITE_URL, SOCIAL_IMAGE } from "@/data/escritorio";
 
-// Metadata para SEO e compartilhamento - Foco em Direito Trabalhista para aumentar CTR
+// Home = escritório (todas as áreas). A busca "advogado trabalhista em Caxias
+// do Sul" fica com /atuacao/caxias-do-sul, para as duas não disputarem a
+// mesma consulta. Texto informativo, sem urgência comercial (OAB).
+const HOME_TITLE = "Advocacia em Caxias do Sul/RS | Dra. Karine Paulino";
+const HOME_DESCRIPTION =
+  "Escritório de advocacia em Caxias do Sul: Direito do Trabalho, Família, Previdenciário, Cível e Penal. Atendimento presencial e online. OAB/RS 137.760.";
+
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = env.SITE_URL;
-  const title =
-    "Advogada Trabalhista em Caxias do Sul | Direitos do Trabalhador";
-  const description =
-    "Foi demitido, não recebeu verbas rescisórias ou sofreu assédio? Atendimento em Caxias do Sul. Fale com a advogada agora no WhatsApp.";
+  const title = HOME_TITLE;
+  const description = HOME_DESCRIPTION;
 
   return {
     title,
     description,
     keywords: [
-      "advogada trabalhista Caxias do Sul",
-      "direitos do trabalhador",
-      "verbas rescisórias",
-      "assédio moral trabalho",
-      "demissão sem justa causa",
+      "advocacia Caxias do Sul",
+      "escritório de advocacia Caxias do Sul",
       "advogada Caxias do Sul",
       "advogada trabalhista",
-      "direito trabalhista",
-      "consulta trabalhista",
-      "defesa trabalhista",
+      "direito de família",
+      "direito previdenciário",
+      "direito cível",
+      "direito penal",
     ],
     authors: [{ name: "Dra. Karine Paulino" }],
     creator: "Dra. Karine Paulino",
@@ -91,20 +95,19 @@ export async function generateMetadata(): Promise<Metadata> {
       url: siteUrl,
       images: [
         {
-          url: `${siteUrl}/images/social-share-1200x630.webp`,
-          width: 1200,
-          height: 630,
-          alt: "Dra. Karine Paulino - Advogada Trabalhista Caxias do Sul",
-          type: "image/webp",
+          url: `${siteUrl}${SOCIAL_IMAGE.path}`,
+          width: SOCIAL_IMAGE.width,
+          height: SOCIAL_IMAGE.height,
+          alt: "Dra. Karine Paulino, advogada em Caxias do Sul/RS",
+          type: SOCIAL_IMAGE.type,
         },
       ],
     },
     twitter: {
       card: "summary_large_image",
       title,
-      description:
-        "Advogada Trabalhista em Caxias do Sul. Defendendo os direitos do trabalhador.",
-      images: [`${siteUrl}/images/social-share-1200x630.webp`],
+      description,
+      images: [`${siteUrl}${SOCIAL_IMAGE.path}`],
       creator: "@karinepaulino",
       site: "@karinepaulino",
     },
@@ -128,8 +131,14 @@ export const revalidate = 3600; // 1 hora
 export default function Home() {
   return (
     <>
-      {/* Structured Data - Scripts JSON-LD não afetam landmarks */}
-      <StructuredData type="organization" data={{}} />
+      {/* Structured Data - Scripts JSON-LD não afetam landmarks.
+          O LegalService #organization já vem do layout (OrganizationSchema):
+          não repetir aqui. */}
+      <WebPageSchema
+        url={`${SITE_URL}/`}
+        name={HOME_TITLE}
+        description={HOME_DESCRIPTION}
+      />
       <StructuredData type="person" data={{}} />
       <StructuredData type="faq" data={{ faqs: generalFAQs }} />
 

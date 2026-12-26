@@ -1,38 +1,42 @@
 import type { Metadata } from "next";
 import CidadeTemplate from "@/components/pages/CidadeTemplate";
 import { cidadesData } from "@/data/cidades";
+import { SOCIAL_IMAGE } from "@/data/escritorio";
 import { env } from "@/config/env";
 
 const cidadeInfo = cidadesData["sao-sebastiao-do-cai"];
+const url = `${env.SITE_URL}/atuacao/sao-sebastiao-do-cai`;
+const socialImage = `${env.SITE_URL}${SOCIAL_IMAGE.path}`;
 
 export const metadata: Metadata = {
-  title: `${cidadeInfo.titulo} | Direitos do Trabalhador`,
+  title: cidadeInfo.tituloSeo,
   description: cidadeInfo.descricao,
   keywords: cidadeInfo.keywords,
   alternates: {
-    canonical: `${env.SITE_URL}/atuacao/sao-sebastiao-do-cai`,
+    canonical: url,
   },
   openGraph: {
-    title: `${cidadeInfo.titulo} | Dra. Karine Paulino`,
+    title: cidadeInfo.tituloSeo,
     description: cidadeInfo.descricao,
-    url: `${env.SITE_URL}/atuacao/sao-sebastiao-do-cai`,
+    url,
     siteName: "Dra. Karine Paulino Advogada",
     type: "website",
     locale: "pt_BR",
     images: [
       {
-        url: `${env.SITE_URL}/images/foto-karine-home-page.webp`,
-        width: 1200,
-        height: 630,
-        alt: `${cidadeInfo.titulo} - Dra. Karine Paulino`,
+        url: socialImage,
+        width: SOCIAL_IMAGE.width,
+        height: SOCIAL_IMAGE.height,
+        type: SOCIAL_IMAGE.type,
+        alt: `Dra. Karine Paulino, advogada trabalhista com atendimento para ${cidadeInfo.nome}/RS`,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: `${cidadeInfo.titulo} | Dra. Karine Paulino`,
+    title: cidadeInfo.tituloSeo,
     description: cidadeInfo.descricao,
-    images: [`${env.SITE_URL}/images/foto-karine-home-page.webp`],
+    images: [socialImage],
   },
   robots: {
     index: true,

@@ -108,7 +108,7 @@ export default function CivelPage() {
 
             <div className="bg-gray-50 p-8 rounded-2xl">
               <h3 className="text-2xl font-bold text-gray-900 mb-4">
-                Nossa Especialização
+                Nossa Atuação
               </h3>
               <p className="text-gray-600 mb-6">
                 No Direito Civil, oferecemos consultoria completa para empresas

@@ -1,42 +1,55 @@
+import {
+  EMAIL,
+  FOTO_KARINE,
+  LOGO,
+  OFFICE_ADDRESS,
+  OFFICE_GEO,
+  OPENING_HOURS,
+  ORGANIZATION_ID,
+  SAME_AS,
+  SITE_URL,
+  SOCIAL_IMAGE,
+  TELEPHONE,
+  absoluteUrl,
+} from "@/data/escritorio";
+
 interface LocalBusinessSchemaProps {
   cidade: string;
   cidadeSlug: string;
 }
 
+/**
+ * Attorney das páginas /atuacao/*.
+ *
+ * O `address` e o `geo` são SEMPRE os da sede física em Caxias do Sul: o
+ * escritório não tem endereço nas outras cidades, e declarar a cidade da
+ * página como endereço seria uma informação enganosa de sede (Provimento
+ * 205/2021 da OAB e diretrizes do Google). A cidade da página entra em
+ * `areaServed`.
+ */
 export default function LocalBusinessSchema({
   cidade,
   cidadeSlug,
 }: LocalBusinessSchemaProps) {
-  const coordinates: { [key: string]: { lat: number; lng: number } } = {
-    "caxias-do-sul": { lat: -29.1634, lng: -51.1797 },
-    "flores-da-cunha": { lat: -29.0269, lng: -51.1828 },
-    "sao-marcos": { lat: -28.9739, lng: -51.0711 },
-    "bento-goncalves": { lat: -29.1717, lng: -51.5186 },
-    farroupilha: { lat: -29.2248, lng: -51.3474 },
-    "antonio-prado": { lat: -28.857, lng: -51.2881 },
-    "capao-da-canoa": { lat: -29.7458, lng: -50.0097 },
-    "sao-sebastiao-do-cai": { lat: -29.5869, lng: -51.3758 },
-    "nova-petropolis": { lat: -29.3744, lng: -51.1136 },
-    garibaldi: { lat: -29.2564, lng: -51.5336 },
-    "carlos-barbosa": { lat: -29.2981, lng: -51.5031 },
-  };
-
-  const coord = coordinates[cidadeSlug] || coordinates["caxias-do-sul"];
+  const isSede = cidadeSlug === "caxias-do-sul";
+  const url = `${SITE_URL}/atuacao/${cidadeSlug}`;
 
   const schema = {
     "@context": "https://schema.org",
     "@type": "Attorney",
-    "@id": `https://karinepaulinoadvocacia.com.br/atuacao/${cidadeSlug}#attorney`,
+    "@id": `${url}#attorney`,
     name: "Dra. Karine Paulino - Advogada Trabalhista",
     alternateName: "Karine Paulino Advogada",
-    description: `Advogada atuante em Direito do Trabalho em ${cidade}. OAB/RS 137.760. Atendimento presencial e online.`,
-    url: `https://karinepaulinoadvocacia.com.br/atuacao/${cidadeSlug}`,
-    image:
-      "https://karinepaulinoadvocacia.com.br/images/foto-karine-home-page.webp",
-    logo: "https://karinepaulinoadvocacia.com.br/images/logo-tranparente-e-circular.webp",
-    email: "advkarinecorreia@gmail.com",
-    telephone: "+55-54-99214-3922",
+    description: isSede
+      ? "Advogada com atuação em Direito do Trabalho em Caxias do Sul. OAB/RS 137.760. Atendimento presencial e online."
+      : `Advogada com atuação em Direito do Trabalho. Atendimento online em ${cidade} e presencial no escritório em Caxias do Sul. OAB/RS 137.760.`,
+    url,
+    image: [absoluteUrl(SOCIAL_IMAGE.path), absoluteUrl(FOTO_KARINE.path)],
+    logo: absoluteUrl(LOGO.path),
+    email: EMAIL,
+    telephone: TELEPHONE,
     priceRange: "$$",
+    parentOrganization: { "@id": ORGANIZATION_ID },
     areaServed: {
       "@type": "City",
       name: cidade,
@@ -45,32 +58,12 @@ export default function LocalBusinessSchema({
         name: "Rio Grande do Sul",
       },
     },
-    address: {
-      "@type": "PostalAddress",
-      addressLocality: cidade,
-      addressRegion: "RS",
-      addressCountry: "BR",
-    },
-    geo: {
-      "@type": "GeoCoordinates",
-      latitude: coord.lat,
-      longitude: coord.lng,
-    },
-    openingHoursSpecification: [
-      {
-        "@type": "OpeningHoursSpecification",
-        dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-        opens: "09:00",
-        closes: "18:00",
-      },
-    ],
-    sameAs: [
-      "https://www.instagram.com/advkarinepaulino/",
-      "https://www.linkedin.com/in/karine-alves-paulino-6062121b6/",
-    ],
+    address: OFFICE_ADDRESS,
+    geo: OFFICE_GEO,
+    openingHoursSpecification: OPENING_HOURS,
+    sameAs: SAME_AS,
     knowsAbout: [
       "Direito do Trabalho",
-      "Direito Trabalhista",
       "Rescisão Contratual",
       "Verbas Rescisórias",
       "Ações Trabalhistas",

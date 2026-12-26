@@ -26,7 +26,7 @@ export const faqsCidades = {
     {
       question: "Existe advogado trabalhista em Flores da Cunha?",
       answer:
-        "Sim. A Dra. Karine Paulino atende Flores da Cunha e região com atuação em Direito do Trabalho, oferecendo atendimento presencial e online com registro OAB/RS 137.760.",
+        "Sim. A Dra. Karine Paulino atende Flores da Cunha e região com atuação em Direito do Trabalho, com atendimento online e presencial no escritório em Caxias do Sul (OAB/RS 137.760).",
     },
     {
       question: "Quais demandas trabalhistas são comuns em Flores da Cunha?",
@@ -43,7 +43,7 @@ export const faqsCidades = {
     {
       question: "Existe advogado trabalhista em São Marcos?",
       answer:
-        "Sim. A Dra. Karine Paulino atende São Marcos e região com atuação em Direito do Trabalho, oferecendo atendimento presencial e online com registro OAB/RS 137.760.",
+        "Sim. A Dra. Karine Paulino atende São Marcos e região com atuação em Direito do Trabalho, com atendimento online e presencial no escritório em Caxias do Sul (OAB/RS 137.760).",
     },
     {
       question: "Quais demandas trabalhistas são comuns em São Marcos?",
@@ -60,7 +60,7 @@ export const faqsCidades = {
     {
       question: "Existe advogado trabalhista em Bento Gonçalves?",
       answer:
-        "Sim. A Dra. Karine Paulino atende Bento Gonçalves e região com atuação em Direito do Trabalho, oferecendo atendimento presencial e online com registro OAB/RS 137.760.",
+        "Sim. A Dra. Karine Paulino atende Bento Gonçalves e região com atuação em Direito do Trabalho, com atendimento online e presencial no escritório em Caxias do Sul (OAB/RS 137.760).",
     },
     {
       question: "Quais demandas trabalhistas são comuns em Bento Gonçalves?",
@@ -77,7 +77,7 @@ export const faqsCidades = {
     {
       question: "Existe advogado trabalhista em Farroupilha?",
       answer:
-        "Sim. A Dra. Karine Paulino atende Farroupilha e região com atuação em Direito do Trabalho, oferecendo atendimento presencial e online com registro OAB/RS 137.760.",
+        "Sim. A Dra. Karine Paulino atende Farroupilha e região com atuação em Direito do Trabalho, com atendimento online e presencial no escritório em Caxias do Sul (OAB/RS 137.760).",
     },
     {
       question: "Quais demandas trabalhistas são comuns em Farroupilha?",
@@ -94,7 +94,7 @@ export const faqsCidades = {
     {
       question: "Existe advogado trabalhista em Antônio Prado?",
       answer:
-        "Sim. A Dra. Karine Paulino atende Antônio Prado e região com atuação em Direito do Trabalho, oferecendo atendimento presencial e online com registro OAB/RS 137.760.",
+        "Sim. A Dra. Karine Paulino atende Antônio Prado e região com atuação em Direito do Trabalho, com atendimento online e presencial no escritório em Caxias do Sul (OAB/RS 137.760).",
     },
     {
       question: "Quais demandas trabalhistas são comuns em Antônio Prado?",
@@ -111,7 +111,7 @@ export const faqsCidades = {
     {
       question: "Existe advogado trabalhista em Capão da Canoa?",
       answer:
-        "Sim. A Dra. Karine Paulino atende Capão da Canoa e região do Litoral Norte com atuação em Direito do Trabalho, oferecendo atendimento presencial e online com registro OAB/RS 137.760.",
+        "Sim. A Dra. Karine Paulino atende Capão da Canoa e região do Litoral Norte com atuação em Direito do Trabalho, com atendimento online e presencial no escritório em Caxias do Sul (OAB/RS 137.760).",
     },
     {
       question: "Quais demandas trabalhistas são comuns em Capão da Canoa?",
@@ -121,33 +121,33 @@ export const faqsCidades = {
     {
       question: "Como agendar uma consulta trabalhista em Capão da Canoa?",
       answer:
-        "Basta entrar em contato pelo WhatsApp (54) 99214-3922 ou pelo e-mail advkarinecorreia@gmail.com para agendar uma avaliação do seu caso trabalhista em Capão da Canoa. Atendimento presencial e online disponível.",
+        "Basta entrar em contato pelo WhatsApp (54) 99214-3922 ou pelo e-mail advkarinecorreia@gmail.com para agendar uma avaliação do seu caso trabalhista em Capão da Canoa. Atendimento online, ou presencial no escritório em Caxias do Sul.",
     },
   ],
   "sao-sebastiao-do-cai": [
     {
-      question: "Existe advogado trabalhista em São Sebastião do Cai?",
+      question: "Existe advogado trabalhista em São Sebastião do Caí?",
       answer:
-        "Sim. A Dra. Karine Paulino atende São Sebastião do Cai e região do Vale do Cai com atuação em Direito do Trabalho, oferecendo atendimento presencial e online com registro OAB/RS 137.760.",
+        "Sim. A Dra. Karine Paulino atende São Sebastião do Caí e região do Vale do Caí com atuação em Direito do Trabalho, com atendimento online e presencial no escritório em Caxias do Sul (OAB/RS 137.760).",
     },
     {
       question:
-        "Quais demandas trabalhistas são comuns em São Sebastião do Cai?",
+        "Quais demandas trabalhistas são comuns em São Sebastião do Caí?",
       answer:
-        "No Vale do Cai, especialmente em São Sebastião do Cai, são frequentes casos envolvendo rescisões, verbas atrasadas, horas extras não pagas, acidentes de trabalho e questões com FGTS nas indústrias e comércio local. Cada situação requer análise personalizada.",
+        "No Vale do Caí, especialmente em São Sebastião do Caí, são frequentes casos envolvendo rescisões, verbas atrasadas, horas extras não pagas, acidentes de trabalho e questões com FGTS nas indústrias e comércio local. Cada situação requer análise personalizada.",
     },
     {
       question:
-        "Como agendar uma consulta trabalhista em São Sebastião do Cai?",
+        "Como agendar uma consulta trabalhista em São Sebastião do Caí?",
       answer:
-        "Basta entrar em contato pelo WhatsApp (54) 99214-3922 ou pelo e-mail advkarinecorreia@gmail.com para agendar uma avaliação do seu caso trabalhista em São Sebastião do Cai.",
+        "Basta entrar em contato pelo WhatsApp (54) 99214-3922 ou pelo e-mail advkarinecorreia@gmail.com para agendar uma avaliação do seu caso trabalhista em São Sebastião do Caí.",
     },
   ],
   "nova-petropolis": [
     {
       question: "Existe advogado trabalhista em Nova Petrópolis?",
       answer:
-        "Sim. A Dra. Karine Paulino atende Nova Petrópolis e região com atuação em Direito do Trabalho, oferecendo atendimento presencial e online com registro OAB/RS 137.760.",
+        "Sim. A Dra. Karine Paulino atende Nova Petrópolis e região com atuação em Direito do Trabalho, com atendimento online e presencial no escritório em Caxias do Sul (OAB/RS 137.760).",
     },
     {
       question: "Quais demandas trabalhistas são comuns em Nova Petrópolis?",
@@ -164,7 +164,7 @@ export const faqsCidades = {
     {
       question: "Existe advogado trabalhista em Garibaldi?",
       answer:
-        "Sim. A Dra. Karine Paulino atende Garibaldi e região com atuação em Direito do Trabalho, oferecendo atendimento presencial e online com registro OAB/RS 137.760.",
+        "Sim. A Dra. Karine Paulino atende Garibaldi e região com atuação em Direito do Trabalho, com atendimento online e presencial no escritório em Caxias do Sul (OAB/RS 137.760).",
     },
     {
       question: "Quais demandas trabalhistas são comuns em Garibaldi?",
@@ -181,7 +181,7 @@ export const faqsCidades = {
     {
       question: "Existe advogado trabalhista em Carlos Barbosa?",
       answer:
-        "Sim. A Dra. Karine Paulino atende Carlos Barbosa e região com atuação em Direito do Trabalho, oferecendo atendimento presencial e online com registro OAB/RS 137.760.",
+        "Sim. A Dra. Karine Paulino atende Carlos Barbosa e região com atuação em Direito do Trabalho, com atendimento online e presencial no escritório em Caxias do Sul (OAB/RS 137.760).",
     },
     {
       question: "Quais demandas trabalhistas são comuns em Carlos Barbosa?",
@@ -191,7 +191,7 @@ export const faqsCidades = {
     {
       question: "Como agendar uma consulta trabalhista em Carlos Barbosa?",
       answer:
-        "Basta entrar em contato pelo WhatsApp (54) 99214-3922 ou pelo e-mail advkarinecorreia@gmail.com para agendar uma avaliação do seu caso trabalhista em Carlos Barbosa. Atendimento presencial e online disponível.",
+        "Basta entrar em contato pelo WhatsApp (54) 99214-3922 ou pelo e-mail advkarinecorreia@gmail.com para agendar uma avaliação do seu caso trabalhista em Carlos Barbosa. Atendimento online, ou presencial no escritório em Caxias do Sul.",
     },
   ],
 };

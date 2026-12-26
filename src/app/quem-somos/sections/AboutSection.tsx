@@ -42,16 +42,20 @@ export default function AboutSection() {
                 <ExperienceDisplay variant="about" />
               </div>
               <div className="text-center">
-                <div className="text-3xl font-bold text-primary mb-2">60+</div>
-                <div className="text-sm text-gray-600">Casos Resolvidos</div>
+                <div className="text-3xl font-bold text-primary mb-2">5</div>
+                <div className="text-sm text-gray-600">Áreas de Atuação</div>
               </div>
               <div className="text-center">
-                <div className="text-3xl font-bold text-primary mb-2">98%</div>
-                <div className="text-sm text-gray-600">Taxa de Sucesso</div>
+                <div className="text-3xl font-bold text-primary mb-2">
+                  OAB/RS
+                </div>
+                <div className="text-sm text-gray-600">Registro 137.760</div>
               </div>
               <div className="text-center">
-                <div className="text-3xl font-bold text-primary mb-2">24h</div>
-                <div className="text-sm text-gray-600">Resposta Garantida</div>
+                <div className="text-3xl font-bold text-primary mb-2">
+                  9h-18h
+                </div>
+                <div className="text-sm text-gray-600">Seg. a Sex.</div>
               </div>
             </div>
 

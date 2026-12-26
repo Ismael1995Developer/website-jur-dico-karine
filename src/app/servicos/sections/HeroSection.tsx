@@ -7,8 +7,8 @@ export default function HeroSection() {
             Nossos Serviços Jurídicos
           </h1>
           <p className="text-xl text-neutral-light max-w-3xl mx-auto">
-            Oferecemos serviços jurídicos especializados com foco em resultados
-            e atendimento personalizado para cada cliente.
+            Atuação em Direito do Trabalho, Família, Previdenciário, Cível e
+            Penal, com atendimento personalizado para cada cliente.
           </p>
         </div>
       </div>

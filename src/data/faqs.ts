@@ -14,7 +14,7 @@ export const generalFAQs: FAQItem[] = [
   {
     question: "Quais são os valores dos serviços jurídicos?",
     answer:
-      "Nossos valores variam conforme a complexidade do caso e os serviços necessários. Oferecemos consulta inicial e orçamento sem compromisso. Para casos de direito do trabalho, trabalhamos com honorários de êxito, ou seja, só cobramos se ganharmos o caso.",
+      "Os valores variam conforme a complexidade do caso e os serviços necessários. O orçamento é apresentado após a análise inicial, e os honorários são combinados por escrito antes do início do trabalho, conforme a tabela de honorários da OAB/RS.",
     category: "geral",
   },
   {

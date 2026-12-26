@@ -39,7 +39,7 @@ export default function AuxilioDoencaPage() {
             <p className="text-xl text-neutral-light max-w-3xl mx-auto">
               Solicitação ou reestabelecimento de benefício para segurados
               temporariamente afastados por motivo de saúde ou acidente.
-              Atendimento especializado em Caxias do Sul.
+              Atendimento dedicado em Caxias do Sul.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
               <Link
