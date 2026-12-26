@@ -18,23 +18,22 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-import { env } from "@/config/env";
+import { IMAGEM_SOCIAL_POR_AREA, metadadosDePagina } from "@/lib/seo-pagina";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import CalculadoraVerbas from "@/components/CalculadoraVerbas";
 import RodapeServico from "@/components/sections/RodapeServico";
 
-export async function generateMetadata(): Promise<Metadata> {
-  return {
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/trabalho/verbas-rescisorias",
+  {
     title: "Verbas Rescisórias - Dra. Karine Paulino",
     description:
       "Reclamações relacionadas ao não pagamento de direitos no momento da demissão, como saldo de salário, férias, 13°, FGTS e aviso-prévio.",
     keywords:
       "verbas rescisórias, saldo salário, férias proporcionais, 13º salário, FGTS, aviso prévio, demissão",
-    alternates: {
-      canonical: `${env.SITE_URL}/servicos/trabalho/verbas-rescisorias`,
-    },
-  };
-}
+  },
+  IMAGEM_SOCIAL_POR_AREA.trabalho,
+);
 
 export default function VerbasRescisoriasPage() {
   const breadcrumbItems = [

@@ -204,6 +204,12 @@ export function generatePageMetadata({
         ]
       : [];
 
+  const urlPropria = canonical
+    ? canonical.startsWith("http")
+      ? canonical
+      : `${env.SITE_URL}${canonical}`
+    : env.SITE_URL;
+
   return {
     title: fullTitle,
     description,
@@ -216,15 +222,13 @@ export function generatePageMetadata({
     referrer: defaultMetadata.referrer,
     formatDetection: defaultMetadata.formatDetection,
     alternates: {
-      canonical: canonical
-        ? canonical.startsWith("http")
-          ? canonical
-          : `${env.SITE_URL}${canonical}`
-        : env.SITE_URL,
+      canonical: urlPropria,
       languages: defaultMetadata.alternates?.languages,
     },
     openGraph: {
       ...defaultMetadata.openGraph,
+      // URL da própria página (o padrão aponta para a Home).
+      url: urlPropria,
       title: fullTitle,
       description,
       type,
@@ -308,7 +312,7 @@ export const serviceMetadata = {
       "advogada criminalista",
       "defesa técnica",
     ],
-    canonical: "/servicos/criminal",
+    canonical: "/servicos/penal",
     images: [
       {
         url: `${env.SITE_URL}/images/social-criminal-1200x630.webp`,

@@ -18,14 +18,19 @@ import {
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import RodapeServico from "@/components/sections/RodapeServico";
+import { IMAGEM_SOCIAL_POR_AREA, metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Assédio Moral e Sexual - Dra. Karine Paulino",
-  description:
-    "Defesa contra assédio moral e sexual no ambiente de trabalho, com orientação jurídica para proteção dos direitos e indenização por danos morais.",
-  keywords:
-    "assédio moral, assédio sexual, ambiente trabalho, danos morais, indenização, direito trabalhista",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/trabalho/assedio-moral-sexual",
+  {
+    title: "Assédio Moral e Sexual - Dra. Karine Paulino",
+    description:
+      "Defesa contra assédio moral e sexual no ambiente de trabalho, com orientação jurídica para proteção dos direitos e indenização por danos morais.",
+    keywords:
+      "assédio moral, assédio sexual, ambiente trabalho, danos morais, indenização, direito trabalhista",
+  },
+  IMAGEM_SOCIAL_POR_AREA.trabalho,
+);
 
 export default function AssedioMoralSexualPage() {
   const breadcrumbItems = [

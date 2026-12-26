@@ -19,14 +19,18 @@ import Link from "next/link";
 import { ROTULO_AGENDAR } from "@/config/cta";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import RodapeServico from "@/components/sections/RodapeServico";
+import { metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Cobrança de Dívidas - Dra. Karine Paulino",
-  description:
-    "Atuação em ações judiciais ou extrajudiciais para recuperação de valores devidos, com estratégias seguras e base contratual.",
-  keywords:
-    "cobrança dívidas, recuperação valores, ação judicial, execução, direito civil",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/civel/cobranca-dividas",
+  {
+    title: "Cobrança de Dívidas - Dra. Karine Paulino",
+    description:
+      "Atuação em ações judiciais ou extrajudiciais para recuperação de valores devidos, com estratégias seguras e base contratual.",
+    keywords:
+      "cobrança dívidas, recuperação valores, ação judicial, execução, direito civil",
+  },
+);
 
 export default function CobrancaDividasPage() {
   const breadcrumbItems = [

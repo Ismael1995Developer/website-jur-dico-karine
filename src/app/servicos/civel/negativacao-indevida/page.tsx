@@ -18,14 +18,18 @@ import {
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import RodapeServico from "@/components/sections/RodapeServico";
+import { metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Negativação Indevida SPC/Serasa - Dra. Karine Paulino",
-  description:
-    "Ação para exclusão do nome indevidamente incluído em cadastros de inadimplentes, com possibilidade de indenização.",
-  keywords:
-    "negativação indevida, SPC, Serasa, exclusão cadastro, inadimplência, indenização",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/civel/negativacao-indevida",
+  {
+    title: "Negativação Indevida SPC/Serasa - Dra. Karine Paulino",
+    description:
+      "Ação para exclusão do nome indevidamente incluído em cadastros de inadimplentes, com possibilidade de indenização.",
+    keywords:
+      "negativação indevida, SPC, Serasa, exclusão cadastro, inadimplência, indenização",
+  },
+);
 
 export default function NegativacaoIndevidaPage() {
   const breadcrumbItems = [

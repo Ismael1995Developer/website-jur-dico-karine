@@ -17,14 +17,18 @@ import {
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { BotaoAgendar, BotaoWhatsApp } from "@/components/ui/BotoesContato";
 import RodapeServico from "@/components/sections/RodapeServico";
+import { metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Aposentadorias - Dra. Karine Paulino",
-  description:
-    "Assessoria completa para aposentadoria por tempo de contribuição, idade, invalidez, especial ou rural. Consulta via WhatsApp.",
-  keywords:
-    "aposentadoria, INSS, tempo contribuição, idade, invalidez, especial, rural",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/previdenciario/aposentadorias",
+  {
+    title: "Aposentadorias - Dra. Karine Paulino",
+    description:
+      "Assessoria completa para aposentadoria por tempo de contribuição, idade, invalidez, especial ou rural. Consulta via WhatsApp.",
+    keywords:
+      "aposentadoria, INSS, tempo contribuição, idade, invalidez, especial, rural",
+  },
+);
 
 export default function AposentadoriasPage() {
   const breadcrumbItems = [

@@ -1,7 +1,8 @@
 import { Metadata } from "next";
 import { formatInstantDateBR } from "@/lib/datas";
+import { metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = metadadosDePagina("/politicas/cookie", {
   title: "Política de Cookies - Dra. Karine Paulino",
   description:
     "Entenda como utilizamos cookies em nosso site e como gerenciar suas preferências de privacidade.",
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
       "Entenda como utilizamos cookies em nosso site e como gerenciar suas preferências de privacidade.",
     type: "website",
   },
-};
+});
 
 export default function CookiePolicyPage() {
   return (

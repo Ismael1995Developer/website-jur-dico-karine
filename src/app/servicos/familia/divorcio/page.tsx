@@ -18,14 +18,19 @@ import {
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import RodapeServico from "@/components/sections/RodapeServico";
+import { IMAGEM_SOCIAL_POR_AREA, metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Divórcio Consensual ou Litigioso - Dra. Karine Paulino",
-  description:
-    "Assessoria completa em divórcios consensuais ou litigiosos, com orientação sobre partilha, guarda e pensão. Consulta via WhatsApp.",
-  keywords:
-    "divórcio consensual, divórcio litigioso, partilha bens, guarda filhos, pensão alimentícia, direito família",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/familia/divorcio",
+  {
+    title: "Divórcio Consensual ou Litigioso - Dra. Karine Paulino",
+    description:
+      "Assessoria completa em divórcios consensuais ou litigiosos, com orientação sobre partilha, guarda e pensão. Consulta via WhatsApp.",
+    keywords:
+      "divórcio consensual, divórcio litigioso, partilha bens, guarda filhos, pensão alimentícia, direito família",
+  },
+  IMAGEM_SOCIAL_POR_AREA.familia,
+);
 
 export default function DivorcioPage() {
   const breadcrumbItems = [

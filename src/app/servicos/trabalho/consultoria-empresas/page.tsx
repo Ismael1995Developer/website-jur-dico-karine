@@ -18,14 +18,19 @@ import {
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import RodapeServico from "@/components/sections/RodapeServico";
+import { IMAGEM_SOCIAL_POR_AREA, metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Consultoria Trabalhista para Empresas - Dra. Karine Paulino",
-  description:
-    "Orientação preventiva para empregadores em questões de RH, contratos e prevenção de passivos trabalhistas.",
-  keywords:
-    "consultoria trabalhista, empresas, RH, contratos, prevenção passivos, empregadores",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/trabalho/consultoria-empresas",
+  {
+    title: "Consultoria Trabalhista para Empresas - Dra. Karine Paulino",
+    description:
+      "Orientação preventiva para empregadores em questões de RH, contratos e prevenção de passivos trabalhistas.",
+    keywords:
+      "consultoria trabalhista, empresas, RH, contratos, prevenção passivos, empregadores",
+  },
+  IMAGEM_SOCIAL_POR_AREA.trabalho,
+);
 
 export default function ConsultoriaEmpresasPage() {
   const breadcrumbItems = [

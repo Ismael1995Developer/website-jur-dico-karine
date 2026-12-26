@@ -11,14 +11,19 @@ import { CheckCircle, Clock, Shield, Users } from "lucide-react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import RodapeServico from "@/components/sections/RodapeServico";
+import { IMAGEM_SOCIAL_POR_AREA, metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Acidente de Trabalho e Doença Ocupacional - Dra. Karine Paulino",
-  description:
-    "Atuante em acidentes de trabalho e doenças ocupacionais. Reparação de danos físicos, psicológicos e financeiros. Consulta via WhatsApp.",
-  keywords:
-    "acidente trabalho, doença ocupacional, reparação danos, benefícios previdenciários",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/trabalho/acidente-trabalho",
+  {
+    title: "Acidente de Trabalho e Doença Ocupacional - Dra. Karine Paulino",
+    description:
+      "Atuante em acidentes de trabalho e doenças ocupacionais. Reparação de danos físicos, psicológicos e financeiros. Consulta via WhatsApp.",
+    keywords:
+      "acidente trabalho, doença ocupacional, reparação danos, benefícios previdenciários",
+  },
+  IMAGEM_SOCIAL_POR_AREA.trabalho,
+);
 
 export default function AcidenteTrabalhoPage() {
   const breadcrumbItems = [
