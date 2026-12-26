@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Política de Comunicação e Contato - Dra. Karine Paulino",
-  description:
-    "Política de comunicação e contato da Dra. Karine Paulino - Advogada atuante em Direito do Trabalho, Família e Criminal.",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/politicas/comunicacao-contato",
+  {
+    title: "Política de Comunicação e Contato - Dra. Karine Paulino",
+    description:
+      "Política de comunicação e contato da Dra. Karine Paulino - Advogada atuante em Direito do Trabalho, Família e Criminal.",
+  },
+);
 
 export default function CommunicationContactPolicy() {
   return (

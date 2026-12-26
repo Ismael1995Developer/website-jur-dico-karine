@@ -11,14 +11,18 @@ import { Heart, Shield, Users, CheckCircle, FileText } from "lucide-react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import RodapeServico from "@/components/sections/RodapeServico";
+import { metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "BPC/LOAS - Benefício de Prestação Continuada - Dra. Karine Paulino",
-  description:
-    "Assessoria para acesso ao benefício assistencial BPC/LOAS para idosos e pessoas com deficiência em situação de vulnerabilidade social.",
-  keywords:
-    "BPC, LOAS, benefício assistencial, idosos, deficientes, vulnerabilidade social",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/previdenciario/bpc-loas",
+  {
+    title: "BPC/LOAS - Benefício de Prestação Continuada - Dra. Karine Paulino",
+    description:
+      "Assessoria para acesso ao benefício assistencial BPC/LOAS para idosos e pessoas com deficiência em situação de vulnerabilidade social.",
+    keywords:
+      "BPC, LOAS, benefício assistencial, idosos, deficientes, vulnerabilidade social",
+  },
+);
 
 export default function BPCLOASPage() {
   const breadcrumbItems = [

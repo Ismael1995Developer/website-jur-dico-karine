@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = metadadosDePagina("/politicas/etica-oab", {
   title: "Advocacia Ética Conforme OAB - Dra. Karine Paulino",
   description:
     "Compromisso com a ética profissional conforme regulamentação da OAB - Dra. Karine Paulino Advogada.",
-};
+});
 
 export default function EthicsOAB() {
   return (

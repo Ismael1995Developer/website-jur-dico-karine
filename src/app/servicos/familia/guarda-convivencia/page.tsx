@@ -11,14 +11,19 @@ import { Heart, Users, Shield, Clock, CheckCircle, Scale } from "lucide-react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import RodapeServico from "@/components/sections/RodapeServico";
+import { IMAGEM_SOCIAL_POR_AREA, metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Guarda e Convivência de Filhos - Dra. Karine Paulino",
-  description:
-    "Atuação em ações de guarda e regulamentação de visitas, com foco na proteção da criança e no equilíbrio entre os pais.",
-  keywords:
-    "guarda filhos, convivência, regulamentação visitas, proteção criança, direito família",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/familia/guarda-convivencia",
+  {
+    title: "Guarda e Convivência de Filhos - Dra. Karine Paulino",
+    description:
+      "Atuação em ações de guarda e regulamentação de visitas, com foco na proteção da criança e no equilíbrio entre os pais.",
+    keywords:
+      "guarda filhos, convivência, regulamentação visitas, proteção criança, direito família",
+  },
+  IMAGEM_SOCIAL_POR_AREA.familia,
+);
 
 export default function GuardaConvivenciaPage() {
   const breadcrumbItems = [

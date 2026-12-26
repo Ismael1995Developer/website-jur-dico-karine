@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { HORARIO_TEXTO } from "@/config/horario";
 import {
   ANO_INICIO_ADVOCACIA,
   ESCRITORIO_ABERTURA,
@@ -52,11 +53,11 @@ export default function AboutSection() {
                 <div className="text-sm text-gray-600">Registro 137.760</div>
               </div>
               <div className="text-center">
-                <div className="text-3xl font-bold text-primary mb-2">
-                  9h-18h
+                <div className="text-base font-bold text-primary mb-2">
+                  {HORARIO_TEXTO}
                 </div>
                 <div className="text-sm text-gray-600">
-                  Seg. a qui. (sex. até 17h)
+                  Horário de atendimento
                 </div>
               </div>
             </div>

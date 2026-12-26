@@ -47,7 +47,7 @@ function getPageImages(pagePath) {
       title: "Direito de Família",
       caption: "Direito de Família - Dra. Karine Paulino",
     });
-  } else if (pagePath.startsWith("/servicos/criminal")) {
+  } else if (pagePath.startsWith("/servicos/penal")) {
     images.push({
       loc: "https://karinepaulinoadvocacia.com.br/images/social-criminal-1200x630.webp",
       title: "Direito Criminal",

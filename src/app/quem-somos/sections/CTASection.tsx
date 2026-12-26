@@ -1,21 +1,15 @@
-import { AgendarConsultaButton, WhatsAppButton } from "@/components/ui/buttons";
+import CTASectionPadrao from "@/components/sections/CTASection";
 
+/**
+ * Chamada final de Quem somos: escritório individual (sem "equipe"), com os
+ * mesmos botões e o mesmo horário do resto do site.
+ */
 export default function CTASection() {
   return (
-    <section className="py-20 bg-gradient-to-r from-primary-dark to-primary text-white">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <h2 className="text-3xl md:text-4xl font-bold mb-6">
-          Pronto para Conhecer Nossa Equipe?
-        </h2>
-        <p className="text-xl text-neutral-light mb-8">
-          Agende sua consulta e descubra como podemos ajudá-lo a resolver sua
-          questão jurídica.
-        </p>
-        <div className="flex flex-col sm:flex-row gap-4 justify-center">
-          <AgendarConsultaButton variant="primary" />
-          <WhatsAppButton variant="primary" />
-        </div>
-      </div>
-    </section>
+    <CTASectionPadrao
+      titulo="Fale com a Dra. Karine Paulino"
+      texto="Converse pelo WhatsApp ou agende um atendimento, presencial em Caxias do Sul ou online."
+      location="quem_somos_cta"
+    />
   );
 }

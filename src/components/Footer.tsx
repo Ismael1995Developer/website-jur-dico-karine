@@ -22,6 +22,9 @@ const POLITICAS = [
   { nome: "Política de Cookies", href: "/politicas/cookie" },
   { nome: "Termos de Uso", href: "/politicas/termos" },
   { nome: "Atendimento virtual", href: "/politicas/atendimento-virtual" },
+  { nome: "Atendimento online", href: "/politicas/atendimento-online" },
+  { nome: "Comunicação e contato", href: "/politicas/comunicacao-contato" },
+  { nome: "Ética profissional (OAB)", href: "/politicas/etica-oab" },
 ];
 
 // Cores do rodapé: `text-neutral-white`/`text-gray-300` em vez de
@@ -164,6 +167,11 @@ export default function Footer() {
               <li>
                 <Link href="/contato" className={LINK}>
                   Contato
+                </Link>
+              </li>
+              <li>
+                <Link href="/alerta-de-golpes" className={LINK}>
+                  Alerta de golpes
                 </Link>
               </li>
               {POLITICAS.map((p) => (

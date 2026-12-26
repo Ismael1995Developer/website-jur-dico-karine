@@ -19,14 +19,19 @@ import Link from "next/link";
 import { ROTULO_AGENDAR } from "@/config/cta";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import RodapeServico from "@/components/sections/RodapeServico";
+import { IMAGEM_SOCIAL_POR_AREA, metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Elaboração e Rescisão Contratual - Dra. Karine Paulino",
-  description:
-    "Assessoria na elaboração de contratos de trabalho e rescisões contratuais, garantindo segurança jurídica e proteção dos direitos.",
-  keywords:
-    "elaboração contratos, rescisão contratual, contrato trabalho, assessoria jurídica, direito trabalhista",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/trabalho/elaboracao-rescisao-contratual",
+  {
+    title: "Elaboração e Rescisão Contratual - Dra. Karine Paulino",
+    description:
+      "Assessoria na elaboração de contratos de trabalho e rescisões contratuais, garantindo segurança jurídica e proteção dos direitos.",
+    keywords:
+      "elaboração contratos, rescisão contratual, contrato trabalho, assessoria jurídica, direito trabalhista",
+  },
+  IMAGEM_SOCIAL_POR_AREA.trabalho,
+);
 
 export default function ElaboracaoRescisaoContratualPage() {
   const breadcrumbItems = [

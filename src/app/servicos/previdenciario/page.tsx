@@ -7,6 +7,7 @@ import { generateSEOMetadata } from "@/components/SEO";
 import { ROTULO_AGENDAR } from "@/config/cta";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import RodapeServico from "@/components/sections/RodapeServico";
+import ServicosDaArea from "@/components/sections/ServicosDaArea";
 
 export const metadata: Metadata = generateSEOMetadata({
   title: "Direito Previdenciário - Advogado atuante | Dra. Karine Paulino",
@@ -74,6 +75,8 @@ export default function PrevidenciarioPage() {
           </div>
         </div>
       </section>
+
+      <ServicosDaArea area="previdenciario" />
 
       {/* Services Details */}
       <section className="py-20">

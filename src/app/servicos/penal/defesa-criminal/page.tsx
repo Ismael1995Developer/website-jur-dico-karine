@@ -18,14 +18,19 @@ import {
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import RodapeServico from "@/components/sections/RodapeServico";
+import { IMAGEM_SOCIAL_POR_AREA, metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Defesa Criminal - Dra. Karine Paulino",
-  description:
-    "Defesa técnica em processos criminais, inquéritos policiais e execução penal. Atuamos na defesa dos direitos fundamentais do cliente.",
-  keywords:
-    "defesa criminal, processo criminal, inquérito policial, execução penal, direitos fundamentais",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/penal/defesa-criminal",
+  {
+    title: "Defesa Criminal - Dra. Karine Paulino",
+    description:
+      "Defesa técnica em processos criminais, inquéritos policiais e execução penal. Atuamos na defesa dos direitos fundamentais do cliente.",
+    keywords:
+      "defesa criminal, processo criminal, inquérito policial, execução penal, direitos fundamentais",
+  },
+  IMAGEM_SOCIAL_POR_AREA.penal,
+);
 
 export default function DefesaCriminalPage() {
   const breadcrumbItems = [

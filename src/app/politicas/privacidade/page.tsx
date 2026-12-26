@@ -1,12 +1,12 @@
 import { Metadata } from "next";
 import { formatInstantDateBR } from "@/lib/datas";
+import { metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = metadadosDePagina("/politicas/privacidade", {
   title: "Política de Privacidade - Dra. Karine Paulino",
   description:
     "Política de privacidade e proteção de dados pessoais conforme a LGPD.",
-  robots: "noindex, nofollow",
-};
+});
 
 export default function PrivacidadePage() {
   return (

@@ -18,14 +18,18 @@ import {
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import RodapeServico from "@/components/sections/RodapeServico";
+import { metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Indenização por Danos Morais e Materiais - Dra. Karine Paulino",
-  description:
-    "Ação de reparação por prejuízos financeiros ou ofensas à honra, imagem ou dignidade causadas por terceiros. Consulta via WhatsApp.",
-  keywords:
-    "indenização, danos morais, danos materiais, reparação, ofensa honra, dignidade",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/civel/indenizacao-danos",
+  {
+    title: "Indenização por Danos Morais e Materiais - Dra. Karine Paulino",
+    description:
+      "Ação de reparação por prejuízos financeiros ou ofensas à honra, imagem ou dignidade causadas por terceiros. Consulta via WhatsApp.",
+    keywords:
+      "indenização, danos morais, danos materiais, reparação, ofensa honra, dignidade",
+  },
+);
 
 export default function IndenizacaoDanosPage() {
   const breadcrumbItems = [

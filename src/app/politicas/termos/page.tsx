@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = metadadosDePagina("/politicas/termos", {
   title: "Termos de Uso - Dra. Karine Paulino",
   description:
     "Termos de uso do site da Dra. Karine Paulino - Advogada atuante em Direito do Trabalho, Família e Criminal.",
-};
+});
 
 export default function TermsOfUse() {
   return (

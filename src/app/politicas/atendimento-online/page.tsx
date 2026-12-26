@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Política de Atendimento Online - Dra. Karine Paulino",
-  description:
-    "Política de atendimento online da Dra. Karine Paulino - Advogada atuante em Direito do Trabalho, Família e Criminal.",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/politicas/atendimento-online",
+  {
+    title: "Política de Atendimento Online - Dra. Karine Paulino",
+    description:
+      "Política de atendimento online da Dra. Karine Paulino - Advogada atuante em Direito do Trabalho, Família e Criminal.",
+  },
+);
 
 export default function OnlineServicePolicy() {
   return (

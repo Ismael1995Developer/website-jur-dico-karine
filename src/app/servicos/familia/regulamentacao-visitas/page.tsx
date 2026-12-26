@@ -18,14 +18,19 @@ import {
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import RodapeServico from "@/components/sections/RodapeServico";
+import { IMAGEM_SOCIAL_POR_AREA, metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Regulamentação de Visitas - Dra. Karine Paulino",
-  description:
-    "Assessoria jurídica em acordos ou ações para organizar a convivência familiar entre pais e filhos após a separação.",
-  keywords:
-    "regulamentação visitas, convivência familiar, direito família, separação, filhos",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/familia/regulamentacao-visitas",
+  {
+    title: "Regulamentação de Visitas - Dra. Karine Paulino",
+    description:
+      "Assessoria jurídica em acordos ou ações para organizar a convivência familiar entre pais e filhos após a separação.",
+    keywords:
+      "regulamentação visitas, convivência familiar, direito família, separação, filhos",
+  },
+  IMAGEM_SOCIAL_POR_AREA.familia,
+);
 
 export default function RegulamentacaoVisitasPage() {
   const breadcrumbItems = [

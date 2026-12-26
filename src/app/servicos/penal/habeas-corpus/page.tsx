@@ -17,14 +17,19 @@ import {
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { BotaoAgendar, BotaoWhatsApp } from "@/components/ui/BotoesContato";
 import RodapeServico from "@/components/sections/RodapeServico";
+import { IMAGEM_SOCIAL_POR_AREA, metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Habeas Corpus - Dra. Karine Paulino",
-  description:
-    "Remédio constitucional para proteção da liberdade de locomoção em casos de prisão ilegal ou ameaça de prisão. Orientação sobre o cabimento do pedido.",
-  keywords:
-    "habeas corpus, liberdade locomoção, prisão ilegal, remédio constitucional, defesa criminal",
-};
+export const metadata: Metadata = metadadosDePagina(
+  "/servicos/penal/habeas-corpus",
+  {
+    title: "Habeas Corpus - Dra. Karine Paulino",
+    description:
+      "Remédio constitucional para proteção da liberdade de locomoção em casos de prisão ilegal ou ameaça de prisão. Orientação sobre o cabimento do pedido.",
+    keywords:
+      "habeas corpus, liberdade locomoção, prisão ilegal, remédio constitucional, defesa criminal",
+  },
+  IMAGEM_SOCIAL_POR_AREA.penal,
+);
 
 export default function HabeasCorpusPage() {
   const breadcrumbItems = [

@@ -127,6 +127,22 @@ const nextConfig: NextConfig = {
         destination: "/blog",
         permanent: true,
       },
+      // Páginas duplicadas: uma URL principal por serviço (308 permanente).
+      {
+        source: "/servicos/criminal",
+        destination: "/servicos/penal",
+        permanent: true,
+      },
+      {
+        source: "/servicos/trabalho/contratos",
+        destination: "/servicos/trabalho/elaboracao-rescisao-contratual",
+        permanent: true,
+      },
+      {
+        source: "/servicos/trabalho/assedio",
+        destination: "/servicos/trabalho/assedio-moral-sexual",
+        permanent: true,
+      },
     ];
   },
 
@@ -165,6 +181,9 @@ const nextConfig: NextConfig = {
           // - 'unsafe-eval': Necessário para HMR (Hot Module Replacement) do Next.js
           // - 'unsafe-inline': Necessário para scripts inline do Next.js em dev
           //
+          // Microsoft Clarity (www.clarity.ms, *.clarity.ms e c.bing.com) fica
+          // liberado aqui, mas só carrega com NEXT_PUBLIC_CLARITY_ID e aceite
+          // de cookies de analytics (src/components/MicrosoftClarity.tsx).
           // PRODUÇÃO:
           // - SEM 'unsafe-eval': Bloqueia eval(), new Function(), etc. (segurança máxima)
           // - 'unsafe-inline': Necessário apenas para dataLayer do Google Analytics
@@ -176,11 +195,11 @@ const nextConfig: NextConfig = {
                 // 'unsafe-eval' é necessário apenas para Hot Module Replacement
                 // http://127.0.0.1:7242 é necessário para debug logging em desenvolvimento
                 "default-src 'self'; " +
-                "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com; " +
+                "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://www.clarity.ms https://*.clarity.ms https://c.bing.com; " +
                 "style-src 'self' 'unsafe-inline'; " +
-                "img-src 'self' data: https:; " +
+                "img-src 'self' data: https: https://www.clarity.ms https://*.clarity.ms https://c.bing.com; " +
                 "font-src 'self' data:; " +
-                "connect-src 'self' http://127.0.0.1:7242 https://viacep.com.br https://www.google-analytics.com https://www.googletagmanager.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://cloudflareinsights.com https://static.cloudflareinsights.com; " +
+                "connect-src 'self' http://127.0.0.1:7242 https://viacep.com.br https://www.google-analytics.com https://www.googletagmanager.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://cloudflareinsights.com https://static.cloudflareinsights.com https://www.clarity.ms https://*.clarity.ms https://c.bing.com; " +
                 "frame-src 'self' https://www.googletagmanager.com https://calendar.app.google; " +
                 "object-src 'none'; " +
                 "base-uri 'self'; " +
@@ -189,11 +208,11 @@ const nextConfig: NextConfig = {
                 // Bloqueia eval(), new Function(), setTimeout(string), setInterval(string)
                 // Protege contra XSS e injeção de código malicioso
                 "default-src 'self'; " +
-                "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com; " +
+                "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://static.cloudflareinsights.com https://www.clarity.ms https://*.clarity.ms https://c.bing.com; " +
                 "style-src 'self' 'unsafe-inline'; " +
-                "img-src 'self' data: https:; " +
+                "img-src 'self' data: https: https://www.clarity.ms https://*.clarity.ms https://c.bing.com; " +
                 "font-src 'self' data:; " +
-                "connect-src 'self' https://viacep.com.br https://www.google-analytics.com https://www.googletagmanager.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://cloudflareinsights.com https://static.cloudflareinsights.com; " +
+                "connect-src 'self' https://viacep.com.br https://www.google-analytics.com https://www.googletagmanager.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://cloudflareinsights.com https://static.cloudflareinsights.com https://www.clarity.ms https://*.clarity.ms https://c.bing.com; " +
                 "frame-src 'self' https://www.googletagmanager.com https://calendar.app.google; " +
                 "object-src 'none'; " +
                 "base-uri 'self'; " +

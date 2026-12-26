@@ -1,25 +1,29 @@
 import { Metadata } from "next";
+import { metadadosDePagina } from "@/lib/seo-pagina";
 
-export const metadata: Metadata = {
-  title: "Política de Atendimento Virtual - Dra. Karine Paulino",
-  description:
-    "Conheça nossa política de atendimento virtual, diretrizes de uso e boas práticas para consultas online seguras e eficazes.",
-  keywords: [
-    "atendimento virtual",
-    "consulta online",
-    "advocacia digital",
-    "política atendimento",
-    "diretrizes virtuais",
-    "Dra. Karine Paulino",
-  ],
-  openGraph: {
+export const metadata: Metadata = metadadosDePagina(
+  "/politicas/atendimento-virtual",
+  {
     title: "Política de Atendimento Virtual - Dra. Karine Paulino",
     description:
       "Conheça nossa política de atendimento virtual, diretrizes de uso e boas práticas para consultas online seguras e eficazes.",
-    type: "website",
-    locale: "pt_BR",
+    keywords: [
+      "atendimento virtual",
+      "consulta online",
+      "advocacia digital",
+      "política atendimento",
+      "diretrizes virtuais",
+      "Dra. Karine Paulino",
+    ],
+    openGraph: {
+      title: "Política de Atendimento Virtual - Dra. Karine Paulino",
+      description:
+        "Conheça nossa política de atendimento virtual, diretrizes de uso e boas práticas para consultas online seguras e eficazes.",
+      type: "website",
+      locale: "pt_BR",
+    },
   },
-};
+);
 
 export default function AtendimentoVirtualPage() {
   return (
