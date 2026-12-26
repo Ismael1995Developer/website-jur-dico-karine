@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import { isGoogleConnected } from "@/lib/integracoes/google";
-import { syncAllToGoogle } from "@/lib/agenda/google-sync";
+import { syncBookingsToGoogle } from "@/lib/agendamentos/google-agenda";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * POST — sincroniza prazos, audiências e agendamentos confirmados com o Google
+ * POST — sincroniza os agendamentos confirmados do site com o Google
  * Agenda. Idempotente: atualiza os eventos já criados em vez de duplicar.
  */
 export async function POST() {
@@ -20,7 +20,7 @@ export async function POST() {
         { status: 400 },
       );
     }
-    const result = await syncAllToGoogle();
+    const result = await syncBookingsToGoogle();
     return NextResponse.json({
       ...result,
       created: result.created + result.updated, // compat: total sincronizado

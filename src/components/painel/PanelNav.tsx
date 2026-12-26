@@ -10,19 +10,8 @@ import {
   CalendarDays,
   Flame,
   ExternalLink,
-  UserSquare2,
-  Scale,
-  Wallet,
-  CalendarClock,
-  FileSignature,
-  LayoutDashboard,
-  ClipboardList,
-  MessageCircle,
   Settings,
-  Handshake,
-  KanbanSquare,
   ShieldCheck,
-  Building2,
 } from "lucide-react";
 import {
   permissionKey,
@@ -65,91 +54,12 @@ interface NavSection {
   items: NavItem[];
 }
 
+// O painel do site cuida só do que é do site: blog, contatos que chegam por
+// ele (CRM, agendamentos) e os ajustes de acesso. Os módulos jurídicos
+// (processos, clientes, financeiro...) vivem no LegisPro.
 const sections: NavSection[] = [
   {
-    label: "Gestão",
-    items: [
-      {
-        name: "Dashboard",
-        href: "/painel/dashboard",
-        icon: LayoutDashboard,
-        permission: { resource: "dashboard", action: "VIEW" },
-      },
-      {
-        name: "Atendimentos",
-        href: "/painel/atendimentos",
-        icon: ClipboardList,
-        permission: { resource: "attendances", action: "VIEW" },
-      },
-      {
-        name: "Chat",
-        href: "/painel/chat",
-        icon: MessageCircle,
-        permission: { resource: "chat", action: "VIEW" },
-      },
-      {
-        name: "Clientes",
-        href: "/painel/clientes",
-        icon: UserSquare2,
-        permission: { resource: "clients", action: "VIEW" },
-      },
-      {
-        name: "Processos",
-        href: "/painel/processos",
-        icon: Scale,
-        permission: { resource: "processes", action: "VIEW" },
-      },
-      {
-        name: "Ações",
-        href: "/painel/acoes",
-        icon: KanbanSquare,
-        permission: { resource: "actions", action: "VIEW" },
-      },
-      {
-        name: "Acordos",
-        href: "/painel/acordos",
-        icon: Handshake,
-        permission: { resource: "agreements", action: "VIEW" },
-      },
-      {
-        name: "Financeiro",
-        href: "/painel/financeiro",
-        icon: Wallet,
-        permission: { resource: "finance", action: "VIEW" },
-      },
-      {
-        name: "Documentos",
-        href: "/painel/documentos",
-        icon: FileSignature,
-        permission: { resource: "documents", action: "VIEW" },
-      },
-      {
-        name: "Agenda",
-        href: "/painel/agenda",
-        icon: CalendarClock,
-        permission: { resource: "agenda", action: "VIEW" },
-      },
-    ],
-  },
-  {
-    label: "Relacionamento",
-    items: [
-      {
-        name: "CRM · Leads",
-        href: "/painel/crm",
-        icon: Flame,
-        permission: { resource: "crm", action: "VIEW" },
-      },
-      {
-        name: "Agendamentos",
-        href: "/painel/agendamentos",
-        icon: CalendarDays,
-        permission: { resource: "appointments", action: "VIEW" },
-      },
-    ],
-  },
-  {
-    label: "Conteúdo",
+    label: "Blog",
     items: [
       {
         name: "Artigos",
@@ -167,7 +77,24 @@ const sections: NavSection[] = [
     ],
   },
   {
-    label: "Administração",
+    label: "CRM do site",
+    items: [
+      {
+        name: "Leads e contatos",
+        href: "/painel/crm",
+        icon: Flame,
+        permission: { resource: "crm", action: "VIEW" },
+      },
+      {
+        name: "Agendamentos",
+        href: "/painel/agendamentos",
+        icon: CalendarDays,
+        permission: { resource: "appointments", action: "VIEW" },
+      },
+    ],
+  },
+  {
+    label: "Ajustes do site",
     items: [
       {
         name: "Usuários",
@@ -176,19 +103,13 @@ const sections: NavSection[] = [
         permission: { resource: "users", action: "VIEW" },
       },
       {
-        name: "Cargos",
+        name: "Cargos e permissões",
         href: "/painel/cargos",
         icon: ShieldCheck,
         permission: { resource: "roles", action: "VIEW" },
       },
       {
-        name: "Departamentos",
-        href: "/painel/departamentos",
-        icon: Building2,
-        permission: { resource: "departments", action: "VIEW" },
-      },
-      {
-        name: "Configurações",
+        name: "Ajustes",
         href: "/painel/configuracoes",
         icon: Settings,
         permission: { resource: "settings", action: "VIEW" },

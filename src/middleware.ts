@@ -4,6 +4,7 @@ import {
   REQUEST_METHOD_HEADER,
   REQUEST_PATH_HEADER,
 } from "@/lib/api-keys/request-headers";
+import { ADMIN_LOGIN_PATH } from "@/config/painel";
 
 function nextResponse(request: NextRequest): NextResponse {
   if (!request.nextUrl.pathname.startsWith("/api/painel/")) {
@@ -32,13 +33,19 @@ export function middleware(request: NextRequest) {
   // Cache headers otimizados por tipo de conteúdo
   const { pathname } = request.nextUrl;
 
-  // Assets estáticos - cache de 1 ano
-  if (pathname.startsWith("/api/") || pathname.startsWith("/painel")) {
+  // Painel, login e APIs: nunca em cache compartilhado e nunca indexados
+  // (o cabeçalho vale também para quem ignora o robots.txt).
+  if (
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/painel") ||
+    pathname.startsWith(ADMIN_LOGIN_PATH)
+  ) {
     response.headers.set(
       "Cache-Control",
       "private, no-store, no-cache, must-revalidate",
     );
     response.headers.set("Pragma", "no-cache");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
   } else if (
     pathname.startsWith("/_next/static/") ||
     pathname.startsWith("/fonts/") ||

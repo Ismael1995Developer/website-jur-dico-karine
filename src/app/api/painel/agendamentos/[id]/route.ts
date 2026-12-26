@@ -13,7 +13,7 @@ import {
   pushAndNotifyBooking,
   syncBooking,
   removeBookingEvent,
-} from "@/lib/agenda/google-sync";
+} from "@/lib/agendamentos/google-agenda";
 import { formatDateBR } from "@/lib/datas";
 
 export const runtime = "nodejs";

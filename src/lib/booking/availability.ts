@@ -8,8 +8,14 @@
  */
 
 import { prisma } from "@/lib/prisma";
-import { parseBrazilDate } from "@/lib/acordos/status";
 import { dateKeyInSaoPaulo, addDaysToDateKey } from "@/lib/dashboard/date";
+
+/** "YYYY-MM-DD..." ancorado ao meio-dia de Brasília: o dia da semana não
+ * muda com o fuso do servidor. */
+export function parseBrazilDate(value: string): Date {
+  const date = value.slice(0, 10);
+  return new Date(`${date}T12:00:00-03:00`);
+}
 
 export const ALL_TIME_SLOTS = [
   "08:00",

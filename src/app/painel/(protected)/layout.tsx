@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ADMIN_LOGIN_PATH } from "@/config/painel";
 import { getCurrentUser } from "@/lib/auth";
 import { getEffectivePermissions } from "@/lib/permissions/repository";
 import { cookies } from "next/headers";
@@ -13,7 +14,7 @@ export default async function PanelLayout({
 }) {
   const user = await getCurrentUser();
   if (!user) {
-    redirect("/painel/login");
+    redirect(ADMIN_LOGIN_PATH);
   }
   // Cargo "Cliente" é papel externo (Épico 13) — sem portal ainda, não deve
   // enxergar o painel administrativo. Antes da UI de Cargos (Rodada 3) não

@@ -239,6 +239,22 @@ export const RESOURCE_CATALOG: ResourceDefinition[] = [
 ];
 
 /**
+ * Recursos que o painel do site ainda usa (blog, CRM do site, agendamentos e
+ * ajustes de acesso). A matriz de permissões da tela mostra só estes; os
+ * demais continuam no catálogo porque cargos e seeds já gravados no banco
+ * os referenciam, e as concessões que não aparecem são preservadas ao salvar.
+ */
+export const SITE_PANEL_RESOURCES: readonly string[] = [
+  "articles",
+  "crm",
+  "appointments",
+  "users",
+  "roles",
+  "departments",
+  "settings",
+];
+
+/**
  * Recursos que um agente de IA (`User.kind = AI`) NUNCA recebe, nem que o
  * cargo ou um override pessoal concedam (decisão do proprietário,
  * 2026-10-07): tudo do grupo Administração. Sem isso, uma chave vazada

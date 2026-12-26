@@ -13,7 +13,6 @@ import {
   CalendarDays,
   CalendarClock,
   MapPin,
-  UserPlus,
   X,
 } from "lucide-react";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -138,26 +137,6 @@ export default function BookingManager({
     }
   };
 
-  // Converte o agendamento em cliente do escritório (idempotente) e abre a ficha.
-  const convertToClient = async (b: PanelBooking) => {
-    setBusyId(b.id);
-    try {
-      const res = await fetch(`/api/painel/clientes/converter`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookingId: b.id }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.client) {
-        router.push(`/painel/clientes/${data.client.id}`);
-      } else {
-        alert(data.error || "Não foi possível converter em cliente.");
-      }
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   return (
     <div>
       <div className="flex items-center justify-end mb-6">
@@ -225,15 +204,6 @@ export default function BookingManager({
                     >
                       <CalendarClock className="w-4 h-4" />
                       <span className="hidden sm:inline">Confirmar</span>
-                    </button>
-                    <button
-                      onClick={() => convertToClient(b)}
-                      disabled={busy}
-                      title="Converter em cliente do escritório"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-sm font-medium border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                    >
-                      <UserPlus className="w-4 h-4" />
-                      <span className="hidden sm:inline">Cliente</span>
                     </button>
                     <FilterSelect
                       value={b.status}

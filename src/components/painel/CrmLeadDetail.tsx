@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   MessageCircle,
@@ -13,7 +12,6 @@ import {
   FileText,
   CheckCircle2,
   Clock,
-  UserPlus,
 } from "lucide-react";
 import { Select } from "@/components/ui/Select";
 import { marketingChannelLabel } from "@/lib/marketing/channels";
@@ -152,28 +150,6 @@ export default function CrmLeadDetail({
   const [notes, setNotes] = useState<LeadNote[]>(lead.notes);
   const [newNote, setNewNote] = useState("");
   const [saving, setSaving] = useState(false);
-  const [converting, setConverting] = useState(false);
-  const router = useRouter();
-
-  // Converte o lead em cliente do escritório (idempotente) e abre a ficha.
-  async function convertToClient() {
-    setConverting(true);
-    try {
-      const res = await fetch(`/api/painel/clientes/converter`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ leadId: lead.id }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.client) {
-        router.push(`/painel/clientes/${data.client.id}`);
-      } else {
-        alert(data.error || "Não foi possível converter em cliente.");
-      }
-    } finally {
-      setConverting(false);
-    }
-  }
 
   const breakdown =
     parseJson<Record<string, number>>(lead.scoreBreakdown) ?? {};
@@ -438,15 +414,6 @@ export default function CrmLeadDetail({
         {/* Gestão (sidebar) */}
         <aside className="space-y-4">
           <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-4 lg:sticky lg:top-24">
-            <button
-              onClick={convertToClient}
-              disabled={converting}
-              title="Criar um cliente do escritório a partir deste lead"
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-dark disabled:opacity-60"
-            >
-              <UserPlus className="w-4 h-4" /> Converter em cliente
-            </button>
-
             <div>
               <label className="text-xs text-gray-400">Status</label>
               <Select

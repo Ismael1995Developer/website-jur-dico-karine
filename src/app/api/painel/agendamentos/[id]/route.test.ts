@@ -35,7 +35,7 @@ const prismaMock = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
-vi.mock("@/lib/agenda/google-sync", () => ({
+vi.mock("@/lib/agendamentos/google-agenda", () => ({
   pushAndNotifyBooking: vi.fn(),
   syncBooking: vi.fn(),
   removeBookingEvent: vi.fn(),
