@@ -1,11 +1,13 @@
 import Image from "next/image";
-import ExperienceDisplay from "@/components/ExperienceDisplay";
-import ExperienceCalculator from "@/components/ExperienceCalculator";
-import { FORMACAO, FORMACAO_POS_TEXTO } from "@/data/escritorio";
+import Link from "next/link";
 import {
-  AgendarConsultaButton,
-  NossosServicosButton,
-} from "@/components/ui/buttons";
+  ANO_INICIO_ADVOCACIA,
+  ESCRITORIO_ABERTURA,
+  FORMACAO,
+  FORMACAO_POS_TEXTO,
+  OAB,
+} from "@/data/escritorio";
+import { AgendarConsultaButton } from "@/components/ui/buttons";
 
 export default function AboutSection() {
   return (
@@ -17,17 +19,11 @@ export default function AboutSection() {
               Dra. Karine Paulino
             </h2>
             <p className="text-lg text-gray-800 mb-6">
-              Com mais de{" "}
-              <ExperienceCalculator
-                foundingDate="2021-09-01"
-                variant="inline"
-                showPlus={true}
-                className="text-red-500"
-              />{" "}
-              anos de experiência na advocacia, a Dra. Karine Paulino é atuante
-              em Direito do Trabalho, Cível e Previdenciário. Graduada em{" "}
-              {FORMACAO.graduacao} pela {FORMACAO.instituicaoGraduacao}.{" "}
-              {FORMACAO_POS_TEXTO}.
+              Advogada ({OAB}) desde {ANO_INICIO_ADVOCACIA}, com escritório em
+              Caxias do Sul desde {ESCRITORIO_ABERTURA.texto}, a Dra. Karine
+              Paulino atua em Direito do Trabalho, Cível e Previdenciário.
+              Graduada em {FORMACAO.graduacao} pela{" "}
+              {FORMACAO.instituicaoGraduacao}. {FORMACAO_POS_TEXTO}.
             </p>
             <p className="text-lg text-gray-600 mb-6">
               Sua trajetória profissional é pautada pelo comprometimento com a
@@ -40,7 +36,10 @@ export default function AboutSection() {
             </p>
             <div className="grid grid-cols-2 gap-6 mb-8">
               <div className="text-center">
-                <ExperienceDisplay variant="about" />
+                <div className="text-3xl font-bold text-primary mb-2">
+                  {ANO_INICIO_ADVOCACIA}
+                </div>
+                <div className="text-sm text-gray-600">Início na advocacia</div>
               </div>
               <div className="text-center">
                 <div className="text-3xl font-bold text-primary mb-2">5</div>
@@ -56,14 +55,21 @@ export default function AboutSection() {
                 <div className="text-3xl font-bold text-primary mb-2">
                   9h-18h
                 </div>
-                <div className="text-sm text-gray-600">Seg. a Sex.</div>
+                <div className="text-sm text-gray-600">
+                  Seg. a qui. (sex. até 17h)
+                </div>
               </div>
             </div>
 
             {/* Call-to-Action Buttons */}
             <div className="flex flex-col sm:flex-row gap-4 justify-center sm:justify-start">
               <AgendarConsultaButton variant="primary" />
-              <NossosServicosButton variant="outline" />
+              <Link
+                href="/servicos"
+                className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-gray-300 px-8 py-3 text-lg font-semibold text-gray-900 no-underline hover:border-primary hover:text-primary"
+              >
+                Áreas de atuação
+              </Link>
             </div>
           </div>
           <div className="relative">

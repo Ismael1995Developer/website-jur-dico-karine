@@ -4,11 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { LAWYER_CONFIG } from "@/config/lawyer";
 import { formatDateBR, formatDateTimeBR } from "@/lib/datas";
 import { linkLeadConversion } from "@/lib/crm/lead-repository";
-import {
-  ALL_TIME_SLOTS,
-  isDateAvailable,
-  getBookedSlots,
-} from "@/lib/booking/availability";
+import { isDateAvailable, getBookedSlots } from "@/lib/booking/availability";
+import { horariosDoDia, HORARIO_TEXTO_LONGO } from "@/config/horario";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -124,7 +121,9 @@ export async function POST(request: NextRequest) {
     const notes = body.notes?.trim() || null;
 
     if (name.length < 2) errors.push("Nome do cliente é obrigatório.");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    // E-mail é opcional (o primeiro contato é pelo WhatsApp/telefone); se
+    // vier, precisa ser válido.
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       errors.push("E-mail do cliente inválido.");
     if (phone.length < 10) errors.push("Telefone do cliente inválido.");
     if (!lawyerId) errors.push("Selecione um advogado.");
@@ -138,7 +137,7 @@ export async function POST(request: NextRequest) {
       errors.push(
         "Data preferencial indisponível (passado, mais de 90 dias à frente, ou fim de semana).",
       );
-    if (!ALL_TIME_SLOTS.includes(time))
+    else if (!horariosDoDia(date).includes(time))
       errors.push("Horário preferencial inválido.");
     if (!body.lgpdConsent)
       errors.push("É necessário concordar com o tratamento dos dados (LGPD).");
@@ -251,7 +250,7 @@ export async function POST(request: NextRequest) {
 
         const safe = {
           name: escapeHtml(name),
-          email: escapeHtml(email),
+          email: escapeHtml(email || "Não informado"),
           phone: escapeHtml(body.client?.phone || phone),
           cpf: escapeHtml(cpf || "Não informado"),
           lawyer: escapeHtml(lawyer.name),
@@ -308,25 +307,30 @@ export async function POST(request: NextRequest) {
         await transporter.sendMail({
           from: `"${fromName}" <${fromEmail}>`,
           to: recipients,
-          replyTo: `"${name}" <${email}>`,
+          ...(email ? { replyTo: `"${name}" <${email}>` } : {}),
           subject: `Novo agendamento: ${name} — ${dataBR} ${time}`,
           html: adminHtml,
           text:
             `Novo agendamento pelo site.\n\n` +
             `Advogado: ${lawyer.name}\nÁrea: ${area || "Não informada"}\n` +
             `Data/horário: ${dataBR} às ${time}\nTipo: ${safe.local}\nUrgência: ${URGENCY_LABEL[urgency] || urgency}\n\n` +
-            `Cliente: ${name}\nE-mail: ${email}\nTelefone: ${body.client?.phone || phone}\nCPF: ${cpf || "Não informado"}\n\n` +
+            `Cliente: ${name}\nE-mail: ${email || "Não informado"}\nTelefone: ${body.client?.phone || phone}\nCPF: ${cpf || "Não informado"}\n\n` +
             `Descrição: ${caseDescription || "—"}\nObservações: ${notes || "—"}\n\n` +
             `Recebido em: ${dataHora}`,
         });
 
-        // Auto-resposta ao cliente.
-        await transporter.sendMail({
-          from: `"${fromName}" <${fromEmail}>`,
-          to: email,
-          subject:
-            "Recebemos sua solicitação de agendamento — Karine Paulino Advocacia",
-          html: `
+        emailSent = true;
+
+        // Auto-resposta ao cliente: só se ele informou e-mail (opcional).
+        // Best-effort: falha aqui não muda o resultado do agendamento.
+        if (email) {
+          await transporter
+            .sendMail({
+              from: `"${fromName}" <${fromEmail}>`,
+              to: email,
+              subject:
+                "Recebemos sua solicitação de agendamento — Karine Paulino Advocacia",
+              html: `
           <!DOCTYPE html><html><head><meta charset="utf-8"><style>
             body{font-family:Arial,sans-serif;line-height:1.6;color:#333}
             .container{max-width:600px;margin:0 auto;padding:20px}
@@ -343,18 +347,23 @@ export async function POST(request: NextRequest) {
                 <div><strong>Data desejada:</strong> ${safe.date} às ${safe.time}</div>
                 <div><strong>Tipo:</strong> ${safe.local}</div>
               </div>
-              <p style="margin-top:16px">Atendimento: segunda a sexta, das 9h às 18h. Solicitações fora desse horário são respondidas no próximo dia útil.</p>
+              <p style="margin-top:16px">Atendimento: ${HORARIO_TEXTO_LONGO}. Solicitações fora desse horário são respondidas no próximo dia útil.</p>
               <p>Este canal é informativo e inicial, não constituindo orientação jurídica formal (Código de Ética da OAB).</p>
               <p>Atenciosamente,<br><strong>Karine Paulino Advocacia</strong><br>OAB/RS ${LAWYER_CONFIG.oabNumber}</p>
             </div>
             <div class="footer"><p>Este é um e-mail automático. Por favor, não responda diretamente.</p></div>
           </div></body></html>`,
-          text:
-            `Olá, ${name}.\n\nRecebemos sua solicitação de agendamento para ${dataBR} às ${time} (${safe.local}). ` +
-            `Em breve entraremos em contato para confirmar.\n\nAtenciosamente,\nKarine Paulino Advocacia\nOAB/RS ${LAWYER_CONFIG.oabNumber}`,
-        });
-
-        emailSent = true;
+              text:
+                `Olá, ${name}.\n\nRecebemos sua solicitação de agendamento para ${dataBR} às ${time} (${safe.local}). ` +
+                `Em breve entraremos em contato para confirmar.\n\nAtenciosamente,\nKarine Paulino Advocacia\nOAB/RS ${LAWYER_CONFIG.oabNumber}`,
+            })
+            .catch((autoReplyError) =>
+              console.error(
+                "⚠️ Agendamento salvo, mas falha na auto-resposta ao cliente:",
+                autoReplyError,
+              ),
+            );
+        }
       } else {
         console.warn(
           "⚠️ Agendamento salvo, mas SMTP não configurado — e-mail não enviado.",

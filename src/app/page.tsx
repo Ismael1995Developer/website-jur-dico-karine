@@ -1,25 +1,15 @@
 import type { Metadata } from "next";
-import dynamic from "next/dynamic";
 import Hero from "@/components/Hero";
 import StructuredData from "@/components/StructuredData";
 import WebPageSchema from "@/components/structured-data/WebPageSchema";
-import { ServicesSection, AboutSection } from "@/components/sections";
+import ServicesSection from "@/components/sections/ServicesSection";
+import ComoFunciona from "@/components/sections/ComoFunciona";
+import AboutSection from "@/components/sections/AboutSection";
+import AvaliacoesGoogle from "@/components/sections/AvaliacoesGoogle";
 import ArtigosRecentes from "@/components/sections/ArtigosRecentes";
-import { generalFAQs } from "@/data/faqs";
-
-// Code splitting: componentes abaixo da dobra (mantêm SSR para SEO).
-const EtapasAtendimento = dynamic(
-  () => import("@/components/sections/EtapasAtendimento"),
-  { ssr: true },
-);
-const CidadesAtuacao = dynamic(
-  () => import("@/components/sections/CidadesAtuacao"),
-  { ssr: true },
-);
-const FAQ = dynamic(() => import("@/components/FAQ"), { ssr: true });
-const CTASection = dynamic(() => import("@/components/sections/CTASection"), {
-  ssr: true,
-});
+import FAQ from "@/components/FAQ";
+import CTASection from "@/components/sections/CTASection";
+import { homeFAQs } from "@/data/faqs";
 
 import { env } from "@/config/env";
 import { SITE_URL, SOCIAL_IMAGE } from "@/data/escritorio";
@@ -108,19 +98,23 @@ export default function Home() {
         description={HOME_DESCRIPTION}
       />
       <StructuredData type="person" data={{}} />
-      <StructuredData type="faq" data={{ faqs: generalFAQs }} />
+      <StructuredData type="faq" data={{ faqs: homeFAQs }} />
 
-      {/* Home enxuta (mobile = 80% do tráfego): o essencial, na ordem em
-          que o visitante decide. Seções removidas: serviços mais vistos e
-          recomendados, números, serviços específicos, calculadora (continua
-          em /servicos/trabalho/verbas-rescisorias) e atendimento digital. */}
+      {/* Home em 7 blocos, na ordem em que o visitante decide (mobile =
+          80% do tráfego): quem é e como falar → o que faz → como funciona →
+          quem atende → o que dizem no Google → conteúdo → dúvidas + contato.
+          Todos são componentes de servidor, sem animação de entrada. */}
       <Hero />
       <ServicesSection />
+      <ComoFunciona mostrarCidades />
       <AboutSection />
-      <EtapasAtendimento />
-      <CidadesAtuacao />
-      <ArtigosRecentes fundo="cinza" />
-      <FAQ faqs={generalFAQs} />
+      <AvaliacoesGoogle location="home_google_reviews" fundo="cinza" />
+      <ArtigosRecentes
+        titulo="Conteúdo informativo"
+        descricao="Artigos recentes do blog para entender seus direitos."
+        fundo="branco"
+      />
+      <FAQ faqs={homeFAQs} />
       <CTASection />
     </>
   );

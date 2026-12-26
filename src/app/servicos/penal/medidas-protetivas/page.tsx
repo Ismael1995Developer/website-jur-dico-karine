@@ -3,6 +3,7 @@ import Link from "next/link";
 import { generateSEOMetadata } from "@/components/SEO";
 import { CheckCircle, Clock, AlertTriangle, Heart } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = generateSEOMetadata({
   title:
@@ -63,14 +64,14 @@ export default function MedidasProtetivasPage() {
                   vítima.
                 </p>
 
-                <div className="bg-blue-50 border-l-4 border-blue-400 p-6 mb-8">
+                <div className="bg-neutral-cream border-l-4 border-primary p-6 mb-8">
                   <div className="flex">
-                    <AlertTriangle className="text-blue-400 mr-3 mt-1" />
+                    <AlertTriangle className="text-primary mr-3 mt-1" />
                     <div>
-                      <h4 className="text-lg font-bold text-blue-800 mb-2">
+                      <h4 className="text-lg font-bold text-primary mb-2">
                         Emergência - Ligue 180
                       </h4>
-                      <p className="text-blue-700">
+                      <p className="text-primary">
                         Em caso de violência imediata, ligue para a Central de
                         Atendimento à Mulher (180) ou para a Polícia Militar
                         (190). Depois procure assistência jurídica adequada.
@@ -155,14 +156,14 @@ export default function MedidasProtetivasPage() {
                 <h3 className="text-2xl font-bold text-primary-dark mb-4">
                   Quem Pode Solicitar Medidas Protetivas?
                 </h3>
-                <div className="bg-blue-50 border-l-4 border-blue-400 p-6 mb-8">
+                <div className="bg-neutral-cream border-l-4 border-primary p-6 mb-8">
                   <div className="flex">
-                    <Heart className="text-blue-400 mr-3 mt-1" />
+                    <Heart className="text-primary mr-3 mt-1" />
                     <div>
-                      <h4 className="text-lg font-bold text-blue-800 mb-2">
+                      <h4 className="text-lg font-bold text-primary mb-2">
                         Vítimas de Violência Doméstica
                       </h4>
-                      <ul className="text-blue-700 space-y-1">
+                      <ul className="text-primary space-y-1">
                         <li>• Mulheres vítimas de violência</li>
                         <li>• Homens vítimas de violência</li>
                         <li>• Crianças e adolescentes</li>
@@ -272,8 +273,8 @@ export default function MedidasProtetivasPage() {
                     <span>Atendimento prioritário</span>
                   </div>
                 </div>
-                <div className="mt-4 p-4 bg-blue-50 rounded-lg">
-                  <p className="text-sm text-blue-700 font-medium">
+                <div className="mt-4 p-4 bg-neutral-cream rounded-lg">
+                  <p className="text-sm text-primary font-medium">
                     <strong>Emergência:</strong> Ligue 180 ou 190
                   </p>
                 </div>
@@ -282,20 +283,11 @@ export default function MedidasProtetivasPage() {
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="bg-primary text-white py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl font-bold mb-4">
-            Quebre o Ciclo da Violência
-          </h2>
-          <p className="text-xl text-neutral-light mb-8 max-w-2xl mx-auto">
-            Você tem direito à proteção. Não sofra calada. Busque orientação
-            jurídica sobre as medidas cabíveis para a sua segurança e a de sua
-            família.
-          </p>
-        </div>
-      </section>
+      <RodapeServico
+        area="penal"
+        titulo="Quer orientação sobre medidas protetivas?"
+        texto="Em situação de risco imediato, ligue 190. Para orientação jurídica, fale pelo WhatsApp ou agende um atendimento, com sigilo."
+      />
     </div>
   );
 }

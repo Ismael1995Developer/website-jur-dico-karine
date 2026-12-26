@@ -3,6 +3,7 @@ import { generateSEOMetadata } from "@/components/SEO";
 import { AgendarConsultaButton } from "@/components/ui/buttons";
 import { CheckCircle, Clock } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = generateSEOMetadata({
   title:
@@ -204,20 +205,10 @@ export default function ContratosPage() {
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="bg-primary text-white py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl font-bold mb-4">
-            Proteja Seus Direitos Contratuais
-          </h2>
-          <p className="text-xl text-neutral-light mb-8 max-w-2xl mx-auto">
-            Não deixe problemas contratuais se tornarem grandes disputas. Tenha
-            assessoria jurídica ao seu lado.
-          </p>
-          <AgendarConsultaButton variant="secondary" />
-        </div>
-      </section>
+      <RodapeServico
+        area="trabalho"
+        titulo="Quer orientação sobre contratos de trabalho?"
+      />
     </div>
   );
 }

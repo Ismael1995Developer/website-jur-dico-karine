@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  ALL_TIME_SLOTS,
-  getBookedSlots,
-  isDateAvailable,
-} from "@/lib/booking/availability";
+import { getBookedSlots, isDateAvailable } from "@/lib/booking/availability";
+import { horariosDoDia } from "@/config/horario";
 
 // Configuração para export dinâmico
 export const dynamic = "force-dynamic";
@@ -68,8 +65,10 @@ export async function GET(request: NextRequest) {
       lawyerId ? parseInt(lawyerId, 10) : undefined,
     );
 
-    // Calcular horários disponíveis
-    const availableSlots = ALL_TIME_SLOTS.filter(
+    // Horários do dia (seg. a qui. até 17h30, sex. até 16h30; hoje, só com
+    // 1h de antecedência), menos os já reservados.
+    const slotsDoDia = horariosDoDia(date);
+    const availableSlots = slotsDoDia.filter(
       (slot) => !bookedSlots.includes(slot),
     );
 
@@ -82,7 +81,7 @@ export async function GET(request: NextRequest) {
           lawyer_id: lawyerId ? parseInt(lawyerId, 10) : null,
           availableSlots,
           bookedSlots,
-          totalSlots: ALL_TIME_SLOTS.length,
+          totalSlots: slotsDoDia.length,
           availableCount: availableSlots.length,
           bookedCount: bookedSlots.length,
         },

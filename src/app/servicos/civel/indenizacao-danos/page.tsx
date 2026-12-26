@@ -7,7 +7,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   Heart,
   DollarSign,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = {
   title: "Indenização por Danos Morais e Materiais - Dra. Karine Paulino",
@@ -38,27 +38,27 @@ export default function IndenizacaoDanosPage() {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-white">
       <Breadcrumbs items={breadcrumbItems} />
       {/* Hero Section */}
-      <section className="relative py-20 bg-gradient-to-r from-rose-600 via-rose-700 to-rose-800 text-white overflow-hidden">
+      <section className="relative py-20 bg-gradient-to-r from-primary via-primary to-primary-dark text-white overflow-hidden">
         <div className="absolute inset-0 bg-white/5"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div>
-              <Badge className="mb-4 bg-white/20 text-white border-white/30 hover:bg-white/30">
+              <span className="mb-4 inline-flex rounded-full border border-neutral-white/40 bg-black/10 px-3 py-1 text-sm text-neutral-white">
                 Direito Civil
-              </Badge>
+              </span>
               <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
                 Indenização por Danos Morais e Materiais
               </h1>
-              <p className="text-xl text-rose-100 mb-8 leading-relaxed">
+              <p className="text-xl text-neutral-white/90 mb-8 leading-relaxed">
                 Ação de reparação por prejuízos financeiros ou ofensas à honra,
-                imagem ou dignidade causadas por terceiros. Garanta sua
-                indenização justa e adequada.
+                imagem ou dignidade causadas por terceiros, com análise
+                cuidadosa de cada situação.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
                 <Link href="/agendamento">
                   <Button
                     size="lg"
-                    className="bg-white text-rose-800 hover:bg-rose-50 font-semibold"
+                    className="bg-white text-primary hover:bg-neutral-cream font-semibold"
                   >
                     Agendar atendimento
                   </Button>
@@ -75,7 +75,9 @@ export default function IndenizacaoDanosPage() {
                     <h3 className="font-semibold text-white mb-2">
                       Danos Morais
                     </h3>
-                    <p className="text-sm text-rose-100">Ofensa à dignidade</p>
+                    <p className="text-sm text-neutral-white/90">
+                      Ofensa à dignidade
+                    </p>
                   </div>
                   <div className="text-center">
                     <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -84,7 +86,7 @@ export default function IndenizacaoDanosPage() {
                     <h3 className="font-semibold text-white mb-2">
                       Danos Materiais
                     </h3>
-                    <p className="text-sm text-rose-100">
+                    <p className="text-sm text-neutral-white/90">
                       Prejuízos financeiros
                     </p>
                   </div>
@@ -124,25 +126,25 @@ export default function IndenizacaoDanosPage() {
                 </CardDescription>
                 <div className="space-y-2">
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Ofensas verbais e escritas
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Violação de privacidade
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Discriminação e preconceito
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Acidentes e lesões
                     </span>
@@ -153,8 +155,8 @@ export default function IndenizacaoDanosPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                  <DollarSign className="w-6 h-6 text-blue-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <DollarSign className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Danos Materiais
@@ -167,25 +169,25 @@ export default function IndenizacaoDanosPage() {
                 </CardDescription>
                 <div className="space-y-2">
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Danos ao patrimônio
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Lucros cessantes
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Gastos com tratamento
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Reparos e substituições
                     </span>
@@ -229,8 +231,8 @@ export default function IndenizacaoDanosPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                  <FileText className="w-6 h-6 text-blue-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <FileText className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Responsabilidade Médica
@@ -246,8 +248,8 @@ export default function IndenizacaoDanosPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                  <Scale className="w-6 h-6 text-green-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Scale className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Responsabilidade Civil
@@ -262,8 +264,8 @@ export default function IndenizacaoDanosPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
-                  <Heart className="w-6 h-6 text-purple-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Heart className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Violação de Direitos
@@ -327,20 +329,20 @@ export default function IndenizacaoDanosPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             <div className="text-center">
-              <div className="w-16 h-16 bg-rose-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 1
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
                 Avaliação do Caso
               </h3>
               <p className="text-gray-600 leading-relaxed">
-                Análise detalhada dos fatos, provas e possibilidade de sucesso
-                na ação.
+                Análise detalhada dos fatos, das provas e dos caminhos
+                possíveis.
               </p>
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-rose-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 2
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -353,7 +355,7 @@ export default function IndenizacaoDanosPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-rose-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 3
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -366,7 +368,7 @@ export default function IndenizacaoDanosPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-rose-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 4
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -380,28 +382,7 @@ export default function IndenizacaoDanosPage() {
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="py-20 bg-rose-600">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">
-            Sofreu danos morais ou materiais?
-          </h2>
-          <p className="text-xl text-rose-100 mb-8">
-            Se você sofreu um dano, pode ter direito à indenização. Em um
-            atendimento, avaliamos o seu caso e explicamos os caminhos
-            possíveis.
-          </p>
-          <Link href="/agendamento">
-            <Button
-              size="lg"
-              className="bg-white text-rose-800 hover:bg-rose-50 font-semibold px-8 py-4"
-            >
-              Agendar atendimento
-            </Button>
-          </Link>
-        </div>
-      </section>
+      <RodapeServico area="civel" titulo="Sofreu danos morais ou materiais?" />
     </div>
   );
 }

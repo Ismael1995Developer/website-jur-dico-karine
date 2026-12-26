@@ -4,6 +4,7 @@ import { generateSEOMetadata } from "@/components/SEO";
 import { CheckCircle, Clock, AlertTriangle } from "lucide-react";
 import { ROTULO_AGENDAR } from "@/config/cta";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = generateSEOMetadata({
   title:
@@ -184,10 +185,10 @@ export default function AssedioPage() {
                     </div>
                     <div>
                       <h4 className="font-bold text-primary-dark">
-                        Busque Ajuda Imediata
+                        Busque Orientação Jurídica
                       </h4>
                       <p className="text-gray-700">
-                        Entre em contato conosco para proteção jurídica urgente
+                        Fale com o escritório para entender as medidas possíveis
                       </p>
                     </div>
                   </div>
@@ -238,25 +239,10 @@ export default function AssedioPage() {
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="bg-primary text-white py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl font-bold mb-4">
-            Não Aceite Assédio no Trabalho
-          </h2>
-          <p className="text-xl text-neutral-light mb-8 max-w-2xl mx-auto">
-            Você tem direitos. Busque orientação jurídica para combater o
-            assédio e garantir sua dignidade no ambiente de trabalho.
-          </p>
-          <Link
-            href="/agendamento"
-            className="bg-white text-primary px-8 py-4 rounded-lg font-bold hover:bg-neutral-light transition-all duration-200 inline-block"
-          >
-            Agendar atendimento
-          </Link>
-        </div>
-      </section>
+      <RodapeServico
+        area="trabalho"
+        titulo="Está passando por assédio no trabalho?"
+      />
     </div>
   );
 }

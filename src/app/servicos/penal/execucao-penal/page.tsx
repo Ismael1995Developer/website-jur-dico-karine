@@ -3,6 +3,8 @@ import Link from "next/link";
 import { generateSEOMetadata } from "@/components/SEO";
 import { CheckCircle, Clock, Shield } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { whatsappUrl } from "@/config/cta";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = generateSEOMetadata({
   title: "Execução Penal - Dra. Karine Paulino | Caxias do Sul",
@@ -70,14 +72,14 @@ export default function ExecucaoPenalPage() {
                   condenado sejam preservados.
                 </p>
 
-                <div className="bg-blue-50 border-l-4 border-blue-400 p-6 mb-8">
+                <div className="bg-neutral-cream border-l-4 border-primary p-6 mb-8">
                   <div className="flex">
-                    <Shield className="text-blue-400 mr-3 mt-1" />
+                    <Shield className="text-primary mr-3 mt-1" />
                     <div>
-                      <h4 className="text-lg font-bold text-blue-800 mb-2">
+                      <h4 className="text-lg font-bold text-primary mb-2">
                         Direitos Fundamentais do Preso
                       </h4>
-                      <ul className="text-blue-700 space-y-1">
+                      <ul className="text-primary space-y-1">
                         <li>• Dignidade e integridade física</li>
                         <li>• Acesso à assistência jurídica</li>
                         <li>• Progressão de regime</li>
@@ -269,14 +271,14 @@ export default function ExecucaoPenalPage() {
                   >
                     Agendar atendimento
                   </Link>
-                  <Link
-                    href="https://wa.me/5551999999999"
+                  <a
+                    href={whatsappUrl()}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="block bg-primary text-white px-6 py-3 rounded-lg font-bold hover:bg-primary-dark transition-all duration-200 text-center"
                   >
                     Falar pelo WhatsApp
-                  </Link>
+                  </a>
                 </div>
                 <div className="mt-6 pt-6 border-t border-gray-200">
                   <div className="flex items-center text-sm text-gray-600">
@@ -289,25 +291,10 @@ export default function ExecucaoPenalPage() {
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="bg-primary text-white py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl font-bold mb-4">
-            Garanta os Direitos na Execução
-          </h2>
-          <p className="text-xl text-neutral-light mb-8 max-w-2xl mx-auto">
-            A execução penal deve respeitar os direitos fundamentais do preso.
-            Tenha defesa técnica ao seu lado.
-          </p>
-          <Link
-            href="/agendamento"
-            className="bg-primary text-white px-8 py-4 rounded-lg font-bold hover:bg-primary-dark transition-all duration-200 inline-block"
-          >
-            Agendar atendimento
-          </Link>
-        </div>
-      </section>
+      <RodapeServico
+        area="penal"
+        titulo="Quer orientação sobre execução penal?"
+      />
     </div>
   );
 }

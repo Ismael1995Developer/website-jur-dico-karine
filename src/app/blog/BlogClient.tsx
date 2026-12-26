@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, CalendarDays, Clock, User } from "lucide-react";
-import BlogSidebar from "@/components/BlogSidebar";
+import { Clock, Search, X } from "lucide-react";
+import BlogContatoCard from "@/components/blog/BlogContatoCard";
 import {
   blogCategories,
   categoriaDoPost,
@@ -22,212 +22,246 @@ function formatDate(iso: string): string {
   return formatInstantDateBR(iso, iso);
 }
 
-/** Card padrão usado na grade de artigos. */
+/** Minúsculas e sem acento, para a busca. */
+function normalizar(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+/** "Direitos Do Trabalhador" → "Direitos do trabalhador". */
+function rotuloCategoria(nome: string): string {
+  const [primeira, ...resto] = nome.split(" ");
+  return [primeira, ...resto.map((p) => p.toLowerCase())].join(" ");
+}
+
+function Metadados({ post }: { post: PublicPost }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
+      <span>{post.category}</span>
+      <span aria-hidden="true">·</span>
+      <time dateTime={post.date}>{formatDate(post.date)}</time>
+      <span aria-hidden="true">·</span>
+      <span className="inline-flex items-center gap-1">
+        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+        {post.readTime} de leitura
+      </span>
+    </p>
+  );
+}
+
+/** Card da grade: o card inteiro leva ao artigo. */
 function PostCard({ post }: { post: PublicPost }) {
   return (
-    <article className="group flex flex-col bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 overflow-hidden">
-      <Link
-        href={`/blog/${post.slug}`}
-        className="relative block h-48 overflow-hidden"
-      >
+    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white transition-shadow hover:shadow-md">
+      <div className="relative aspect-[16/9]">
         <Image
           src={post.image}
-          alt={post.title}
+          alt=""
           fill
-          className="object-cover group-hover:scale-105 transition-transform duration-500"
+          sizes="(min-width: 1024px) 380px, (min-width: 640px) 50vw, 100vw"
+          className="object-cover"
         />
-        <span className="absolute top-3 left-3 bg-primary/95 text-white px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-sm">
-          {post.category}
-        </span>
-      </Link>
-      <div className="flex flex-col flex-1 p-5">
-        <div className="flex items-center gap-3 text-xs text-gray-400 mb-2">
-          <span className="inline-flex items-center gap-1">
-            <CalendarDays className="w-3.5 h-3.5" />
-            {formatDate(post.date)}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Clock className="w-3.5 h-3.5" />
-            {post.readTime}
-          </span>
-        </div>
-        <h3 className="text-base font-bold text-primary-dark mb-2 line-clamp-2 group-hover:text-primary transition-colors">
-          {post.title}
+      </div>
+      <div className="flex flex-1 flex-col p-5">
+        <Metadados post={post} />
+        <h3 className="mt-2 line-clamp-2 text-lg font-bold leading-snug text-gray-900 group-hover:text-primary">
+          <Link
+            href={`/blog/${post.slug}`}
+            className="after:absolute after:inset-0"
+          >
+            {post.title}
+          </Link>
         </h3>
-        <p className="text-sm text-gray-600 mb-4 line-clamp-2 flex-1">
+        <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-gray-700">
           {post.excerpt}
         </p>
-        <Link
-          href={`/blog/${post.slug}`}
-          className="inline-flex items-center gap-1.5 text-primary font-semibold text-sm hover:gap-2.5 transition-all"
-        >
-          Ler artigo
-          <ArrowRight className="w-4 h-4" />
-        </Link>
       </div>
     </article>
   );
 }
 
-/** Card de destaque (lead) — imagem + conteúdo lado a lado. */
-function HeroCard({ post }: { post: PublicPost }) {
+/** Artigo em destaque (o primeiro da lista filtrada). */
+function DestaqueCard({ post }: { post: PublicPost }) {
   return (
-    <article className="group grid md:grid-cols-2 bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden">
-      <Link
-        href={`/blog/${post.slug}`}
-        className="relative block h-56 md:h-full min-h-[14rem] overflow-hidden"
-      >
+    <article className="group relative grid overflow-hidden rounded-xl border border-gray-200 bg-white transition-shadow hover:shadow-md md:grid-cols-2">
+      <div className="relative h-52 sm:h-64 md:h-auto md:min-h-[18rem]">
         <Image
           src={post.image}
-          alt={post.title}
+          alt=""
           fill
-          className="object-cover group-hover:scale-105 transition-transform duration-500"
+          priority
+          sizes="(min-width: 1024px) 420px, (min-width: 768px) 50vw, 100vw"
+          className="object-cover"
         />
-        <span className="absolute top-4 left-4 bg-secondary text-primary-dark px-3 py-1 rounded-full text-xs font-bold">
-          Destaque
-        </span>
-      </Link>
+      </div>
       <div className="flex flex-col justify-center p-6 md:p-8">
-        <span className="text-xs font-semibold text-primary uppercase tracking-wide mb-3">
-          {post.category}
+        <Metadados post={post} />
+        <h2 className="mt-3 line-clamp-3 text-xl font-bold leading-snug text-gray-900 group-hover:text-primary md:text-2xl">
+          <Link
+            href={`/blog/${post.slug}`}
+            className="after:absolute after:inset-0"
+          >
+            {post.title}
+          </Link>
+        </h2>
+        <p className="mt-3 line-clamp-3 leading-relaxed text-gray-700">
+          {post.excerpt}
+        </p>
+        <span className="mt-4 text-sm font-semibold text-primary">
+          Ler artigo
         </span>
-        <h3 className="text-xl md:text-2xl font-bold text-primary-dark mb-3 line-clamp-3 group-hover:text-primary transition-colors">
-          {post.title}
-        </h3>
-        <p className="text-gray-600 mb-5 line-clamp-3">{post.excerpt}</p>
-        <div className="flex items-center gap-4 text-xs text-gray-400 mb-5">
-          <span className="inline-flex items-center gap-1">
-            <User className="w-3.5 h-3.5" />
-            {post.author}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <CalendarDays className="w-3.5 h-3.5" />
-            {formatDate(post.date)}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Clock className="w-3.5 h-3.5" />
-            {post.readTime}
-          </span>
-        </div>
-        <Link
-          href={`/blog/${post.slug}`}
-          className="inline-flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-lg font-semibold text-sm hover:bg-primary-dark transition-colors w-fit"
-        >
-          Ler artigo completo
-          <ArrowRight className="w-4 h-4" />
-        </Link>
       </div>
     </article>
   );
 }
 
 export default function BlogClient({ posts }: BlogClientProps) {
-  const [selectedCategory, setSelectedCategory] = useState("todos");
+  const [categoria, setCategoria] = useState("todos");
+  const [busca, setBusca] = useState("");
 
-  const filteredPosts = posts.filter((post) => {
-    if (selectedCategory === "todos") return true;
-    return categoriaDoPost(post.category) === selectedCategory;
-  });
+  const filtrados = useMemo(() => {
+    const termo = normalizar(busca.trim());
+    return posts.filter((post) => {
+      if (categoria !== "todos" && categoriaDoPost(post.category) !== categoria)
+        return false;
+      if (!termo) return true;
+      return normalizar(
+        [post.title, post.excerpt, post.category, ...post.tags].join(" "),
+      ).includes(termo);
+    });
+  }, [posts, categoria, busca]);
 
-  // Magazine: 1 lead em destaque (primeiro featured, ou o primeiro da lista) + grade com o resto.
-  const heroPost =
-    filteredPosts.find((p) => p.featured) ?? filteredPosts[0] ?? null;
-  const restPosts = filteredPosts.filter((p) => p.slug !== heroPost?.slug);
+  const destaque =
+    busca.trim() === ""
+      ? (filtrados.find((p) => p.featured) ?? filtrados[0] ?? null)
+      : null;
+  const demais = filtrados.filter((p) => p.slug !== destaque?.slug);
 
-  const activeCategoryName =
-    selectedCategory === "todos"
-      ? "Todos os artigos"
-      : (blogCategories.find((c) => c.id === selectedCategory)?.name ??
-        "Artigos");
+  const limpar = () => {
+    setCategoria("todos");
+    setBusca("");
+  };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Hero */}
-      <section className="bg-gradient-to-r from-primary-dark via-primary to-primary-light text-white py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h1 className="text-4xl md:text-5xl font-bold mb-4">
-            Entenda Seus Direitos
+    <div className="min-h-screen bg-gray-50 [&_p]:mb-0">
+      {/* Cabeçalho */}
+      <section className="border-b border-gray-200 bg-white">
+        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+          <p className="text-sm font-semibold uppercase tracking-wide text-primary">
+            Blog
+          </p>
+          <h1 className="mt-2 text-3xl font-bold text-gray-900 sm:text-4xl">
+            Conteúdo informativo sobre os seus direitos
           </h1>
-          <p className="text-lg md:text-xl text-neutral-light max-w-3xl mx-auto">
-            Artigos informativos, notícias jurídicas e dicas para você se manter
-            informado sobre seus direitos e deveres.
+          <p className="mt-3 max-w-2xl text-lg leading-relaxed text-gray-700">
+            Artigos da Dra. Karine Paulino sobre Direito do Trabalho, Família,
+            Previdenciário, Penal e outros temas, em linguagem clara.
           </p>
         </div>
       </section>
 
-      {/* Conteúdo principal */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        {/* Filtro de categorias */}
-        <div className="flex flex-wrap gap-2.5 justify-center mb-10">
-          {blogCategories.map((category) => {
-            const active = selectedCategory === category.id;
-            return (
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-8 sm:px-6 sm:py-12 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10 lg:px-8">
+        {/* Busca e categorias: acima da lista no celular, na lateral no desktop */}
+        <div className="space-y-6 lg:col-start-2 lg:row-start-1">
+          <div>
+            <label
+              htmlFor="busca-blog"
+              className="mb-2 block text-sm font-bold text-gray-900"
+            >
+              Buscar artigos
+            </label>
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500"
+                aria-hidden="true"
+              />
+              <input
+                id="busca-blog"
+                type="search"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Ex.: rescisão, pensão, INSS"
+                className="min-h-[48px] w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-10 pr-3 text-base text-gray-900 placeholder:text-gray-500 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+              />
+            </div>
+          </div>
+
+          <nav aria-label="Categorias">
+            <p className="mb-2 text-sm font-bold text-gray-900">Categorias</p>
+            <ul className="flex flex-wrap gap-2 lg:flex-col lg:gap-1">
+              {blogCategories.map((c) => {
+                const ativo = categoria === c.id;
+                return (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      onClick={() => setCategoria(c.id)}
+                      aria-pressed={ativo}
+                      className={`min-h-[40px] rounded-full border px-4 py-2 text-left text-sm transition-colors lg:w-full lg:rounded-lg lg:border-transparent ${
+                        ativo
+                          ? "border-gray-900 bg-gray-900 font-semibold text-neutral-white"
+                          : "border-gray-300 bg-white text-gray-800 hover:border-primary hover:text-primary lg:bg-transparent lg:hover:bg-neutral-cream"
+                      }`}
+                    >
+                      {c.id === "todos"
+                        ? "Todos os artigos"
+                        : rotuloCategoria(c.name)}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        </div>
+
+        {/* Lista */}
+        <main
+          className="min-w-0 space-y-8 lg:col-start-1 lg:row-span-2 lg:row-start-1"
+          aria-live="polite"
+        >
+          {filtrados.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center">
+              <p className="text-lg text-gray-800">
+                Nenhum artigo encontrado
+                {busca.trim() ? ` para “${busca.trim()}”` : " nesta categoria"}.
+              </p>
               <button
-                key={category.id}
-                onClick={() => setSelectedCategory(category.id)}
-                aria-pressed={active}
-                aria-label={`Filtrar por categoria: ${category.name}`}
-                className={`px-5 py-2.5 rounded-full text-sm font-medium border transition-all duration-200 ${
-                  active
-                    ? "bg-primary text-white border-primary shadow-md"
-                    : "bg-white text-gray-600 border-gray-200 hover:border-primary hover:text-primary"
-                }`}
+                type="button"
+                onClick={limpar}
+                className="mt-4 inline-flex items-center gap-1.5 font-semibold text-primary hover:underline"
               >
-                {category.name}
+                <X className="h-4 w-4" aria-hidden="true" />
+                Limpar filtros
               </button>
-            );
-          })}
-        </div>
+            </div>
+          ) : (
+            <>
+              {destaque && <DestaqueCard post={destaque} />}
+              {demais.length > 0 && (
+                <section aria-label="Artigos">
+                  <p className="mb-4 text-sm text-gray-700">
+                    {filtrados.length}{" "}
+                    {filtrados.length === 1
+                      ? "artigo encontrado"
+                      : "artigos encontrados"}
+                  </p>
+                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                    {demais.map((post) => (
+                      <PostCard key={post.slug} post={post} />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+        </main>
 
-        {/* Grade: conteúdo + sidebar única */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-8 lg:gap-10 items-start">
-          {/* Coluna de artigos */}
-          <main className="min-w-0 space-y-10">
-            {filteredPosts.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-dashed border-gray-300 p-16 text-center">
-                <p className="text-gray-500 text-lg">
-                  Nenhum artigo encontrado nesta categoria.
-                </p>
-                <button
-                  onClick={() => setSelectedCategory("todos")}
-                  className="mt-4 text-primary font-semibold hover:text-primary-dark"
-                >
-                  Ver todos os artigos
-                </button>
-              </div>
-            ) : (
-              <>
-                {/* Destaque */}
-                {heroPost && <HeroCard post={heroPost} />}
-
-                {/* Demais artigos */}
-                {restPosts.length > 0 && (
-                  <section>
-                    <div className="flex items-center justify-between mb-6">
-                      <h2 className="text-2xl font-bold text-primary-dark">
-                        {activeCategoryName}
-                      </h2>
-                      <span className="text-sm text-gray-400">
-                        {filteredPosts.length}{" "}
-                        {filteredPosts.length === 1 ? "artigo" : "artigos"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                      {restPosts.map((post) => (
-                        <PostCard key={post.slug} post={post} />
-                      ))}
-                    </div>
-                  </section>
-                )}
-              </>
-            )}
-          </main>
-
-          {/* Sidebar — renderizada UMA vez */}
-          <aside className="lg:sticky lg:top-24">
-            <BlogSidebar />
-          </aside>
-        </div>
+        {/* Contato discreto */}
+        <aside className="lg:sticky lg:top-24 lg:col-start-2 lg:row-start-2 lg:self-start">
+          <BlogContatoCard />
+        </aside>
       </div>
     </div>
   );

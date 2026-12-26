@@ -55,13 +55,19 @@ export const OFFICE_GEO = {
   longitude: -51.1797,
 } as const;
 
-/** Horário exibido no rodapé: seg. a sex., 9h às 18h. */
+/** Horário de atendimento (texto do site em config/horario.ts). */
 export const OPENING_HOURS = [
   {
     "@type": "OpeningHoursSpecification",
-    dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+    dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday"],
     opens: "09:00",
     closes: "18:00",
+  },
+  {
+    "@type": "OpeningHoursSpecification",
+    dayOfWeek: ["Friday"],
+    opens: "09:00",
+    closes: "17:00",
   },
 ] as const;
 
@@ -94,6 +100,22 @@ export const FOTO_KARINE = {
   path: "/images/foto-karine-home-page.jpeg",
   width: 853,
   height: 1280,
+} as const;
+
+/** Segundo retrato profissional (seção "Sobre" da Home). */
+export const FOTO_KARINE_SOBRE = {
+  path: "/images/foto-aboout-hero.webp",
+  width: 853,
+  height: 1280,
+} as const;
+
+/** Ano em que a Dra. Karine começou na advocacia (texto "advogada desde 2022"). */
+export const ANO_INICIO_ADVOCACIA = 2022;
+
+/** Abertura do escritório em Caxias do Sul (março de 2024). */
+export const ESCRITORIO_ABERTURA = {
+  iso: "2024-03",
+  texto: "março de 2024",
 } as const;
 
 export const absoluteUrl = (path: string) => `${SITE_URL}${path}`;

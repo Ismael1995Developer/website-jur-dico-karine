@@ -3,6 +3,8 @@ import Link from "next/link";
 import { generateSEOMetadata } from "@/components/SEO";
 import { CheckCircle, Clock, Shield } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { whatsappUrl } from "@/config/cta";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = generateSEOMetadata({
   title:
@@ -48,14 +50,14 @@ export default function AuxilioDoencaPage() {
               >
                 Agendar atendimento
               </Link>
-              <Link
-                href="https://wa.me/5551999999999"
+              <a
+                href={whatsappUrl()}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="border-2 border-white text-white px-8 py-4 rounded-lg font-bold hover:bg-white hover:text-primary transition-all duration-200 text-center"
               >
                 Falar pelo WhatsApp
-              </Link>
+              </a>
             </div>
           </div>
         </div>
@@ -81,14 +83,14 @@ export default function AuxilioDoencaPage() {
                 <h3 className="text-2xl font-bold text-primary-dark mb-4">
                   Quando Tenho Direito ao Auxílio-Doença?
                 </h3>
-                <div className="bg-blue-50 border-l-4 border-blue-400 p-6 mb-8">
+                <div className="bg-neutral-cream border-l-4 border-primary p-6 mb-8">
                   <div className="flex">
-                    <Shield className="text-blue-400 mr-3 mt-1" />
+                    <Shield className="text-primary mr-3 mt-1" />
                     <div>
-                      <h4 className="text-lg font-bold text-blue-800 mb-2">
+                      <h4 className="text-lg font-bold text-primary mb-2">
                         Requisitos Básicos
                       </h4>
-                      <ul className="text-blue-700 space-y-1">
+                      <ul className="text-primary space-y-1">
                         <li>• Qualidade de segurado do INSS</li>
                         <li>• Carência mínima de 12 contribuições</li>
                         <li>• Incapacidade temporária comprovada</li>
@@ -255,14 +257,14 @@ export default function AuxilioDoencaPage() {
                   >
                     Agendar atendimento
                   </Link>
-                  <Link
-                    href="https://wa.me/5551999999999"
+                  <a
+                    href={whatsappUrl()}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="block bg-primary text-white px-6 py-3 rounded-lg font-bold hover:bg-primary-dark transition-all duration-200 text-center"
                   >
                     Falar pelo WhatsApp
-                  </Link>
+                  </a>
                 </div>
                 <div className="mt-6 pt-6 border-t border-gray-200">
                   <div className="flex items-center text-sm text-gray-600">
@@ -275,25 +277,10 @@ export default function AuxilioDoencaPage() {
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="bg-primary text-white py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl font-bold mb-4">
-            Garanta Seu Auxílio-Doença
-          </h2>
-          <p className="text-xl text-neutral-light mb-8 max-w-2xl mx-auto">
-            Não deixe que problemas burocráticos impeçam você de receber o
-            benefício ao qual tem direito. Tenha assessoria jurídica.
-          </p>
-          <Link
-            href="/agendamento"
-            className="bg-white text-primary px-8 py-4 rounded-lg font-bold hover:bg-neutral-light transition-all duration-200 inline-block"
-          >
-            Agendar atendimento
-          </Link>
-        </div>
-      </section>
+      <RodapeServico
+        area="previdenciario"
+        titulo="Quer orientação sobre o auxílio-doença?"
+      />
     </div>
   );
 }

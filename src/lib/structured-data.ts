@@ -13,6 +13,7 @@ import {
   SOCIAL_IMAGE,
   TELEPHONE,
   absoluteUrl,
+  ESCRITORIO_ABERTURA,
 } from "@/data/escritorio";
 
 // Structured Data para SEO avançado
@@ -100,7 +101,7 @@ export const organizationData = {
     alternateName: "OAB/RS",
   },
   sameAs: SAME_AS,
-  foundingDate: "2021-01-01",
+  foundingDate: ESCRITORIO_ABERTURA.iso,
   taxID: "67.112.211/0001-97",
 };
 

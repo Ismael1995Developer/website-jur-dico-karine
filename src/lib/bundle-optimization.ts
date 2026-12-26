@@ -40,14 +40,6 @@ export const LazyContactForm = dynamic(
   },
 );
 
-// Booking Form - Componente grande
-export const LazyBookingForm = dynamic(
-  () => import("@/components/booking/BookingForm"),
-  {
-    ssr: false, // Não precisa de SSR
-  },
-);
-
 // Charts/Gráficos - Apenas quando visível
 export const LazyChart = dynamic(
   () => import("recharts").then((mod) => mod.LineChart),

@@ -7,7 +7,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   FileText,
   Edit,
@@ -19,6 +18,7 @@ import {
 import Link from "next/link";
 import { ROTULO_AGENDAR } from "@/config/cta";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = {
   title: "Elaboração e Rescisão Contratual - Dra. Karine Paulino",
@@ -42,18 +42,18 @@ export default function ElaboracaoRescisaoContratualPage() {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-white">
       <Breadcrumbs items={breadcrumbItems} />
       {/* Hero Section */}
-      <section className="relative py-20 bg-gradient-to-r from-cyan-600 via-cyan-700 to-cyan-800 text-white overflow-hidden">
+      <section className="relative py-20 bg-gradient-to-r from-primary via-primary to-primary-dark text-white overflow-hidden">
         <div className="absolute inset-0 bg-white/5"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div>
-              <Badge className="mb-4 bg-white/20 !text-white border-white/30 hover:bg-white/30">
+              <span className="mb-4 inline-flex rounded-full border border-neutral-white/40 bg-black/10 px-3 py-1 text-sm text-neutral-white">
                 Direito Trabalhista
-              </Badge>
+              </span>
               <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
                 Elaboração e Rescisão Contratual
               </h1>
-              <p className="text-xl text-cyan-100 mb-8 leading-relaxed">
+              <p className="text-xl text-neutral-white/90 mb-8 leading-relaxed">
                 Assessoria na elaboração de contratos de trabalho e rescisões
                 contratuais, garantindo segurança jurídica e proteção dos
                 direitos de empregadores e empregados.
@@ -62,7 +62,7 @@ export default function ElaboracaoRescisaoContratualPage() {
                 <Link href="/agendamento">
                   <Button
                     size="lg"
-                    className="bg-white text-cyan-800 hover:bg-cyan-50 font-semibold"
+                    className="bg-white text-primary hover:bg-neutral-cream font-semibold"
                   >
                     {ROTULO_AGENDAR}
                   </Button>
@@ -79,14 +79,18 @@ export default function ElaboracaoRescisaoContratualPage() {
                     <h3 className="font-semibold text-white mb-2">
                       Elaboração
                     </h3>
-                    <p className="text-sm text-cyan-100">De contratos</p>
+                    <p className="text-sm text-neutral-white/90">
+                      De contratos
+                    </p>
                   </div>
                   <div className="text-center">
                     <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
                       <Scale className="w-8 h-8 text-white" />
                     </div>
                     <h3 className="font-semibold text-white mb-2">Rescisão</h3>
-                    <p className="text-sm text-cyan-100">Segura e legal</p>
+                    <p className="text-sm text-neutral-white/90">
+                      Segura e legal
+                    </p>
                   </div>
                 </div>
               </div>
@@ -110,8 +114,8 @@ export default function ElaboracaoRescisaoContratualPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                  <FileText className="w-6 h-6 text-blue-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <FileText className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl !text-primary">
                   Contrato por Tempo Determinado
@@ -127,8 +131,8 @@ export default function ElaboracaoRescisaoContratualPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                  <Clock className="w-6 h-6 text-green-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Clock className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl !text-primary">
                   Contrato por Tempo Indeterminado
@@ -144,8 +148,8 @@ export default function ElaboracaoRescisaoContratualPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
-                  <Shield className="w-6 h-6 text-purple-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Shield className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl !text-primary">
                   Contrato de Experiência
@@ -229,8 +233,8 @@ export default function ElaboracaoRescisaoContratualPage() {
             <div className="space-y-6">
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                    <CheckCircle className="w-6 h-6 text-green-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <CheckCircle className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl !text-primary">
                     Demissão sem Justa Causa
@@ -263,8 +267,8 @@ export default function ElaboracaoRescisaoContratualPage() {
 
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                    <FileText className="w-6 h-6 text-blue-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <FileText className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl !text-primary">
                     Pedido de Demissão
@@ -282,8 +286,8 @@ export default function ElaboracaoRescisaoContratualPage() {
             <div className="space-y-6">
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
-                    <Shield className="w-6 h-6 text-purple-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <Shield className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl !text-primary">
                     Rescisão Indireta
@@ -351,8 +355,8 @@ export default function ElaboracaoRescisaoContratualPage() {
             <div className="space-y-6">
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-cyan-100 rounded-lg flex items-center justify-center mb-4">
-                    <Edit className="w-6 h-6 text-cyan-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <Edit className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl !text-primary">
                     Elaboração de Contratos
@@ -368,8 +372,8 @@ export default function ElaboracaoRescisaoContratualPage() {
 
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                    <FileText className="w-6 h-6 text-blue-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <FileText className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl !text-primary">
                     Revisão de Contratos
@@ -385,8 +389,8 @@ export default function ElaboracaoRescisaoContratualPage() {
 
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                    <Scale className="w-6 h-6 text-green-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <Scale className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl !text-primary">
                     Rescisão Segura
@@ -404,8 +408,8 @@ export default function ElaboracaoRescisaoContratualPage() {
             <div className="space-y-6">
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
-                    <CheckCircle className="w-6 h-6 text-purple-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <CheckCircle className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl !text-primary">
                     Acordos Trabalhistas
@@ -456,28 +460,10 @@ export default function ElaboracaoRescisaoContratualPage() {
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="py-20 bg-cyan-600">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">
-            Precisa de assessoria contratual?
-          </h2>
-          <p className="text-xl text-cyan-100 mb-8">
-            Seja para elaborar contratos seguros ou para realizar rescisões
-            adequadas, nossa experiência garante proteção jurídica completa para
-            sua empresa ou seus direitos trabalhistas.
-          </p>
-          <Link href="/agendamento">
-            <Button
-              size="lg"
-              className="bg-white text-cyan-800 hover:bg-cyan-50 font-semibold px-8 py-4"
-            >
-              Agendar atendimento
-            </Button>
-          </Link>
-        </div>
-      </section>
+      <RodapeServico
+        area="trabalho"
+        titulo="Precisa de assessoria em contratos e rescisões?"
+      />
     </div>
   );
 }

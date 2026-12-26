@@ -1,10 +1,13 @@
 import { Metadata } from "next";
 import AgendamentoComponent from "./AgendamentoComponent";
+import { BotaoWhatsApp } from "@/components/ui/BotoesContato";
+import { HORARIO_TEXTO } from "@/config/horario";
+import { OAB } from "@/data/escritorio";
 
 export const metadata: Metadata = {
-  title: "Agendamento de Consulta - Dra. Karine Paulino",
+  title: "Agendar atendimento | Dra. Karine Paulino, advogada",
   description:
-    "Agende sua consulta jurídica. Escolha o advogado e área de atuação que melhor se adequa ao seu caso.",
+    "Agende um atendimento com a Dra. Karine Paulino: presencial em Caxias do Sul ou online para todo o RS. Escolha o dia e o horário; a confirmação é feita pelo WhatsApp.",
   keywords: [
     "agendamento consulta",
     "consulta jurídica",
@@ -35,9 +38,9 @@ export const metadata: Metadata = {
     locale: "pt_BR",
     url: "https://karinepaulinoadvocacia.com.br/agendamento",
     siteName: "Dra. Karine Paulino - Advogada",
-    title: "Agendamento de Consulta - Dra. Karine Paulino",
+    title: "Agendar atendimento | Dra. Karine Paulino, advogada",
     description:
-      "Agende sua consulta jurídica. Escolha o advogado e área de atuação que melhor se adequa ao seu caso.",
+      "Agende um atendimento com a Dra. Karine Paulino: presencial em Caxias do Sul ou online para todo o RS. Escolha o dia e o horário; a confirmação é feita pelo WhatsApp.",
     images: [
       {
         url: "https://karinepaulinoadvocacia.com.br/images/social-share-1200x630.webp",
@@ -52,7 +55,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     site: "@karinepaulino",
     creator: "@karinepaulino",
-    title: "Agendamento de Consulta - Dra. Karine Paulino",
+    title: "Agendar atendimento | Dra. Karine Paulino, advogada",
     description: "Agende sua consulta jurídica.",
     images: [
       "https://karinepaulinoadvocacia.com.br/images/social-share-1200x630.webp",
@@ -62,67 +65,49 @@ export const metadata: Metadata = {
 
 export default function AgendamentoPage() {
   return (
-    <div className="min-h-screen bg-gray-50 pt-16 sm:pt-20">
-      <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-8">
-        {/* Header da página */}
-        <div className="text-center mb-6 sm:mb-8">
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 mb-3 sm:mb-4">
-            Agendamento de Consulta
+    <div className="bg-gray-50 [&_p]:mb-0">
+      <section className="bg-gradient-to-br from-primary to-primary-dark text-neutral-white">
+        <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-12">
+          <h1 className="text-3xl font-bold sm:text-4xl">
+            Agendar atendimento
           </h1>
-          <p className="text-sm sm:text-base md:text-lg text-gray-600 max-w-2xl mx-auto px-2">
-            Escolha o advogado e área de atuação que melhor se adequa ao seu
-            caso. Nossa equipe está pronta para atendê-lo com excelência.
+          <p className="mt-3 text-base leading-relaxed text-neutral-white/90 sm:text-lg">
+            Escolha o dia e o horário de sua preferência. O escritório confirma
+            pelo WhatsApp. Presencial em Caxias do Sul ou online para todo o RS.
           </p>
+          <p className="mt-2 text-sm text-neutral-white/80">{HORARIO_TEXTO}</p>
         </div>
+      </section>
 
-        {/* Processo de Agendamento */}
-        <div className="max-w-4xl mx-auto">
+      <div
+        id="agendamento"
+        className="mx-auto max-w-3xl scroll-mt-24 px-4 py-8 sm:px-6 sm:py-12"
+      >
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8">
           <AgendamentoComponent />
         </div>
 
-        {/* Informações Adicionais */}
-        <div className="max-w-4xl mx-auto mt-8 sm:mt-12">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            <div className="bg-white p-4 sm:p-6 rounded-lg shadow-md">
-              <div className="text-blue-600 text-2xl sm:text-3xl mb-2 sm:mb-3">
-                📞
-              </div>
-              <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-2">
-                Atendimento Personalizado
-              </h3>
-              <p className="text-sm sm:text-base text-gray-600">
-                Cada consulta é adaptada às suas necessidades específicas, com
-                atendimento dedicado.
-              </p>
-            </div>
-
-            <div className="bg-white p-4 sm:p-6 rounded-lg shadow-md">
-              <div className="text-blue-600 text-2xl sm:text-3xl mb-2 sm:mb-3">
-                ⚖️
-              </div>
-              <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-2">
-                Atuação por Área
-              </h3>
-              <p className="text-sm sm:text-base text-gray-600">
-                Nossos advogados são atuantes em suas respectivas áreas de
-                atuação.
-              </p>
-            </div>
-
-            <div className="bg-white p-4 sm:p-6 rounded-lg shadow-md sm:col-span-2 lg:col-span-1">
-              <div className="text-blue-600 text-2xl sm:text-3xl mb-2 sm:mb-3">
-                🕒
-              </div>
-              <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-2">
-                Horários Flexíveis
-              </h3>
-              <p className="text-sm sm:text-base text-gray-600">
-                Oferecemos horários que se adequam à sua rotina, incluindo
-                finais de semana.
-              </p>
-            </div>
+        <div className="mt-6 rounded-xl border border-gray-200 bg-white p-5 sm:flex sm:items-center sm:justify-between sm:gap-6">
+          <div>
+            <p className="font-semibold text-gray-900">
+              Prefere combinar pelo WhatsApp?
+            </p>
+            <p className="mt-1 text-sm text-gray-700">
+              É só enviar uma mensagem com o melhor dia e horário para você.
+            </p>
           </div>
+          <BotaoWhatsApp
+            tom="sobre-claro"
+            peso="secundario"
+            location="booking_page_alt"
+            className="mt-4 w-full shrink-0 sm:mt-0 sm:w-auto"
+          />
         </div>
+
+        <p className="mt-6 text-center text-xs text-gray-600">
+          Dra. Karine Paulino · {OAB}. O agendamento pelo site não constitui,
+          por si só, orientação jurídica formal.
+        </p>
       </div>
     </div>
   );

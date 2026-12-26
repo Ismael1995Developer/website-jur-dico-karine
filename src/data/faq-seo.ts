@@ -99,7 +99,7 @@ export const faqSEO = [
   {
     question: "Onde fica o escritório da advogada?",
     answer:
-      "O escritório da Dra. Karine Paulino está localizado na Rua Marquês do Herval, 1439 - Sala 303 - Centro, em Caxias do Sul - RS (CEP 95020-261). Atendemos presencialmente de segunda a sexta das 9h às 18h e sábados das 8h às 12h. Também oferecemos atendimento online.",
+      "O escritório da Dra. Karine Paulino está localizado na Rua Marquês do Herval, 1439 - Sala 303 - Centro, em Caxias do Sul - RS (CEP 95020-261). Atendemos presencialmente de segunda a quinta, das 9h às 18h, e na sexta, das 9h às 17h. Também oferecemos atendimento online.",
   },
   {
     question: "O que é rescisão indireta do contrato de trabalho?",
