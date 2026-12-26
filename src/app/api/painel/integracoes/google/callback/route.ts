@@ -3,6 +3,7 @@ import { AuthError, requireAdmin } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import { exchangeCode, verifyGoogleOAuthState } from "@/lib/integracoes/google";
 import { env } from "@/config/env";
+import { ADMIN_LOGIN_PATH } from "@/config/painel";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.redirect(
-        new URL("/painel/login?google=nao_autenticado", base),
+        new URL(`${ADMIN_LOGIN_PATH}?google=nao_autenticado`, base),
       );
     }
     return handleApiError(error);

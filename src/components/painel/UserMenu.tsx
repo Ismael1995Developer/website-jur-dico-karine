@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ADMIN_LOGIN_PATH } from "@/config/painel";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LogOut, Settings, User, UserCog } from "lucide-react";
@@ -131,7 +132,7 @@ export default function UserMenu({ name, email, role, avatar }: UserMenuProps) {
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
       if (!response.ok) throw new Error("logout failed");
-      router.replace("/painel/login");
+      router.replace(ADMIN_LOGIN_PATH);
       router.refresh();
     } catch {
       setLogoutError("Não foi possível sair. Tente novamente.");

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useCookieConsent } from "@/hooks/useCookieConsent";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { isAreaAdministrativa } from "@/config/painel";
 
 // Dynamic import com SSR desabilitado
 // O componente VirtualSecretary já tem lógica de scroll trigger interna
@@ -17,10 +18,9 @@ export default function VirtualSecretaryClient() {
   const { hasConsent, isLoading: isConsentLoading } = useCookieConsent();
   const [shouldRender, setShouldRender] = useState(false);
 
-  // A assistente é exclusiva das páginas públicas do site. No painel
-  // administrativo (/painel, exceto a tela de login pública) ela não aparece.
-  const isPanel =
-    pathname?.startsWith("/painel") && pathname !== "/painel/login";
+  // A assistente é exclusiva das páginas públicas do site: não aparece no
+  // painel nem na tela de login.
+  const isPanel = isAreaAdministrativa(pathname);
 
   // Aguardar consentimento ser carregado
   useEffect(() => {

@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/Select";
-import { FeedbackMessage } from "@/components/painel/recorrencias/FeedbackMessage";
+import { FeedbackMessage } from "@/components/painel/usuarios/FeedbackMessage";
 import type { ApiKeyDTO, ApiKeyStatus } from "@/lib/api-keys/types";
 import { formatDateTimeBR, formatInstantDateBR } from "@/lib/datas";
 

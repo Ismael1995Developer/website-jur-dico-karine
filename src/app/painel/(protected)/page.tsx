@@ -13,7 +13,7 @@ export default async function PainelHomePage() {
   try {
     ({ scope } = await requirePermission("articles", "VIEW"));
   } catch {
-    redirect("/painel/dashboard");
+    redirect("/painel/crm");
   }
 
   const posts = await prisma.post.findMany({

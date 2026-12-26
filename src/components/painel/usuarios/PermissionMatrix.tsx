@@ -5,6 +5,7 @@ import {
   ACTION_LABELS,
   PERMISSION_SCOPES,
   RESOURCE_CATALOG,
+  SITE_PANEL_RESOURCES,
   SCOPE_LABELS,
   permissionKey,
   type PermissionAction,
@@ -179,13 +180,14 @@ export default function PermissionMatrix({
   disabled = false,
   excludeResources,
 }: PermissionMatrixProps) {
+  // Só os recursos do painel do site; concessões fora dele ficam intocadas.
   const catalog = useMemo(
     () =>
-      excludeResources
-        ? RESOURCE_CATALOG.filter(
-            (def) => !excludeResources.includes(def.resource),
-          )
-        : RESOURCE_CATALOG,
+      RESOURCE_CATALOG.filter(
+        (def) =>
+          SITE_PANEL_RESOURCES.includes(def.resource) &&
+          !excludeResources?.includes(def.resource),
+      ),
     [excludeResources],
   );
   const groups = useMemo(() => {

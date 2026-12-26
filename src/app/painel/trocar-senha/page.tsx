@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ADMIN_LOGIN_PATH } from "@/config/painel";
 import { getCurrentUser } from "@/lib/auth";
 import TrocarSenhaForm from "./TrocarSenhaForm";
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function TrocarSenhaPage() {
   const user = await getCurrentUser();
-  if (!user) redirect("/painel/login");
+  if (!user) redirect(ADMIN_LOGIN_PATH);
 
   return (
     <div className="flex items-center justify-center bg-gradient-to-br from-primary-dark via-primary to-primary-light px-4 py-16 md:py-24 min-h-[70vh]">

@@ -89,7 +89,9 @@ module.exports = {
     // /dashboard, /login, /erp, são de uma estrutura de rotas anterior que
     // não existe mais — mantidas para não perder o registro histórico, mas
     // /painel/* é quem efetivamente precisa ficar de fora do sitemap hoje).
+    "/painel",
     "/painel/*",
+    "/acesso-site",
     "/dashboard/*",
     "/login",
     "/erp",
@@ -113,7 +115,8 @@ module.exports = {
         userAgent: "*",
         allow: "/",
         disallow: [
-          "/painel/",
+          "/painel",
+          "/acesso-site",
           "/dashboard/",
           "/login",
           "/erp",
