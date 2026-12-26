@@ -7,9 +7,6 @@ export const env = {
   // Microsoft Clarity (mapa de calor e gravações). Vazio = não carrega.
   CLARITY_ID: process.env.NEXT_PUBLIC_CLARITY_ID || "",
   GOOGLE_MAPS_API_KEY: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
-  GOOGLE_BUSINESS_PROFILE_API_KEY:
-    process.env.NEXT_PUBLIC_GOOGLE_BUSINESS_PROFILE_API_KEY ||
-    "AIzaSyBL1l15m8EHPXFq_5_yw4n418Sxuub25tI",
   SITE_URL:
     process.env.NEXT_PUBLIC_SITE_URL || "https://karinepaulinoadvocacia.com.br",
   GOOGLE_SITE_VERIFICATION:
