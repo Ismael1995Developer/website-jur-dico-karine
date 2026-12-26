@@ -147,6 +147,15 @@
     "postcss": "$postcss",
     "unzipper": "^0.12.5",
     "brace-expansion@1": "^1.1.22",
-    "effect": "^3.22.6"
+    "effect": "^3.22.6",
+    "@tailwindcss/typography": {
+      "postcss-selector-parser": "^6.1.6"
+    },
+    "exceljs": {
+      "uuid": "^11.1.1"
+    },
+    "prisma": {
+      "mysql2": "^3.27.0"
+    }
   }
 }
