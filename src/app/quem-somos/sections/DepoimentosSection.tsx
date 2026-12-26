@@ -1,10 +1,6 @@
 import Image from "next/image";
 import { Star, Quote } from "lucide-react";
-import {
-  depoimentos,
-  REVIEWS_AGGREGATE,
-  getDepoimentosSchema,
-} from "@/data/depoimentos";
+import { depoimentos, REVIEWS_AGGREGATE } from "@/data/depoimentos";
 
 function Stars({ rating }: { rating: number }) {
   return (
@@ -30,16 +26,12 @@ export default function DepoimentosSection() {
   // Só renderiza quando houver avaliações REAIS cadastradas em data/depoimentos.ts
   if (depoimentos.length === 0) return null;
 
-  const schema = getDepoimentosSchema();
+  // Sem JSON-LD de avaliações (AggregateRating/Review): avaliações do próprio
+  // negócio publicadas no próprio site não são elegíveis a rich snippet no
+  // Google e a nota em destaque não combina com a sobriedade exigida pela OAB.
 
   return (
     <section className="py-20 bg-gray-50" aria-labelledby="depoimentos-titulo">
-      {schema && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-        />
-      )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-12">
           <h2

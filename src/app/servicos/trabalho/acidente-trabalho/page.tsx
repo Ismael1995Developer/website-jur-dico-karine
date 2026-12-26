@@ -101,8 +101,8 @@ export default function AcidenteTrabalhoPage() {
               O que cobrimos
             </h2>
             <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-              Atendimento especializado em todos os tipos de acidentes de
-              trabalho e doenças ocupacionais
+              Atendimento dedicado em todos os tipos de acidentes de trabalho e
+              doenças ocupacionais
             </p>
           </div>
 

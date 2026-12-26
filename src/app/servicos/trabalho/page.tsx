@@ -114,7 +114,7 @@ export default function TrabalhoPage() {
 
             <div className="bg-gray-50 p-8 rounded-2xl">
               <h3 className="text-2xl font-bold text-gray-900 mb-4">
-                Por Que Escolher Nossa Especialização?
+                Como Atuamos
               </h3>
               <ul className="space-y-4">
                 <li className="flex items-start">
@@ -123,10 +123,11 @@ export default function TrabalhoPage() {
                   </div>
                   <div>
                     <h4 className="font-semibold text-gray-900">
-                      Honorários de Êxito
+                      Honorários Transparentes
                     </h4>
                     <p className="text-gray-600">
-                      Só cobramos após o termino do processo
+                      Valores combinados por escrito, conforme a tabela da
+                      OAB/RS
                     </p>
                   </div>
                 </li>
@@ -139,7 +140,7 @@ export default function TrabalhoPage() {
                       3+ Anos de Experiência
                     </h4>
                     <p className="text-gray-600">
-                      Vasta experiência em casos trabalhistas
+                      Atuação contínua em Direito do Trabalho
                     </p>
                   </div>
                 </li>
@@ -149,7 +150,9 @@ export default function TrabalhoPage() {
                   </div>
                   <div>
                     <h4 className="font-semibold text-gray-900">Consulta</h4>
-                    <p className="text-gray-600">Primeira consulta sem custo</p>
+                    <p className="text-gray-600">
+                      Consulta para avaliação do seu caso
+                    </p>
                   </div>
                 </li>
                 <li className="flex items-start">

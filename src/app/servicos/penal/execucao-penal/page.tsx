@@ -285,7 +285,7 @@ export default function ExecucaoPenalPage() {
                 <div className="mt-6 pt-6 border-t border-gray-200">
                   <div className="flex items-center text-sm text-gray-600">
                     <Clock className="mr-2" />
-                    <span>Atendimento especializado</span>
+                    <span>Atendimento dedicado</span>
                   </div>
                 </div>
               </div>

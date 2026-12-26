@@ -134,10 +134,10 @@ export default function CriminalPage() {
                   </div>
                   <div>
                     <h4 className="font-semibold text-gray-900">
-                      Experiência Comprovada
+                      Atuação Dedicada
                     </h4>
                     <p className="text-gray-600">
-                      Vasta experiência em casos criminais
+                      Acompanhamento próximo em cada etapa
                     </p>
                   </div>
                 </li>

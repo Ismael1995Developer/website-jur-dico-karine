@@ -4,16 +4,6 @@ export default function HeroSection() {
       className="relative text-white py-20 overflow-hidden"
       style={{ backgroundColor: "#8B0000" }}
     >
-      {/* Background Image */}
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-30"
-        style={{
-          backgroundImage: "url(/images/jpg e png/fundobackgroundsobre.jpg)",
-          backgroundPosition: "center center",
-          backgroundAttachment: "fixed",
-        }}
-      ></div>
-
       {/* Overlay */}
       <div
         className="absolute inset-0"

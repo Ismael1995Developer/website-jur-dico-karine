@@ -1,5 +1,3 @@
-import { env } from "@/config/env";
-
 /**
  * Depoimentos / avaliações REAIS de clientes.
  *
@@ -9,7 +7,9 @@ import { env } from "@/config/env";
  *  - As avaliações precisam estar VISÍVEIS nesta página (a seção abaixo cuida disso).
  *  - NÃO invente nomes, notas ou textos — isso pode gerar ação manual do Google.
  *
- * Enquanto `depoimentos` estiver vazio, a seção e o JSON-LD não são renderizados.
+ * Enquanto `depoimentos` estiver vazio, a seção não é renderizada.
+ * Não há JSON-LD de avaliações: reviews do próprio negócio no próprio site não
+ * são elegíveis a rich snippet (diretrizes do Google).
  */
 export interface Depoimento {
   /** Nome do autor exatamente como aparece na avaliação pública */
@@ -87,39 +87,3 @@ export const depoimentos: Depoimento[] = [
     datePublished: "2025-08-15",
   },
 ];
-
-/**
- * Gera o JSON-LD (LegalService + aggregateRating + reviews) que ENRIQUECE
- * a entidade do negócio (#business). Retorna `null` se não houver dados reais,
- * garantindo conformidade com a política do Google.
- */
-export function getDepoimentosSchema() {
-  if (!REVIEWS_AGGREGATE || depoimentos.length === 0) return null;
-
-  return {
-    "@context": "https://schema.org",
-    "@type": "LegalService",
-    "@id": `${env.SITE_URL}/#business`,
-    name: "Dra. Karine Paulino - Advogada",
-    url: env.SITE_URL,
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: REVIEWS_AGGREGATE.ratingValue,
-      reviewCount: REVIEWS_AGGREGATE.reviewCount,
-      bestRating: 5,
-      worstRating: 1,
-    },
-    review: depoimentos.map((d) => ({
-      "@type": "Review",
-      author: { "@type": "Person", name: d.author },
-      datePublished: d.datePublished,
-      reviewBody: d.text,
-      reviewRating: {
-        "@type": "Rating",
-        ratingValue: d.rating,
-        bestRating: 5,
-        worstRating: 1,
-      },
-    })),
-  };
-}

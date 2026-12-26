@@ -9,13 +9,13 @@ import ConditionalScripts from "@/components/ConditionalScripts";
 import CriticalCSS from "@/components/CriticalCSS";
 import ResourcePreloader from "@/components/ResourcePreloader";
 import GoogleAnalyticsClient from "@/components/GoogleAnalyticsClient";
-import GoogleBusinessProfile from "@/components/GoogleBusinessProfile";
 import VirtualSecretaryClient from "@/components/VirtualSecretaryClient";
 import PageViewTrackerClient from "@/components/PageViewTrackerClient";
 import BehaviorTrackerClient from "@/components/BehaviorTrackerClient";
 import BehaviorIntelligenceProvider from "@/components/BehaviorIntelligenceProvider";
 import OrganizationSchema from "@/components/structured-data/OrganizationSchema";
 import { env } from "@/config/env";
+import { SOCIAL_IMAGE } from "@/data/escritorio";
 
 // Viewport deve ser exportado separadamente no Next.js 15
 export const viewport = {
@@ -80,26 +80,17 @@ export const metadata: Metadata = {
     },
   },
   manifest: "/manifest.json",
+  // Favicon em formatos aceitos pelo Google (ICO/PNG), todos quadrados e
+  // servidos a partir de /public. WebP não é aceito como favicon na busca.
   icons: {
     icon: [
-      {
-        url: "/images/logo-tranparente-e-circular.webp",
-        sizes: "32x32",
-        type: "image/webp",
-      },
-      {
-        url: "/images/logo-tranparente-e-circular.webp",
-        sizes: "16x16",
-        type: "image/webp",
-      },
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48 64x64" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
-    shortcut: "/images/logo-tranparente-e-circular.webp",
+    shortcut: "/favicon.ico",
     apple: [
-      {
-        url: "/images/logo-tranparente-e-circular.webp",
-        sizes: "180x180",
-        type: "image/webp",
-      },
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
     ],
   },
   alternates: {
@@ -121,21 +112,14 @@ export const metadata: Metadata = {
     title:
       "Dra. Karine Paulino - Advogada Caxias do Sul | Direito do Trabalho, Família e Criminal",
     description:
-      "Advogada atuante em Direito do Trabalho, Família e Criminal em Caxias do Sul. Consulta jurídica personalizada e atendimento especializado. Entre em contato via WhatsApp.",
+      "Escritório de advocacia em Caxias do Sul com atuação em Direito do Trabalho, Família, Previdenciário, Cível e Penal. Atendimento presencial e online.",
     images: [
       {
-        url: `${env.SITE_URL}/images/social-share-1200x630.webp`,
-        width: 1200,
-        height: 630,
-        alt: "Dra. Karine Paulino - Advogada Caxias do Sul",
-        type: "image/webp",
-      },
-      {
-        url: `${env.SITE_URL}/images/logo-tranparente-e-circular.webp`,
-        width: 512,
-        height: 512,
-        alt: "Logo Dra. Karine Paulino",
-        type: "image/webp",
+        url: `${env.SITE_URL}${SOCIAL_IMAGE.path}`,
+        width: SOCIAL_IMAGE.width,
+        height: SOCIAL_IMAGE.height,
+        alt: "Dra. Karine Paulino, advogada em Caxias do Sul/RS",
+        type: SOCIAL_IMAGE.type,
       },
     ],
   },
@@ -145,8 +129,8 @@ export const metadata: Metadata = {
     creator: "@karinepaulino",
     title: "Dra. Karine Paulino - Advogada Caxias do Sul",
     description:
-      "Advogada atuante em Direito do Trabalho, Família e Criminal. Consulta jurídica personalizada.",
-    images: [`${env.SITE_URL}/images/social-share-1200x630.webp`],
+      "Escritório de advocacia em Caxias do Sul/RS. Atendimento presencial e online. OAB/RS 137.760.",
+    images: [`${env.SITE_URL}${SOCIAL_IMAGE.path}`],
   },
 };
 
@@ -224,28 +208,28 @@ export default function RootLayout({
         {/* Bing specific meta tags - Logo nos resultados de busca */}
         <meta
           name="msapplication-TileImage"
-          content={`${env.SITE_URL}/images/logo-tranparente-e-circular.webp`}
+          content={`${env.SITE_URL}/icon-512.png`}
         />
         <meta
           name="msapplication-square150x150logo"
-          content={`${env.SITE_URL}/images/logo-tranparente-e-circular.webp`}
+          content={`${env.SITE_URL}/icon-512.png`}
         />
         <meta
           name="msapplication-wide310x150logo"
-          content={`${env.SITE_URL}/images/logo-tranparente-e-circular.webp`}
+          content={`${env.SITE_URL}/icon-512.png`}
         />
         <meta
           name="msapplication-square310x310logo"
-          content={`${env.SITE_URL}/images/logo-tranparente-e-circular.webp`}
+          content={`${env.SITE_URL}/icon-512.png`}
         />
         {/* Bing Site Verification */}
         <meta name="msvalidate.01" content="BF683DFFE6FBC46D904679C85BA255CA" />
 
         {/* WhatsApp específico */}
-        <meta property="og:image:type" content="image/webp" />
+        <meta property="og:image:type" content={SOCIAL_IMAGE.type} />
         <meta
           property="og:image:secure_url"
-          content={`${env.SITE_URL}/images/social-share-1200x630.webp`}
+          content={`${env.SITE_URL}${SOCIAL_IMAGE.path}`}
         />
 
         {/* LinkedIn */}
@@ -275,7 +259,6 @@ export default function RootLayout({
           <PerformanceOptimizer />
           <PerformanceMonitor />
           <GoogleAnalyticsClient />
-          <GoogleBusinessProfile />
           <OrganizationSchema />
           <ConditionalScripts />
           <ConditionalLayout>{children}</ConditionalLayout>

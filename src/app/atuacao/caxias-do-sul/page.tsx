@@ -8,16 +8,30 @@ import {
   CheckCircle,
   ChevronRight,
 } from "lucide-react";
+import Image from "next/image";
 import { AgendarConsultaButton } from "@/components/ui/buttons";
 import LocalBusinessSchema from "@/components/structured-data/LocalBusinessSchema";
+import WebPageSchema from "@/components/structured-data/WebPageSchema";
+import { diferenciais } from "@/data/cidades";
+import {
+  FOTO_KARINE,
+  OAB,
+  OFFICE_ADDRESS_TEXT,
+  SOCIAL_IMAGE,
+} from "@/data/escritorio";
 import { faqsCidades, getFAQSchema } from "@/data/faqs-cidades";
 
 import { env } from "@/config/env";
 
+const TITLE = "Advocacia Trabalhista em Caxias do Sul/RS | Dra. Karine Paulino";
+const DESCRIPTION =
+  "Direito do Trabalho em Caxias do Sul: rescisão, verbas rescisórias, horas extras e acidente de trabalho. Atendimento presencial e online. OAB/RS 137.760.";
+const URL = `${env.SITE_URL}/atuacao/caxias-do-sul`;
+const SOCIAL = `${env.SITE_URL}${SOCIAL_IMAGE.path}`;
+
 export const metadata: Metadata = {
-  title: "Advogada Trabalhista em Caxias do Sul RS | Direitos do Trabalhador",
-  description:
-    "Foi demitido ou não recebeu seus direitos? Problemas no trabalho em Caxias do Sul? Demissão, horas extras, verbas rescisórias. Atendimento presencial e online para trabalhadores. OAB/RS 137.760.",
+  title: TITLE,
+  description: DESCRIPTION,
   keywords: [
     "advogado trabalhista caxias do sul",
     "advogada trabalhista caxias do sul",
@@ -32,37 +46,32 @@ export const metadata: Metadata = {
     "advogado horas extras caxias do sul",
     "advogado assédio moral caxias do sul",
     "advogado fgts caxias do sul",
-    "melhor advogado trabalhista caxias do sul",
-    "advogado trabalhista caxias do sul preço",
-    "advogado trabalhista caxias do sul grátis",
-    "OAB caxias do sul trabalhista",
   ],
   alternates: {
-    canonical: `${env.SITE_URL}/atuacao/caxias-do-sul`,
+    canonical: URL,
   },
   openGraph: {
-    title: "Advogada Trabalhista em Caxias do Sul RS | Direitos do Trabalhador",
-    description:
-      "Foi demitido ou não recebeu seus direitos? Problemas no trabalho em Caxias do Sul? Demissão, horas extras, verbas rescisórias. Atendimento presencial e online para trabalhadores.",
-    url: `${env.SITE_URL}/atuacao/caxias-do-sul`,
+    title: TITLE,
+    description: DESCRIPTION,
+    url: URL,
     siteName: "Dra. Karine Paulino Advogada",
     locale: "pt_BR",
     type: "website",
     images: [
       {
-        url: `${env.SITE_URL}/images/foto-karine-home-page.webp`,
-        width: 1200,
-        height: 630,
-        alt: "Advogada Trabalhista em Caxias do Sul - Dra. Karine Paulino",
+        url: SOCIAL,
+        width: SOCIAL_IMAGE.width,
+        height: SOCIAL_IMAGE.height,
+        type: SOCIAL_IMAGE.type,
+        alt: "Dra. Karine Paulino, advogada trabalhista em Caxias do Sul/RS",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Advogada Trabalhista em Caxias do Sul RS | Direitos do Trabalhador",
-    description:
-      "Foi demitido ou não recebeu seus direitos? Problemas no trabalho em Caxias do Sul? Demissão, horas extras, verbas rescisórias.",
-    images: [`${env.SITE_URL}/images/foto-karine-home-page.webp`],
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [SOCIAL],
   },
   robots: {
     index: true,
@@ -96,6 +105,7 @@ export default function CaxiasDoSulPage() {
     <>
       {/* Schema Markup */}
       <LocalBusinessSchema cidade="Caxias do Sul" cidadeSlug="caxias-do-sul" />
+      <WebPageSchema url={URL} name={TITLE} description={DESCRIPTION} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
@@ -164,9 +174,10 @@ export default function CaxiasDoSulPage() {
                   Advogada Trabalhista em Caxias do Sul
                 </h1>
                 <p className="text-xl text-white/90 mb-8 leading-relaxed">
-                  Atuante em Direito do Trabalho em Caxias do Sul e região.
-                  Defendendo seus direitos trabalhistas com ética, dedicação e
-                  experiência comprovada na Serra Gaúcha.
+                  Atuação em Direito do Trabalho em Caxias do Sul e na Serra
+                  Gaúcha, com escritório no Centro da cidade. Atendimento
+                  presencial e online, com orientação jurídica clara em cada
+                  etapa.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4">
                   <AgendarConsultaButton
@@ -185,27 +196,46 @@ export default function CaxiasDoSulPage() {
                 </div>
               </div>
 
-              <div className="bg-white/10 backdrop-blur-sm rounded-3xl p-8 border border-white/20">
-                <h2 className="text-2xl font-bold mb-6 text-white">
-                  Por que escolher?
-                </h2>
-                <ul className="space-y-4">
-                  {[
-                    "Experiência Comprovada em Direito Trabalhista",
-                    "Atendimento Presencial em Caxias do Sul",
-                    "Consultoria Online para sua Comodidade",
-                    "OAB/RS 137.760 - Registro Ativo",
-                    "Atuação Ética conforme Código OAB",
-                    "Especialização em Ações Trabalhistas",
-                  ].map((item, index) => (
-                    <li key={index} className="flex items-start">
-                      <CheckCircle className="w-5 h-5 text-white mr-3 flex-shrink-0 mt-0.5" />
-                      <span className="text-white/90">{item}</span>
-                    </li>
-                  ))}
-                </ul>
+              <div className="mx-auto w-full max-w-xs sm:max-w-sm">
+                <div className="relative overflow-hidden rounded-3xl border border-white/20 shadow-2xl">
+                  <Image
+                    src={FOTO_KARINE.path}
+                    alt="Dra. Karine Paulino, advogada atuante em Direito do Trabalho em Caxias do Sul/RS"
+                    width={FOTO_KARINE.width}
+                    height={FOTO_KARINE.height}
+                    priority
+                    sizes="(max-width: 640px) 320px, 384px"
+                    className="aspect-[4/5] w-full h-auto object-cover object-top"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-5">
+                    <p className="text-lg font-bold text-white">
+                      Dra. Karine Paulino
+                    </p>
+                    <p className="text-sm text-white/90">{OAB}</p>
+                  </div>
+                </div>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* Diferenciais - texto informativo (OAB) */}
+        <section className="py-12 bg-white border-b border-gray-100">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-8 text-center">
+              Como funciona o atendimento em Caxias do Sul
+            </h2>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {diferenciais.map((item) => (
+                <li
+                  key={item}
+                  className="flex items-start rounded-lg border border-gray-200 bg-gray-50 p-4"
+                >
+                  <CheckCircle className="w-5 h-5 text-primary mr-3 flex-shrink-0 mt-0.5" />
+                  <span className="text-gray-700">{item}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
@@ -295,10 +325,10 @@ export default function CaxiasDoSulPage() {
                   </p>
                   <p>
                     Nossa atuação em <strong>Caxias do Sul</strong> abrange todo
-                    o Direito do Trabalho, oferecendo suporte jurídico
-                    especializado para trabalhadores e empresas da região. Com
-                    escritório local e atendimento online, facilitamos o acesso
-                    à justiça trabalhista.
+                    o Direito do Trabalho, oferecendo suporte jurídico para
+                    trabalhadores e empresas da região. Com escritório local e
+                    atendimento online, facilitamos o acesso à justiça
+                    trabalhista.
                   </p>
                   <p>
                     <strong>Principais setores atendidos:</strong> Metalúrgica,
@@ -316,8 +346,8 @@ export default function CaxiasDoSulPage() {
                   <div className="flex items-start">
                     <MapPin className="w-6 h-6 text-primary mr-4 flex-shrink-0" />
                     <div>
-                      <p className="font-semibold text-gray-900">Localização</p>
-                      <p className="text-gray-600">Caxias do Sul - RS</p>
+                      <p className="font-semibold text-gray-900">Escritório</p>
+                      <p className="text-gray-600">{OFFICE_ADDRESS_TEXT}</p>
                       <p className="text-sm text-gray-500 mt-1">
                         Atendimento presencial e online
                       </p>
@@ -385,8 +415,7 @@ export default function CaxiasDoSulPage() {
               Precisa de um Advogado Trabalhista em Caxias do Sul?
             </h2>
             <p className="text-xl text-white/90 mb-8">
-              Agende uma consulta gratuita e proteja seus direitos trabalhistas
-              com atendimento especializado
+              Agende um atendimento para avaliar a sua situação trabalhista
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <AgendarConsultaButton

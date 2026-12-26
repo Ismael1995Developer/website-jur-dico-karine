@@ -391,8 +391,8 @@ export default function NegativacaoIndevidaPage() {
             Seu nome está negativado indevidamente?
           </h2>
           <p className="text-xl text-amber-100 mb-8">
-            Não aceite a negativação indevida! Temos experiência comprovada em
-            limpar nomes e garantir indenizações justas por danos morais.
+            Negativação indevida pode gerar direito à retirada do nome dos
+            cadastros e à indenização por danos morais. Busque orientação.
           </p>
           <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
             <Button

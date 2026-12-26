@@ -79,9 +79,7 @@ export default function DefesaCriminalPage() {
                     <h3 className="font-semibold text-white mb-2">
                       Defesa Especializada
                     </h3>
-                    <p className="text-sm text-red-100">
-                      Experiência comprovada
-                    </p>
+                    <p className="text-sm text-red-100">Atuação dedicada</p>
                   </div>
                   <div className="text-center">
                     <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">

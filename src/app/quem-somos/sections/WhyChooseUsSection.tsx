@@ -36,11 +36,12 @@ export default function WhyChooseUsSection() {
             <div className="bg-secondary text-primary-dark w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
               🎯
             </div>
-            <h3 className="text-xl font-semibold mb-2">Honorários de Êxito</h3>
+            <h3 className="text-xl font-semibold mb-2">
+              Honorários Transparentes
+            </h3>
             <p className="text-neutral-light">
-              Só cobramos se ganharmos o seu caso.
-              <br />
-              (apenas para casos trabalhistas).
+              Valores combinados por escrito antes do início do trabalho,
+              conforme a tabela de honorários da OAB/RS.
             </p>
           </div>
 

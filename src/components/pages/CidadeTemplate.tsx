@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import {
   MapPin,
@@ -8,8 +9,15 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { AgendarConsultaButton } from "@/components/ui/buttons";
-import { servicosTrabalhistas } from "@/data/cidades";
+import { diferenciais, servicosTrabalhistas } from "@/data/cidades";
+import {
+  FOTO_KARINE,
+  OAB,
+  OFFICE_ADDRESS_TEXT,
+  SITE_URL,
+} from "@/data/escritorio";
 import LocalBusinessSchema from "@/components/structured-data/LocalBusinessSchema";
+import WebPageSchema from "@/components/structured-data/WebPageSchema";
 import { faqsCidades, getFAQSchema } from "@/data/faqs-cidades";
 
 interface CidadeTemplateProps {
@@ -17,6 +25,10 @@ interface CidadeTemplateProps {
     nome: string;
     nomeCompleto: string;
     titulo: string;
+    /** <title> da página (mesmo texto vai para o WebPage schema). */
+    tituloSeo: string;
+    /** Meta description da página. */
+    descricao: string;
     contexto: string;
     regiao?: string;
     setores?: string[];
@@ -28,6 +40,12 @@ interface CidadeTemplateProps {
 export default function CidadeTemplate({ cidade, slug }: CidadeTemplateProps) {
   const faqs = faqsCidades[slug as keyof typeof faqsCidades] || [];
   const faqSchema = getFAQSchema(slug);
+  // O escritório físico fica em Caxias do Sul; nas demais cidades o
+  // atendimento é online (Provimento 205/2021: sem sugerir sede local).
+  const isSede = slug === "caxias-do-sul";
+  const modalidade = isSede
+    ? "Atendimento presencial e online"
+    : `Atendimento online para ${cidade.nome} e presencial no escritório em Caxias do Sul`;
 
   const breadcrumbSchema = {
     "@context": "https://schema.org",
@@ -58,6 +76,11 @@ export default function CidadeTemplate({ cidade, slug }: CidadeTemplateProps) {
     <>
       {/* Schema Markup */}
       <LocalBusinessSchema cidade={cidade.nome} cidadeSlug={slug} />
+      <WebPageSchema
+        url={`${SITE_URL}/atuacao/${slug}`}
+        name={cidade.tituloSeo}
+        description={cidade.descricao}
+      />
       {faqs.length > 0 && (
         <script
           type="application/ld+json"
@@ -97,17 +120,16 @@ export default function CidadeTemplate({ cidade, slug }: CidadeTemplateProps) {
               <div>
                 <div className="inline-flex items-center bg-white/20 text-white px-4 py-2 rounded-full mb-6">
                   <MapPin className="w-4 h-4 mr-2" />
-                  {cidade.nomeCompleto}
+                  Atendimento para {cidade.nomeCompleto}
                 </div>
                 <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
                   {cidade.titulo}
                 </h1>
                 <p className="text-xl text-white/90 mb-8 leading-relaxed">
-                  Atendimento especializado em Direito do Trabalho em{" "}
+                  Atuação em Direito do Trabalho para quem trabalha em{" "}
                   {cidade.nome}
-                  {cidade.regiao ? `, ${cidade.regiao}` : ""}. Defesa dos seus
-                  direitos trabalhistas com ética e profissionalismo, com
-                  atendimento presencial e online para toda a região.
+                  {cidade.regiao ? `, na ${cidade.regiao}` : ""}. {modalidade},
+                  com orientação jurídica clara em cada etapa.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4">
                   <AgendarConsultaButton
@@ -126,27 +148,46 @@ export default function CidadeTemplate({ cidade, slug }: CidadeTemplateProps) {
                 </div>
               </div>
 
-              <div className="bg-white/10 backdrop-blur-sm rounded-3xl p-8 border border-white/20">
-                <h2 className="text-2xl font-bold mb-6 text-white">
-                  Diferenciais
-                </h2>
-                <ul className="space-y-4">
-                  {[
-                    "Especialização em Direito Trabalhista",
-                    "Atendimento Presencial na Região",
-                    "Consultoria Online Disponível",
-                    "OAB/RS 137.760 - Registro Ativo",
-                    "Atuação Conforme Ética OAB",
-                    "Experiência Comprovada",
-                  ].map((item, index) => (
-                    <li key={index} className="flex items-start">
-                      <CheckCircle className="w-5 h-5 text-white mr-3 flex-shrink-0 mt-0.5" />
-                      <span className="text-white/90">{item}</span>
-                    </li>
-                  ))}
-                </ul>
+              <div className="mx-auto w-full max-w-xs sm:max-w-sm">
+                <div className="relative overflow-hidden rounded-3xl border border-white/20 shadow-2xl">
+                  <Image
+                    src={FOTO_KARINE.path}
+                    alt={`Dra. Karine Paulino, advogada atuante em Direito do Trabalho com atendimento para ${cidade.nome}/RS`}
+                    width={FOTO_KARINE.width}
+                    height={FOTO_KARINE.height}
+                    priority
+                    sizes="(max-width: 640px) 320px, 384px"
+                    className="aspect-[4/5] w-full h-auto object-cover object-top"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-5">
+                    <p className="text-lg font-bold text-white">
+                      Dra. Karine Paulino
+                    </p>
+                    <p className="text-sm text-white/90">{OAB}</p>
+                  </div>
+                </div>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* Diferenciais - texto informativo (OAB) */}
+        <section className="py-12 bg-white border-b border-gray-100">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-8 text-center">
+              Como funciona o atendimento para {cidade.nome}
+            </h2>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {diferenciais.map((item) => (
+                <li
+                  key={item}
+                  className="flex items-start rounded-lg border border-gray-200 bg-gray-50 p-4"
+                >
+                  <CheckCircle className="w-5 h-5 text-primary mr-3 flex-shrink-0 mt-0.5" />
+                  <span className="text-gray-700">{item}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
@@ -286,11 +327,9 @@ export default function CidadeTemplate({ cidade, slug }: CidadeTemplateProps) {
                   <div className="flex items-start">
                     <MapPin className="w-6 h-6 text-primary mr-4 flex-shrink-0" />
                     <div>
-                      <p className="font-semibold text-gray-900">Localização</p>
-                      <p className="text-gray-600">{cidade.nomeCompleto}</p>
-                      <p className="text-sm text-gray-500 mt-1">
-                        Atendimento presencial e online
-                      </p>
+                      <p className="font-semibold text-gray-900">Escritório</p>
+                      <p className="text-gray-600">{OFFICE_ADDRESS_TEXT}</p>
+                      <p className="text-sm text-gray-500 mt-1">{modalidade}</p>
                     </div>
                   </div>
 
@@ -347,7 +386,7 @@ export default function CidadeTemplate({ cidade, slug }: CidadeTemplateProps) {
               Advogado Trabalhista em {cidade.nome}
             </h2>
             <p className="text-xl text-white/90 mb-8">
-              Agende uma consulta e proteja seus direitos trabalhistas
+              Agende um atendimento para avaliar a sua situação trabalhista
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <AgendarConsultaButton

@@ -1,7 +1,7 @@
 {
   "name": "Dra. Karine Paulino - Advogada",
   "short_name": "Karine Paulino",
-  "description": "Advogada atuante em Direito do Trabalho, Família e Criminal em Caxias do Sul",
+  "description": "Escritório de advocacia em Caxias do Sul/RS com atuação em Direito do Trabalho, Família, Previdenciário, Cível e Penal",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
@@ -9,21 +9,21 @@
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/images/logo-tranparente-e-circular.webp",
-      "sizes": "512x512",
-      "type": "image/webp",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/images/logo-tranparente-e-circular.webp",
+      "src": "/icon-192.png",
       "sizes": "192x192",
-      "type": "image/webp",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/images/logo-tranparente-e-circular.webp",
-      "sizes": "144x144",
-      "type": "image/webp",
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
       "purpose": "any"
     }
   ],

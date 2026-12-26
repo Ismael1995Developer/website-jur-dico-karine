@@ -10,7 +10,7 @@ export default function SpecializationsSection() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-16">
           <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-            Nossas Especializações
+            Áreas de Atuação
           </h2>
           <p className="text-xl text-gray-600">
             Áreas de atuação com foco em resultados
@@ -56,8 +56,8 @@ export default function SpecializationsSection() {
               </h3>
             </div>
             <p className="text-gray-600 mb-4">
-              Atendimento especializado em questões familiares, divórcios,
-              pensão alimentícia e guarda de filhos.
+              Atendimento dedicado em questões familiares, divórcios, pensão
+              alimentícia e guarda de filhos.
             </p>
             <AgendarConsultaButton
               variant="primary"

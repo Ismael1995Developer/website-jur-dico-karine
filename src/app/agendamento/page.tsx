@@ -4,7 +4,7 @@ import AgendamentoComponent from "./AgendamentoComponent";
 export const metadata: Metadata = {
   title: "Agendamento de Consulta - Dra. Karine Paulino",
   description:
-    "Agende sua consulta jurídica com nossos advogados especializados. Escolha o advogado e área de atuação que melhor se adequa ao seu caso.",
+    "Agende sua consulta jurídica. Escolha o advogado e área de atuação que melhor se adequa ao seu caso.",
   keywords: [
     "agendamento consulta",
     "consulta jurídica",
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     siteName: "Dra. Karine Paulino - Advogada",
     title: "Agendamento de Consulta - Dra. Karine Paulino",
     description:
-      "Agende sua consulta jurídica com nossos advogados especializados. Escolha o advogado e área de atuação que melhor se adequa ao seu caso.",
+      "Agende sua consulta jurídica. Escolha o advogado e área de atuação que melhor se adequa ao seu caso.",
     images: [
       {
         url: "https://karinepaulinoadvocacia.com.br/images/social-share-1200x630.webp",
@@ -53,8 +53,7 @@ export const metadata: Metadata = {
     site: "@karinepaulino",
     creator: "@karinepaulino",
     title: "Agendamento de Consulta - Dra. Karine Paulino",
-    description:
-      "Agende sua consulta jurídica com nossos advogados especializados.",
+    description: "Agende sua consulta jurídica.",
     images: [
       "https://karinepaulinoadvocacia.com.br/images/social-share-1200x630.webp",
     ],
@@ -92,8 +91,8 @@ export default function AgendamentoPage() {
                 Atendimento Personalizado
               </h3>
               <p className="text-sm sm:text-base text-gray-600">
-                Cada consulta é adaptada às suas necessidades específicas com
-                advogados especializados.
+                Cada consulta é adaptada às suas necessidades específicas, com
+                atendimento dedicado.
               </p>
             </div>
 
@@ -102,7 +101,7 @@ export default function AgendamentoPage() {
                 ⚖️
               </div>
               <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-2">
-                Especialização Garantida
+                Atuação por Área
               </h3>
               <p className="text-sm sm:text-base text-gray-600">
                 Nossos advogados são atuantes em suas respectivas áreas de

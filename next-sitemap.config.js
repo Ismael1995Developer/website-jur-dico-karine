@@ -18,10 +18,23 @@ function getPageImages(pagePath) {
   // Imagens específicas por tipo de página
   if (pagePath === "/") {
     images.push({
-      loc: "https://karinepaulinoadvocacia.com.br/images/foto-karine-home-page.webp",
+      loc: "https://karinepaulinoadvocacia.com.br/images/foto-karine-home-page.jpeg",
       title: "Dra. Karine Paulino",
       caption: "Dra. Karine Paulino - Advogada",
     });
+  } else if (pagePath.startsWith("/atuacao/")) {
+    images.push(
+      {
+        loc: "https://karinepaulinoadvocacia.com.br/images/og-karine-trabalhista.jpg",
+        title: "Dra. Karine Paulino - Advocacia Trabalhista",
+        caption: "Dra. Karine Paulino, advogada trabalhista - OAB/RS 137.760",
+      },
+      {
+        loc: "https://karinepaulinoadvocacia.com.br/images/foto-karine-home-page.jpeg",
+        title: "Dra. Karine Paulino",
+        caption: "Dra. Karine Paulino, advogada atuante em Direito do Trabalho",
+      },
+    );
   } else if (pagePath.startsWith("/servicos/trabalho")) {
     images.push({
       loc: "https://karinepaulinoadvocacia.com.br/images/social-trabalhista-1200x630.webp",
