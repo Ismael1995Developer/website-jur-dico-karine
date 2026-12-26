@@ -211,8 +211,7 @@ export default function CidadeTemplate({ cidade, slug }: CidadeTemplateProps) {
                   className="h-4 w-4 fill-secondary text-secondary"
                   aria-hidden="true"
                 />
-                {formatarNota(AVALIACOES_GOOGLE.nota)} ·{" "}
-                {AVALIACOES_GOOGLE.total} avaliações no Google
+                {formatarNota(AVALIACOES_GOOGLE.nota)} no Google
                 <span className="sr-only">(abre em nova aba)</span>
               </a>
             </div>

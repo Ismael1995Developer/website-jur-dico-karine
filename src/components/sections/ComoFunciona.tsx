@@ -133,7 +133,7 @@ export default function ComoFunciona({
           <div id="cidades-atuacao" className="mt-8 scroll-mt-24">
             <p className="flex items-center gap-2 text-sm font-semibold text-gray-900">
               <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
-              Cidades com página de atendimento
+              Cidades de atendimento
             </p>
             <ul className="mt-3 flex flex-wrap gap-2">
               {CIDADES.map((c) => (
