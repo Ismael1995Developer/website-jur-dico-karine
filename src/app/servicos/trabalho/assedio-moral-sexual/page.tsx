@@ -7,7 +7,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   Shield,
   Heart,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = {
   title: "Assédio Moral e Sexual - Dra. Karine Paulino",
@@ -41,18 +41,18 @@ export default function AssedioMoralSexualPage() {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-white">
       <Breadcrumbs items={breadcrumbItems} />
       {/* Hero Section */}
-      <section className="relative py-20 bg-gradient-to-r from-pink-600 via-pink-700 to-pink-800 text-white overflow-hidden">
+      <section className="relative py-20 bg-gradient-to-r from-primary via-primary to-primary-dark text-white overflow-hidden">
         <div className="absolute inset-0 bg-white/5"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div>
-              <Badge className="mb-4 bg-white/20 !text-white border-white/30 hover:bg-white/30">
+              <span className="mb-4 inline-flex rounded-full border border-neutral-white/40 bg-black/10 px-3 py-1 text-sm text-neutral-white">
                 Direito Trabalhista
-              </Badge>
+              </span>
               <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
                 Assédio Moral e Sexual
               </h1>
-              <p className="text-xl text-pink-100 mb-8 leading-relaxed">
+              <p className="text-xl text-neutral-white/90 mb-8 leading-relaxed">
                 Defesa contra assédio moral e sexual no ambiente de trabalho,
                 com orientação jurídica para proteção dos direitos e indenização
                 por danos morais. Você não está sozinho!
@@ -61,7 +61,7 @@ export default function AssedioMoralSexualPage() {
                 <Link href="/agendamento">
                   <Button
                     size="lg"
-                    className="bg-white text-pink-800 hover:bg-pink-50 font-semibold"
+                    className="bg-white text-primary hover:bg-neutral-cream font-semibold"
                   >
                     Agendar atendimento
                   </Button>
@@ -76,7 +76,9 @@ export default function AssedioMoralSexualPage() {
                       <AlertTriangle className="w-8 h-8 text-white" />
                     </div>
                     <h3 className="font-semibold text-white mb-2">Proteção</h3>
-                    <p className="text-sm text-pink-100">Dos seus direitos</p>
+                    <p className="text-sm text-neutral-white/90">
+                      Dos seus direitos
+                    </p>
                   </div>
                   <div className="text-center">
                     <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -85,7 +87,9 @@ export default function AssedioMoralSexualPage() {
                     <h3 className="font-semibold text-white mb-2">
                       Indenização
                     </h3>
-                    <p className="text-sm text-pink-100">Por danos morais</p>
+                    <p className="text-sm text-neutral-white/90">
+                      Por danos morais
+                    </p>
                   </div>
                 </div>
               </div>
@@ -123,25 +127,25 @@ export default function AssedioMoralSexualPage() {
                 </CardDescription>
                 <div className="space-y-2">
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Humilhações públicas
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Sobrecarga de trabalho
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Isolamento social
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Perseguição sistemática
                     </span>
@@ -166,25 +170,25 @@ export default function AssedioMoralSexualPage() {
                 </CardDescription>
                 <div className="space-y-2">
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Cantadas inadequadas
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Comentários sexuais
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Toques indesejados
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Propostas sexuais
                     </span>
@@ -229,8 +233,8 @@ export default function AssedioMoralSexualPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                  <AlertTriangle className="w-6 h-6 text-blue-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <AlertTriangle className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Sobrecarga de Tarefas
@@ -246,8 +250,8 @@ export default function AssedioMoralSexualPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
-                  <Shield className="w-6 h-6 text-purple-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Shield className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Isolamento Social
@@ -297,8 +301,8 @@ export default function AssedioMoralSexualPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                  <AlertTriangle className="w-6 h-6 text-green-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <AlertTriangle className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Discriminação
@@ -348,8 +352,8 @@ export default function AssedioMoralSexualPage() {
 
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                    <AlertTriangle className="w-6 h-6 text-blue-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <AlertTriangle className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl text-gray-900">
                     Denúncia e Provas
@@ -366,8 +370,8 @@ export default function AssedioMoralSexualPage() {
 
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                    <Heart className="w-6 h-6 text-green-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <Heart className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl text-gray-900">
                     Indenização por Danos Morais
@@ -385,8 +389,8 @@ export default function AssedioMoralSexualPage() {
             <div className="space-y-6">
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
-                    <Scale className="w-6 h-6 text-purple-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <Scale className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl text-gray-900">
                     Rescisão Indireta
@@ -437,28 +441,10 @@ export default function AssedioMoralSexualPage() {
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="py-20 bg-pink-600">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">
-            Está sofrendo assédio no trabalho?
-          </h2>
-          <p className="text-xl text-pink-100 mb-8">
-            Você não precisa enfrentar isso sozinho! Temos experiência em casos
-            de assédio e estamos aqui para proteger seus direitos e garantir a
-            indenização que você merece.
-          </p>
-          <Link href="/agendamento">
-            <Button
-              size="lg"
-              className="bg-white text-pink-800 hover:bg-pink-50 font-semibold px-8 py-4"
-            >
-              Agendar atendimento
-            </Button>
-          </Link>
-        </div>
-      </section>
+      <RodapeServico
+        area="trabalho"
+        titulo="Está passando por assédio no trabalho?"
+      />
     </div>
   );
 }

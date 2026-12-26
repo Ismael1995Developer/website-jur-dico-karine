@@ -1,249 +1,125 @@
-"use client";
-
-import { type ReactElement } from "react";
 import Image from "next/image";
-import { motion } from "framer-motion";
-import ExperienceDisplay from "./ExperienceDisplay";
-import { Star } from "lucide-react";
+import { Check, Star } from "lucide-react";
 import { AVALIACOES_GOOGLE, formatarNota } from "@/data/avaliacoes-google";
-import {
-  AgendarConsultaButton,
-  NossosServicosButton,
-} from "@/components/ui/buttons";
-import { useUserLocation } from "@/hooks/useUserLocation";
-import { cidadesData } from "@/data/cidades";
+import { FORMACAO, FOTO_KARINE, OAB } from "@/data/escritorio";
+import { BotaoAgendar, BotaoWhatsApp } from "@/components/ui/BotoesContato";
 
+/**
+ * Primeira dobra da Home, pensada para o celular (80% das buscas):
+ * quem é, o que faz, onde atende e os dois botões de contato antes da dobra.
+ *
+ * Componente de servidor e sem animação de entrada: o HTML já chega pronto
+ * (sem conteúdo invisível até o JavaScript carregar) e o texto é o mesmo
+ * para todos, o que mantém o LCP estável. Uma única foto com `priority`:
+ * miniatura ao lado do nome no celular e retrato grande no desktop.
+ *
+ * Texto informativo, sem promessa de resultado (Provimento 205/2021).
+ * Classes `text-neutral-white` em vez de `text-white`: o globals.css força
+ * sombra preta em `.text-white`.
+ */
 export default function Hero() {
-  const location = useUserLocation();
-
-  // POLÍTICA DE ATENDIMENTO:
-  // - Apenas Brasil: atendimento presencial (RS) ou remoto (outros estados)
-  // - Outros países: apenas atendimento remoto/online
-  const isBrasil =
-    location.country === "BR" ||
-    location.country === "Brasil" ||
-    location.country === "Brazil";
-  const isRioGrandeDoSul =
-    location.state === "RS" || location.region === "Rio Grande do Sul";
-  const isOutroEstadoBrasil = isBrasil && !isRioGrandeDoSul;
-  const isOutroPais = !isBrasil;
-
-  // Verificar se atendemos a cidade do usuário (apenas se for Brasil e RS)
-  const cidadeSlug =
-    isBrasil && isRioGrandeDoSul
-      ? Object.keys(cidadesData).find((slug) => {
-          const cidade = cidadesData[slug as keyof typeof cidadesData];
-          return (
-            cidade.nome.toLowerCase() === location.city.toLowerCase() ||
-            cidade.nomeCompleto
-              .toLowerCase()
-              .includes(location.city.toLowerCase())
-          );
-        })
-      : null;
-
-  const cidadeAtendida = cidadeSlug
-    ? cidadesData[cidadeSlug as keyof typeof cidadesData]
-    : null;
-
-  // H1 fixo e informativo (Provimento 205/2021 da OAB: sem promessa de
-  // resultado). Também é idêntico no SSR e no cliente, o que mantém o
-  // elemento LCP estável (sem troca de texto após a hidratação).
-  const title = {
-    line1: "Atuação em",
-    line2: "Direito do Trabalho",
-    line3: "e Demais Áreas no Rio Grande do Sul",
-  };
-
-  const areas = "Direito do Trabalho, Família, Previdenciário, Cível e Penal";
-
-  // Descrição informativa conforme a modalidade de atendimento possível para
-  // o visitante: presencial só no escritório em Caxias do Sul.
-  const getDynamicDescription = () => {
-    if (cidadeAtendida) {
-      return `Atendimento online para ${cidadeAtendida.nome} e presencial no escritório em Caxias do Sul. Atuação em ${areas}, com orientação jurídica clara em cada etapa.`;
-    }
-
-    if (isRioGrandeDoSul) {
-      return `Escritório em Caxias do Sul com atendimento presencial e online para todo o Rio Grande do Sul. Atuação em ${areas}, com orientação jurídica clara em cada etapa.`;
-    }
-
-    if (isOutroEstadoBrasil) {
-      return `Atendimento online para todo o Brasil, por videoconferência, e presencial no escritório em Caxias do Sul/RS. Atuação em ${areas}.`;
-    }
-
-    if (isOutroPais) {
-      return `Atendimento online por videoconferência para brasileiros no exterior. Escritório em Caxias do Sul/RS com atuação em ${areas}.`;
-    }
-
-    return `Escritório em Caxias do Sul/RS com atendimento presencial e online. Atuação em ${areas}, com orientação jurídica clara em cada etapa.`;
-  };
-
-  const getDynamicStats = () => {
-    const stats: Array<{ component?: ReactElement; label?: string }> = [
-      {
-        component: <ExperienceDisplay variant="hero" key="experience" />,
-      },
-      { label: "Atendimento Dedicado" },
-      { label: "Orientação Jurídica Clara" },
-    ];
-
-    return stats;
-  };
-
-  const dynamicStats = getDynamicStats();
+  const { nota, total, perfilUrl } = AVALIACOES_GOOGLE;
 
   return (
     <section
-      className="relative text-white py-12 lg:py-24 overflow-hidden min-h-screen lg:min-h-0 flex items-center"
-      style={{ backgroundColor: "#8B0000" }}
-      aria-label="Seção principal do site"
+      aria-labelledby="hero-titulo"
+      className="[&_p]:mb-0 bg-gradient-to-br from-primary via-primary to-primary-dark text-neutral-white"
     >
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 items-center w-full">
-          {/* Conteúdo Principal */}
-          <div className="space-y-6 sm:space-y-8">
-            {/* Título e Descrição */}
-            <div className="space-y-5 sm:space-y-6">
-              {cidadeAtendida && (
-                <motion.div
-                  initial={{ opacity: 0, y: -20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6 }}
-                  className="inline-block bg-white/20 backdrop-blur-sm px-4 py-2 rounded-full text-sm font-semibold text-white border border-white/30"
-                >
-                  📍 Atendimento online para {cidadeAtendida.nome}
-                </motion.div>
-              )}
+      <div className="mx-auto grid max-w-6xl grid-cols-[88px_minmax(0,1fr)] items-center gap-x-4 gap-y-6 px-4 pb-10 pt-6 sm:grid-cols-[112px_minmax(0,1fr)] sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-16 lg:gap-y-6 lg:px-8 lg:py-20">
+        {/* Foto: miniatura no celular, retrato no desktop */}
+        <figure className="relative col-start-1 row-start-1 aspect-[4/5] w-full overflow-hidden rounded-xl ring-2 ring-neutral-white/30 lg:col-start-2 lg:row-span-2 lg:rounded-2xl lg:shadow-2xl">
+          <Image
+            src={FOTO_KARINE.path}
+            alt="Dra. Karine Paulino, advogada em Caxias do Sul/RS"
+            fill
+            priority
+            fetchPriority="high"
+            sizes="(min-width: 1024px) 380px, (min-width: 640px) 112px, 88px"
+            className="object-cover object-top"
+          />
+        </figure>
 
-              <h1 className="font-bold text-white drop-shadow-lg">
-                <span className="block text-2xl sm:text-3xl md:text-4xl mb-1">
-                  {title.line1}
-                </span>
-                <span className="block text-white my-3 text-4xl sm:text-5xl md:text-6xl drop-shadow-lg font-extrabold">
-                  {title.line2}
-                </span>
-                <span className="block text-2xl sm:text-3xl md:text-4xl mt-1 font-semibold">
-                  {title.line3}
-                </span>
-              </h1>
+        {/* Identificação + nota no Google */}
+        <div className="col-start-2 row-start-1 lg:col-start-1 lg:self-end">
+          <p className="text-lg font-semibold sm:text-xl">
+            Dra. Karine Paulino
+          </p>
+          <p className="mt-0.5 text-sm text-neutral-white/80 sm:text-base">
+            Advogada · {OAB}
+          </p>
+          <a
+            href={perfilUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-track-location="hero_google_rating"
+            className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-black/20 px-3 py-1 text-sm text-neutral-white no-underline hover:bg-black/30"
+          >
+            <Star
+              className="h-4 w-4 fill-secondary text-secondary"
+              aria-hidden="true"
+            />
+            <span>
+              <strong>{formatarNota(nota)}</strong> · {total} avaliações no
+              Google
+            </span>
+            <span className="sr-only">(abre em nova aba)</span>
+          </a>
+        </div>
 
-              <p className="text-sm sm:text-base md:text-lg text-white/95 leading-relaxed drop-shadow-md max-w-xl text-left">
-                {getDynamicDescription()}
-              </p>
-            </div>
+        {/* Mensagem principal, botões e credenciais */}
+        <div className="col-span-2 row-start-2 lg:col-span-1 lg:col-start-1 lg:self-start">
+          <h1
+            id="hero-titulo"
+            className="text-[1.75rem] font-bold leading-tight sm:text-4xl lg:text-5xl"
+          >
+            Advocacia em Caxias do Sul, com atendimento em todo o Rio Grande do
+            Sul
+          </h1>
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-neutral-white/90 sm:text-lg">
+            Direito do Trabalho, Família, Previdenciário, Cível e Penal.
+            Atendimento presencial no escritório em Caxias do Sul e online para
+            todo o RS.
+          </p>
 
-            {/* Estatísticas - 3 cards em linha sempre */}
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-4 w-full">
-              {dynamicStats.map((stat, index) => (
-                <motion.div
-                  key={index}
-                  className={
-                    stat.component
-                      ? ""
-                      : "text-center bg-black/60 backdrop-blur-sm rounded-lg p-3 sm:p-4 border border-white/20 flex items-center justify-center min-h-[75px] sm:min-h-[85px]"
-                  }
-                  whileHover={{ scale: 1.05 }}
-                >
-                  {stat.component ? (
-                    stat.component
-                  ) : (
-                    <div className="text-[10px] leading-[1.3] sm:text-sm font-medium text-white drop-shadow-md px-1">
-                      {stat.label}
-                    </div>
-                  )}
-                </motion.div>
-              ))}
-            </div>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <BotaoWhatsApp
+              tom="sobre-escuro"
+              peso="principal"
+              location="hero"
+            />
+            <BotaoAgendar
+              tom="sobre-escuro"
+              peso="secundario"
+              location="hero"
+            />
+          </div>
 
-            {/* Botões CTA - 2 botões em linha sempre */}
-            <div className="flex flex-row gap-3 sm:gap-4 w-full">
-              <motion.div
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="flex-1"
-              >
-                <AgendarConsultaButton
-                  variant="primary"
-                  size="md"
-                  trackingContext="hero"
-                  trackingPosition="top"
-                  className="w-full text-[12px] sm:text-base py-3.5 sm:py-4 font-bold transition-all uppercase tracking-wide bg-white text-primary-dark hover:bg-white hover:text-primary-dark border border-primary/60"
-                />
-              </motion.div>
-              <motion.div
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="flex-1"
-              >
-                <NossosServicosButton
-                  variant="secondary"
-                  size="md"
-                  className="w-full text-[12px] sm:text-base py-3.5 sm:py-4 font-bold transition-all uppercase tracking-wide bg-white text-primary-dark hover:bg-white hover:text-primary-dark border border-primary/60"
-                />
-              </motion.div>
-            </div>
-
-            {/* Nota pública no Google (mesma fonte de /quem-somos) */}
-            <a
-              href={AVALIACOES_GOOGLE.perfilUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-track-location="hero_google_rating"
-              className="mt-4 inline-flex items-center gap-1.5 text-sm text-white/90 hover:text-white hover:underline"
-            >
-              <Star
-                className="h-4 w-4 fill-yellow-400 text-yellow-400"
+          <ul className="mt-7 space-y-2 text-sm text-neutral-white/90 sm:text-base">
+            <li className="flex gap-2">
+              <Check
+                className="mt-0.5 h-4 w-4 shrink-0 text-secondary sm:h-5 sm:w-5"
                 aria-hidden="true"
               />
-              {formatarNota(AVALIACOES_GOOGLE.nota)} no Google ·{" "}
-              {AVALIACOES_GOOGLE.total} avaliações públicas
-              <span className="sr-only">(abre em nova aba)</span>
-            </a>
-          </div>
-
-          {/* Imagem da Dra. Karine */}
-          <div className="relative mt-8 lg:mt-0 w-full">
-            <motion.div
-              className="relative rounded-2xl overflow-hidden shadow-2xl max-w-sm sm:max-w-md mx-auto lg:max-w-full w-full"
-              whileHover={{ scale: 1.02 }}
-              transition={{ duration: 0.3, ease: "easeOut" }}
-              style={{ willChange: "transform" }}
-            >
-              <Image
-                src="/images/foto-karine-home-page.jpeg"
-                alt="Dra. Karine Paulino, advogada em Caxias do Sul/RS, OAB/RS 137.760"
-                width={400}
-                height={500}
-                className="w-full h-auto object-cover hero-section"
-                priority
-                fetchPriority="high"
-                decoding="async"
-                sizes="(max-width: 640px) 100vw, (max-width: 768px) 90vw, (max-width: 1024px) 50vw, 400px"
-                quality={75}
+              Inscrita na {OAB}
+            </li>
+            <li className="flex gap-2">
+              <Check
+                className="mt-0.5 h-4 w-4 shrink-0 text-secondary sm:h-5 sm:w-5"
+                aria-hidden="true"
               />
-              {/* Overlay com informações */}
-              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/95 to-transparent p-4 sm:p-5">
-                <div className="text-white">
-                  <h2 className="text-lg sm:text-xl font-bold mb-1 text-white drop-shadow-lg">
-                    Dra. Karine Paulino
-                  </h2>
-                  <p className="text-xs sm:text-sm text-white/95 mb-1 drop-shadow-md">
-                    OAB/RS 137.760
-                  </p>
-                  <p className="text-xs sm:text-sm text-white/95 drop-shadow-md">
-                    {cidadeAtendida
-                      ? `Atendimento online para ${cidadeAtendida.nome}`
-                      : isRioGrandeDoSul
-                        ? "Atuação no Rio Grande do Sul"
-                        : isOutroEstadoBrasil
-                          ? "Atendimento Online para Todo Brasil"
-                          : "Atuação em Direito do Trabalho"}
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-          </div>
+              Graduada em {FORMACAO.graduacao} pela{" "}
+              {FORMACAO.instituicaoGraduacao}
+            </li>
+            <li className="flex gap-2">
+              <Check
+                className="mt-0.5 h-4 w-4 shrink-0 text-secondary sm:h-5 sm:w-5"
+                aria-hidden="true"
+              />
+              <span>
+                Pós-graduada em {FORMACAO.posGraduacoes.join(" e em ")}
+              </span>
+            </li>
+          </ul>
         </div>
       </div>
     </section>

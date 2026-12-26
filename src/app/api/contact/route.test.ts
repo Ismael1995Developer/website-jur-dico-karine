@@ -95,6 +95,41 @@ describe("POST /api/contact", () => {
     expect(JSON.stringify(json)).not.toContain("ETIMEDOUT");
     expect(JSON.stringify(json)).not.toContain("secreto123");
   });
+
+  it("primeiro contato só com nome e telefone: e-mail, assunto e mensagem são opcionais", async () => {
+    sendMailMock.mockResolvedValue({});
+    const res = await POST(
+      makeRequest({
+        name: "Cliente Teste",
+        phone: "(54) 99999-9999",
+        lgpdConsent: true,
+      }),
+    );
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(true);
+    // Sem e-mail não há auto-resposta: só o e-mail à equipe sai.
+    expect(json.autoReplySent).toBe(false);
+    expect(sendMailMock).toHaveBeenCalledTimes(1);
+    const enviado = sendMailMock.mock.calls[0][0];
+    expect(enviado.replyTo).toBeUndefined();
+    expect(enviado.subject).toContain("Contato pelo site");
+    expect(enviado.text).toContain("E-mail: Não informado");
+  });
+
+  it("telefone é obrigatório (400 sem ele)", async () => {
+    const res = await POST(makeRequest(validBody({ phone: "" })));
+    expect(res.status).toBe(400);
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
+
+  it("e-mail informado precisa ser válido", async () => {
+    const res = await POST(makeRequest(validBody({ email: "sem-arroba" })));
+    const json = await res.json();
+    expect(res.status).toBe(400);
+    expect(json.error).toBe("INVALID_EMAIL");
+  });
 });
 
 describe("GET /api/contact — diagnóstico restrito a ADMIN (BUG-026)", () => {

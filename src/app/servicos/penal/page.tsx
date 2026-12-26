@@ -6,8 +6,7 @@ import { getFAQsByCategory } from "@/data/faqs";
 import { generateSEOMetadata } from "@/components/SEO";
 import { ROTULO_AGENDAR } from "@/config/cta";
 import Breadcrumbs from "@/components/Breadcrumbs";
-import ArtigosRecentes from "@/components/sections/ArtigosRecentes";
-import { CATEGORIAS_POR_AREA } from "@/lib/blog";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = generateSEOMetadata({
   title: "Direito Penal - Advogado atuante | Dra. Karine Paulino",
@@ -87,9 +86,9 @@ export default function PenalPage() {
               <div className="space-y-4">
                 {service.features.map((feature, index) => (
                   <div key={index} className="flex items-start">
-                    <div className="bg-green-100 w-6 h-6 rounded-full flex items-center justify-center mr-3 mt-1 flex-shrink-0">
+                    <div className="bg-neutral-cream w-6 h-6 rounded-full flex items-center justify-center mr-3 mt-1 flex-shrink-0">
                       <svg
-                        className="w-4 h-4 text-green-600"
+                        className="w-4 h-4 text-primary"
                         fill="currentColor"
                         viewBox="0 0 20 20"
                       >
@@ -182,7 +181,7 @@ export default function PenalPage() {
               Como Funciona Nossa Defesa
             </h2>
             <p className="text-xl text-gray-600">
-              Processo estruturado para garantir a melhor defesa possível
+              Processo estruturado, com acompanhamento em cada etapa
             </p>
           </div>
 
@@ -244,33 +243,10 @@ export default function PenalPage() {
         title="Dúvidas Frequentes - Direito Penal"
         description="Encontre respostas para as principais dúvidas sobre defesa criminal"
       />
-
-      {/* Links contextuais para o blog */}
-      <ArtigosRecentes
-        titulo="Artigos sobre Direito Penal"
-        categorias={CATEGORIAS_POR_AREA.penal}
+      <RodapeServico
+        area="penal"
+        titulo="Precisa de orientação em Direito Penal?"
       />
-
-      {/* CTA Section */}
-      <section className="py-20 bg-gradient-to-r from-primary-dark to-primary text-white">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold mb-6">
-            Precisa de Defesa Criminal?
-          </h2>
-          <p className="text-xl text-neutral-light mb-8">
-            Agende sua consulta e descubra como podemos ajudá-lo a garantir seus
-            direitos em processos criminais.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <a
-              href="/agendamento"
-              className="bg-primary text-white px-8 py-4 rounded-lg text-lg font-semibold hover:bg-primary-dark transition-colors duration-200 shadow-lg"
-            >
-              Agendar atendimento
-            </a>
-          </div>
-        </div>
-      </section>
     </div>
   );
 }

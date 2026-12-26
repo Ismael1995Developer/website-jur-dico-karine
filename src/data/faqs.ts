@@ -32,13 +32,13 @@ export const generalFAQs: FAQItem[] = [
   {
     question: "Como posso agendar uma consulta jurídica?",
     answer:
-      "Você pode agendar sua consulta através do formulário em nosso site, por WhatsApp, telefone ou e-mail. Responderemos em até 24 horas para confirmar o horário e local da consulta. Oferecemos horários flexíveis, incluindo finais de semana quando necessário.",
+      "Você pode agendar sua consulta através do formulário em nosso site, por WhatsApp, telefone ou e-mail. Respondemos em até 24 horas para confirmar o horário e o formato (presencial em Caxias do Sul ou online). O atendimento é de segunda a quinta, das 9h às 18h, e na sexta, das 9h às 17h.",
     category: "geral",
   },
   {
     question: "Qual é o prazo para entrar com uma ação judicial?",
     answer:
-      "O prazo prescricional varia conforme o tipo de direito violado. No direito do trabalho, o prazo é de 2 anos após a rescisão do contrato. No direito civil, varia de 1 a 10 anos dependendo da natureza do direito. É fundamental buscar orientação jurídica imediatamente.",
+      "O prazo prescricional varia conforme o tipo de direito violado. No direito do trabalho, o prazo é de 2 anos após a rescisão do contrato. No direito civil, varia de 1 a 10 anos dependendo da natureza do direito. Por isso, vale buscar orientação assim que surgir a dúvida, para não perder o prazo.",
     category: "geral",
   },
   {
@@ -54,6 +54,20 @@ export const generalFAQs: FAQItem[] = [
     category: "geral",
   },
 ];
+
+/** Seleção curta para a Home (as primeiras dúvidas de quem chega ao site). */
+export const homeFAQs: FAQItem[] = [
+  "Como funciona a consulta inicial?",
+  "Como posso agendar uma consulta jurídica?",
+  "Como funciona o atendimento online?",
+  "Quais são os valores dos serviços jurídicos?",
+  "Vocês atendem clientes de todo o Brasil?",
+  "Qual é o prazo para entrar com uma ação judicial?",
+].map((pergunta) => {
+  const item = generalFAQs.find((f) => f.question === pergunta);
+  if (!item) throw new Error(`FAQ da Home não encontrada: ${pergunta}`);
+  return item;
+});
 
 export const trabalhoFAQs: FAQItem[] = [
   {

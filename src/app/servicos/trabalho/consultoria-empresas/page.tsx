@@ -7,7 +7,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   Building2,
   Users,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = {
   title: "Consultoria Trabalhista para Empresas - Dra. Karine Paulino",
@@ -41,18 +41,18 @@ export default function ConsultoriaEmpresasPage() {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-white">
       <Breadcrumbs items={breadcrumbItems} />
       {/* Hero Section */}
-      <section className="relative py-20 bg-gradient-to-r from-green-600 via-green-700 to-green-800 text-white overflow-hidden">
+      <section className="relative py-20 bg-gradient-to-r from-primary via-primary to-primary-dark text-white overflow-hidden">
         <div className="absolute inset-0 bg-white/5"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div>
-              <Badge className="mb-4 bg-white/20 !text-white border-white/30 hover:bg-white/30">
+              <span className="mb-4 inline-flex rounded-full border border-neutral-white/40 bg-black/10 px-3 py-1 text-sm text-neutral-white">
                 Direito Trabalhista
-              </Badge>
+              </span>
               <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
                 Consultoria Trabalhista para Empresas
               </h1>
-              <p className="text-xl text-green-100 mb-8 leading-relaxed">
+              <p className="text-xl text-neutral-white/90 mb-8 leading-relaxed">
                 Orientação preventiva para empregadores e gestores em questões
                 de RH, contratos e prevenção de passivos trabalhistas. Proteja
                 sua empresa com conhecimento jurídico.
@@ -61,7 +61,7 @@ export default function ConsultoriaEmpresasPage() {
                 <Link href="/agendamento">
                   <Button
                     size="lg"
-                    className="bg-white text-green-500 hover:bg-green-100 font-semibold"
+                    className="bg-white text-primary hover:bg-neutral-cream font-semibold"
                   >
                     Agendar atendimento
                   </Button>
@@ -76,14 +76,18 @@ export default function ConsultoriaEmpresasPage() {
                       <Building2 className="w-8 h-8 text-white" />
                     </div>
                     <h3 className="font-semibold text-white mb-2">Empresas</h3>
-                    <p className="text-sm text-green-100">Todos os portes</p>
+                    <p className="text-sm text-neutral-white/90">
+                      Todos os portes
+                    </p>
                   </div>
                   <div className="text-center">
                     <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
                       <TrendingUp className="w-8 h-8 text-white" />
                     </div>
                     <h3 className="font-semibold text-white mb-2">Prevenção</h3>
-                    <p className="text-sm text-green-100">Evite passivos</p>
+                    <p className="text-sm text-neutral-white/90">
+                      Evite passivos
+                    </p>
                   </div>
                 </div>
               </div>
@@ -107,8 +111,8 @@ export default function ConsultoriaEmpresasPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                  <FileText className="w-6 h-6 text-blue-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <FileText className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Contratos de Trabalho
@@ -124,8 +128,8 @@ export default function ConsultoriaEmpresasPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                  <Users className="w-6 h-6 text-green-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Users className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Gestão de RH
@@ -141,8 +145,8 @@ export default function ConsultoriaEmpresasPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
-                  <Shield className="w-6 h-6 text-purple-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Shield className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Prevenção de Passivos
@@ -174,8 +178,8 @@ export default function ConsultoriaEmpresasPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-6">
               <div className="flex items-start space-x-4">
-                <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
-                  <CheckCircle className="w-5 h-5 text-green-600" />
+                <div className="w-8 h-8 bg-neutral-cream rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                  <CheckCircle className="w-5 h-5 text-primary" />
                 </div>
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-2">
@@ -189,8 +193,8 @@ export default function ConsultoriaEmpresasPage() {
               </div>
 
               <div className="flex items-start space-x-4">
-                <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
-                  <CheckCircle className="w-5 h-5 text-green-600" />
+                <div className="w-8 h-8 bg-neutral-cream rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                  <CheckCircle className="w-5 h-5 text-primary" />
                 </div>
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-2">
@@ -204,8 +208,8 @@ export default function ConsultoriaEmpresasPage() {
               </div>
 
               <div className="flex items-start space-x-4">
-                <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
-                  <CheckCircle className="w-5 h-5 text-green-600" />
+                <div className="w-8 h-8 bg-neutral-cream rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                  <CheckCircle className="w-5 h-5 text-primary" />
                 </div>
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-2">
@@ -220,8 +224,8 @@ export default function ConsultoriaEmpresasPage() {
 
             <div className="space-y-6">
               <div className="flex items-start space-x-4">
-                <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
-                  <CheckCircle className="w-5 h-5 text-green-600" />
+                <div className="w-8 h-8 bg-neutral-cream rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                  <CheckCircle className="w-5 h-5 text-primary" />
                 </div>
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-2">
@@ -234,8 +238,8 @@ export default function ConsultoriaEmpresasPage() {
               </div>
 
               <div className="flex items-start space-x-4">
-                <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
-                  <CheckCircle className="w-5 h-5 text-green-600" />
+                <div className="w-8 h-8 bg-neutral-cream rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                  <CheckCircle className="w-5 h-5 text-primary" />
                 </div>
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-2">
@@ -249,8 +253,8 @@ export default function ConsultoriaEmpresasPage() {
               </div>
 
               <div className="flex items-start space-x-4">
-                <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
-                  <CheckCircle className="w-5 h-5 text-green-600" />
+                <div className="w-8 h-8 bg-neutral-cream rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                  <CheckCircle className="w-5 h-5 text-primary" />
                 </div>
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-2">
@@ -266,27 +270,10 @@ export default function ConsultoriaEmpresasPage() {
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="py-20 bg-green-600">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">
-            Proteja sua empresa hoje mesmo
-          </h2>
-          <p className="text-xl text-green-100 mb-8">
-            Invista na prevenção e evite problemas futuros. Nossa consultoria
-            pode salvar sua empresa de milhares em multas e processos.
-          </p>
-          <Link href="/agendamento">
-            <Button
-              size="lg"
-              className="bg-white text-green-500 hover:bg-green-50 font-semibold px-8 py-4"
-            >
-              Agendar atendimento
-            </Button>
-          </Link>
-        </div>
-      </section>
+      <RodapeServico
+        area="trabalho"
+        titulo="Quer orientação trabalhista para a sua empresa?"
+      />
     </div>
   );
 }

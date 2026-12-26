@@ -38,8 +38,9 @@ export default function OnlineServicePolicy() {
             Horários de Atendimento
           </h2>
           <p className="text-gray-600 mb-6">
-            Nosso atendimento online está disponível de segunda a sexta-feira,
-            das 9h às 18h, horário de Brasília.
+            Nosso atendimento online está disponível de segunda a quinta-feira,
+            das 9h às 18h, e na sexta-feira, das 9h às 17h (horário de
+            Brasília).
           </p>
 
           <h2 className="text-2xl font-bold text-gray-900 mb-4">Agendamento</h2>

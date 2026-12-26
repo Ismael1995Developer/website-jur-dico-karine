@@ -3,6 +3,8 @@ import Link from "next/link";
 import { generateSEOMetadata } from "@/components/SEO";
 import { CheckCircle, Clock, Shield } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { whatsappUrl } from "@/config/cta";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = generateSEOMetadata({
   title: "Ação Judicial Contra o INSS - Dra. Karine Paulino | Caxias do Sul",
@@ -256,14 +258,14 @@ export default function AcaoContraInssPage() {
                   >
                     Agendar atendimento
                   </Link>
-                  <Link
-                    href="https://wa.me/5551999999999"
+                  <a
+                    href={whatsappUrl()}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="block bg-primary text-white px-6 py-3 rounded-lg font-bold hover:bg-primary-dark transition-all duration-200 text-center"
                   >
                     Falar pelo WhatsApp
-                  </Link>
+                  </a>
                 </div>
                 <div className="mt-6 pt-6 border-t border-gray-200">
                   <div className="flex items-center text-sm text-gray-600">
@@ -276,25 +278,10 @@ export default function AcaoContraInssPage() {
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="bg-primary text-white py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl font-bold mb-4">
-            Não Aceite a Negativa do INSS
-          </h2>
-          <p className="text-xl text-neutral-light mb-8 max-w-2xl mx-auto">
-            Muitos benefícios negados administrativamente são concedidos via
-            processo judicial. Busque seus direitos!
-          </p>
-          <Link
-            href="/agendamento"
-            className="bg-white text-primary px-8 py-4 rounded-lg font-bold hover:bg-neutral-light transition-all duration-200 inline-block"
-          >
-            Agendar atendimento
-          </Link>
-        </div>
-      </section>
+      <RodapeServico
+        area="previdenciario"
+        titulo="Teve um benefício negado pelo INSS?"
+      />
     </div>
   );
 }

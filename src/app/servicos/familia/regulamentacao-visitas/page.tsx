@@ -7,7 +7,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   Calendar,
   Users,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = {
   title: "Regulamentação de Visitas - Dra. Karine Paulino",
@@ -41,27 +41,27 @@ export default function RegulamentacaoVisitasPage() {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-white">
       <Breadcrumbs items={breadcrumbItems} />
       {/* Hero Section */}
-      <section className="relative py-20 bg-gradient-to-r from-teal-600 via-teal-700 to-teal-800 text-white overflow-hidden">
+      <section className="relative py-20 bg-gradient-to-r from-primary via-primary to-primary-dark text-white overflow-hidden">
         <div className="absolute inset-0 bg-white/5"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div>
-              <Badge className="mb-4 bg-white/20 text-white border-white/30 hover:bg-white/30">
+              <span className="mb-4 inline-flex rounded-full border border-neutral-white/40 bg-black/10 px-3 py-1 text-sm text-neutral-white">
                 Direito de Família
-              </Badge>
+              </span>
               <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
                 Regulamentação de Visitas
               </h1>
               <p className="text-xl text-white mb-8 leading-relaxed">
                 Assessoria jurídica em acordos ou ações para organizar a
                 convivência familiar entre pais e filhos após a separação.
-                Garanta o direito de conviver com seus filhos.
+                Orientação para organizar a convivência com os filhos.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
                 <Link href="/agendamento">
                   <Button
                     size="lg"
-                    className="bg-white text-teal-800 hover:bg-teal-100 font-semibold"
+                    className="bg-white text-primary hover:bg-neutral-cream font-semibold"
                   >
                     Agendar atendimento
                   </Button>
@@ -110,8 +110,8 @@ export default function RegulamentacaoVisitasPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-teal-100 rounded-lg flex items-center justify-center mb-4">
-                  <Users className="w-6 h-6 text-teal-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Users className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Direito Fundamental
@@ -127,8 +127,8 @@ export default function RegulamentacaoVisitasPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                  <Scale className="w-6 h-6 text-blue-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Scale className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Organização Legal
@@ -160,8 +160,8 @@ export default function RegulamentacaoVisitasPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                  <Heart className="w-6 h-6 text-green-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Heart className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Acordo Consensual
@@ -177,8 +177,8 @@ export default function RegulamentacaoVisitasPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                  <Scale className="w-6 h-6 text-blue-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Scale className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Regulamentação Judicial
@@ -194,8 +194,8 @@ export default function RegulamentacaoVisitasPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
-                  <Clock className="w-6 h-6 text-purple-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Clock className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Visitas Supervisionadas
@@ -228,8 +228,8 @@ export default function RegulamentacaoVisitasPage() {
             <div className="space-y-6">
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-teal-100 rounded-lg flex items-center justify-center mb-4">
-                    <Heart className="w-6 h-6 text-teal-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <Heart className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl text-gray-900">
                     Mediação Familiar
@@ -245,8 +245,8 @@ export default function RegulamentacaoVisitasPage() {
 
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                    <Calendar className="w-6 h-6 text-blue-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <Calendar className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl text-gray-900">
                     Elaboração de Acordos
@@ -262,8 +262,8 @@ export default function RegulamentacaoVisitasPage() {
 
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                    <Scale className="w-6 h-6 text-green-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <Scale className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl text-gray-900">
                     Ações Judiciais
@@ -281,8 +281,8 @@ export default function RegulamentacaoVisitasPage() {
             <div className="space-y-6">
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
-                    <CheckCircle className="w-6 h-6 text-purple-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <CheckCircle className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl text-gray-900">
                     Modificação de Acordos
@@ -353,7 +353,7 @@ export default function RegulamentacaoVisitasPage() {
               </h3>
               <div className="space-y-6">
                 <div className="flex items-start space-x-4">
-                  <CheckCircle className="w-6 h-6 text-green-600 mt-1 flex-shrink-0" />
+                  <CheckCircle className="w-6 h-6 text-primary mt-1 flex-shrink-0" />
                   <div>
                     <h4 className="text-lg font-semibold text-gray-900 mb-2">
                       Respeitar Horários
@@ -365,7 +365,7 @@ export default function RegulamentacaoVisitasPage() {
                 </div>
 
                 <div className="flex items-start space-x-4">
-                  <CheckCircle className="w-6 h-6 text-green-600 mt-1 flex-shrink-0" />
+                  <CheckCircle className="w-6 h-6 text-primary mt-1 flex-shrink-0" />
                   <div>
                     <h4 className="text-lg font-semibold text-gray-900 mb-2">
                       Não Falar Mal do Outro
@@ -377,7 +377,7 @@ export default function RegulamentacaoVisitasPage() {
                 </div>
 
                 <div className="flex items-start space-x-4">
-                  <CheckCircle className="w-6 h-6 text-green-600 mt-1 flex-shrink-0" />
+                  <CheckCircle className="w-6 h-6 text-primary mt-1 flex-shrink-0" />
                   <div>
                     <h4 className="text-lg font-semibold text-gray-900 mb-2">
                       Comunicação Respeitosa
@@ -389,7 +389,7 @@ export default function RegulamentacaoVisitasPage() {
                 </div>
 
                 <div className="flex items-start space-x-4">
-                  <CheckCircle className="w-6 h-6 text-green-600 mt-1 flex-shrink-0" />
+                  <CheckCircle className="w-6 h-6 text-primary mt-1 flex-shrink-0" />
                   <div>
                     <h4 className="text-lg font-semibold text-gray-900 mb-2">
                       Priorizar os Filhos
@@ -408,7 +408,7 @@ export default function RegulamentacaoVisitasPage() {
               </h3>
               <div className="space-y-6">
                 <div className="flex items-start space-x-4">
-                  <CheckCircle className="w-6 h-6 text-green-600 mt-1 flex-shrink-0" />
+                  <CheckCircle className="w-6 h-6 text-primary mt-1 flex-shrink-0" />
                   <div>
                     <h4 className="text-lg font-semibold text-gray-900 mb-2">
                       Direito à Convivência
@@ -420,7 +420,7 @@ export default function RegulamentacaoVisitasPage() {
                 </div>
 
                 <div className="flex items-start space-x-4">
-                  <CheckCircle className="w-6 h-6 text-green-600 mt-1 flex-shrink-0" />
+                  <CheckCircle className="w-6 h-6 text-primary mt-1 flex-shrink-0" />
                   <div>
                     <h4 className="text-lg font-semibold text-gray-900 mb-2">
                       Ambiente Seguro
@@ -432,7 +432,7 @@ export default function RegulamentacaoVisitasPage() {
                 </div>
 
                 <div className="flex items-start space-x-4">
-                  <CheckCircle className="w-6 h-6 text-green-600 mt-1 flex-shrink-0" />
+                  <CheckCircle className="w-6 h-6 text-primary mt-1 flex-shrink-0" />
                   <div>
                     <h4 className="text-lg font-semibold text-gray-900 mb-2">
                       Rotina Estável
@@ -444,7 +444,7 @@ export default function RegulamentacaoVisitasPage() {
                 </div>
 
                 <div className="flex items-start space-x-4">
-                  <CheckCircle className="w-6 h-6 text-green-600 mt-1 flex-shrink-0" />
+                  <CheckCircle className="w-6 h-6 text-primary mt-1 flex-shrink-0" />
                   <div>
                     <h4 className="text-lg font-semibold text-gray-900 mb-2">
                       Apoio Emocional
@@ -459,27 +459,10 @@ export default function RegulamentacaoVisitasPage() {
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="py-20 bg-teal-600">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">
-            Precisa regularizar as visitas aos filhos?
-          </h2>
-          <p className="text-xl text-white mb-8">
-            Orientação jurídica para organizar a convivência com seus filhos de
-            forma clara e equilibrada, sempre pensando no interesse da criança.
-          </p>
-          <Link href="/agendamento">
-            <Button
-              size="lg"
-              className="bg-white text-teal-800 hover:bg-teal-100 font-semibold px-8 py-4"
-            >
-              Agendar atendimento
-            </Button>
-          </Link>
-        </div>
-      </section>
+      <RodapeServico
+        area="familia"
+        titulo="Quer regularizar a convivência com os filhos?"
+      />
     </div>
   );
 }

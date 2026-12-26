@@ -7,7 +7,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   AlertTriangle,
   Shield,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = {
   title: "Negativação Indevida SPC/Serasa - Dra. Karine Paulino",
@@ -46,9 +46,9 @@ export default function NegativacaoIndevidaPage() {
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div>
-              <Badge className="mb-4 bg-white/20 text-white border-white/30 hover:bg-white/30">
+              <span className="mb-4 inline-flex rounded-full border border-neutral-white/40 bg-black/10 px-3 py-1 text-sm text-neutral-white">
                 Direito Civil
-              </Badge>
+              </span>
               <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
                 Negativação Indevida (SPC/Serasa)
               </h1>
@@ -124,25 +124,25 @@ export default function NegativacaoIndevidaPage() {
                 </CardDescription>
                 <div className="space-y-2">
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Dívida já quitada
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Dívida inexistente
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Dados incorretos
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Prescrição da dívida
                     </span>
@@ -153,8 +153,8 @@ export default function NegativacaoIndevidaPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                  <Shield className="w-6 h-6 text-green-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Shield className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   A Solução
@@ -167,25 +167,25 @@ export default function NegativacaoIndevidaPage() {
                 </CardDescription>
                 <div className="space-y-2">
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
-                      Exclusão imediata
+                      Pedido de exclusão
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Indenização por danos
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Limpeza do nome
                     </span>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <CheckCircle className="w-4 h-4 text-primary" />
                     <span className="text-sm text-gray-600">
                       Recuperação do crédito
                     </span>
@@ -229,8 +229,8 @@ export default function NegativacaoIndevidaPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                  <Users className="w-6 h-6 text-blue-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Users className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Dificuldade Trabalhista
@@ -246,8 +246,8 @@ export default function NegativacaoIndevidaPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
-                  <AlertTriangle className="w-6 h-6 text-purple-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <AlertTriangle className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Danos Morais
@@ -280,8 +280,8 @@ export default function NegativacaoIndevidaPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                  <Shield className="w-6 h-6 text-green-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Shield className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">Seguros</CardTitle>
               </CardHeader>
@@ -379,27 +379,10 @@ export default function NegativacaoIndevidaPage() {
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="py-20 bg-amber-600">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">
-            Seu nome está negativado indevidamente?
-          </h2>
-          <p className="text-xl text-amber-100 mb-8">
-            Negativação indevida pode gerar direito à retirada do nome dos
-            cadastros e à indenização por danos morais. Busque orientação.
-          </p>
-          <Link href="/agendamento">
-            <Button
-              size="lg"
-              className="bg-white text-amber-800 hover:bg-amber-100 font-semibold px-8 py-4"
-            >
-              Agendar atendimento
-            </Button>
-          </Link>
-        </div>
-      </section>
+      <RodapeServico
+        area="civel"
+        titulo="Seu nome foi negativado indevidamente?"
+      />
     </div>
   );
 }

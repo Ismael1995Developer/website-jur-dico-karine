@@ -3,6 +3,7 @@ import nodemailer from "nodemailer";
 import { requireAdmin } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import { formatDateTimeBR } from "@/lib/datas";
+import { HORARIO_TEXTO_LONGO } from "@/config/horario";
 
 function escapeHtml(input: string) {
   return input
@@ -35,12 +36,14 @@ function createTransporter() {
 }
 
 // Interface para os dados do formulário de contato
+// Só nome e telefone/WhatsApp são obrigatórios: e-mail, assunto (área) e
+// mensagem são opcionais, para o primeiro contato ser rápido no celular.
 interface ContactFormData {
   name: string;
-  email: string;
+  email?: string;
   phone: string;
-  subject: string;
-  message: string;
+  subject?: string;
+  message?: string;
   lgpdConsent: boolean;
   marketingConsent?: boolean;
   company?: string;
@@ -149,8 +152,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Parse dos dados
-    const data: ContactFormData = await request.json();
+    // Parse dos dados (normalizados: campos opcionais viram string vazia)
+    const raw = (await request
+      .json()
+      .catch(() => ({}))) as Partial<ContactFormData>;
+    const data = {
+      ...raw,
+      name: String(raw.name ?? "").trim(),
+      email: String(raw.email ?? "")
+        .trim()
+        .toLowerCase(),
+      phone: String(raw.phone ?? "").trim(),
+      subject: String(raw.subject ?? "").trim() || "Contato pelo site",
+      message: String(raw.message ?? "").trim(),
+      lgpdConsent: raw.lgpdConsent === true,
+    };
 
     // Honeypot invisível (anti-bot)
     if (data.company && data.company.trim()) {
@@ -178,7 +194,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Validação básica
-    if (!data.name || !data.email || !data.subject || !data.message) {
+    if (data.name.length < 2 || !data.phone) {
       return NextResponse.json(
         {
           success: false,
@@ -191,7 +207,7 @@ export async function POST(request: NextRequest) {
 
     // Validar email
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(data.email)) {
+    if (data.email && !emailRegex.test(data.email)) {
       return NextResponse.json(
         {
           success: false,
@@ -203,18 +219,15 @@ export async function POST(request: NextRequest) {
     }
 
     // Validar telefone (deve ter pelo menos 10 dígitos)
-    if (data.phone) {
-      const phoneDigits = data.phone.replace(/\D/g, "");
-      if (phoneDigits.length < 10) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Telefone inválido. Deve ter pelo menos 10 dígitos",
-            error: "INVALID_PHONE",
-          },
-          { status: 400 },
-        );
-      }
+    if (data.phone.replace(/\D/g, "").length < 10) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Telefone inválido. Informe DDD e número.",
+          error: "INVALID_PHONE",
+        },
+        { status: 400 },
+      );
     }
 
     // Verificar consentimento LGPD
@@ -242,16 +255,19 @@ export async function POST(request: NextRequest) {
     const dataHora = formatDateTimeBR(new Date());
 
     const safeName = escapeHtml(data.name);
-    const safeEmail = escapeHtml(data.email);
+    const safeEmail = escapeHtml(data.email || "Não informado");
     const safePhone = escapeHtml(data.phone || "Não informado");
     const safeSubject = escapeHtml(data.subject);
-    const safeMessageHtml = escapeHtml(data.message).replace(/\n/g, "<br>");
+    const safeMessageHtml = escapeHtml(data.message || "—").replace(
+      /\n/g,
+      "<br>",
+    );
 
     const mailOptions = {
       from: `"${fromName}" <${fromEmail}>`,
       to: smtpToEmail,
       // Hostinger pode ser sensível com replyTo; para testar, comente temporariamente.
-      replyTo: `"${data.name}" <${data.email}>`,
+      ...(data.email ? { replyTo: `"${data.name}" <${data.email}>` } : {}),
       subject: `Novo contato do site: ${data.subject}`,
       html: `
         <!DOCTYPE html>
@@ -329,12 +345,12 @@ Um novo contato foi enviado através do formulário do site.
 
 📌 Dados do solicitante
 Nome: ${data.name}
-E-mail: ${data.email}
+E-mail: ${data.email || "Não informado"}
 Telefone: ${data.phone || "Não informado"}
 Assunto: ${data.subject}
 
 📝 Mensagem
-${data.message}
+${data.message || "—"}
 
 🔒 Consentimentos (LGPD)
 ✔ Tratamento de dados pessoais: ${data.lgpdConsent ? "AUTORIZADO" : "NÃO AUTORIZADO"}
@@ -365,7 +381,7 @@ Agradecemos pelo seu contato.
 Sua mensagem foi recebida com sucesso e será analisada com a atenção necessária pela equipe do escritório Karine Paulino Advocacia.
 
 Nosso atendimento ocorre em horário comercial:
-🕘 Segunda a sexta-feira, das 9h às 18h.
+🕘 De ${HORARIO_TEXTO_LONGO}.
 
 Caso sua solicitação seja enviada fora desse período, ela será respondida no próximo dia útil, respeitando a ordem de recebimento e a complexidade do tema apresentado.
 
@@ -404,7 +420,7 @@ OAB/RS 137.760
 
             <div class="box">
               <p><strong>Nosso atendimento ocorre em horário comercial:</strong><br>
-              🕘 Segunda a sexta-feira, das 9h às 18h.</p>
+              🕘 De ${HORARIO_TEXTO_LONGO}.</p>
               <p>Caso sua solicitação seja enviada fora desse período, ela será respondida no próximo dia útil, respeitando a ordem de recebimento e a complexidade do tema apresentado.</p>
             </div>
 
@@ -428,21 +444,24 @@ OAB/RS 137.760
     // contato que, na verdade, JÁ tinha chegado à equipe. Um usuário vendo
     // "erro" reenviava o formulário, duplicando o e-mail à equipe. Falha na
     // cortesia ao cliente não deve mais derrubar um envio que já aconteceu.
+    // Sem e-mail informado (é opcional), não há auto-resposta.
     let autoReplySent = false;
-    try {
-      await transporter.sendMail({
-        from: `"${fromName}" <${fromEmail}>`,
-        to: data.email,
-        subject: clientSubject,
-        html: clientHtml,
-        text: clientText,
-      });
-      autoReplySent = true;
-    } catch (autoReplyError) {
-      console.error(
-        "⚠️ Mensagem enviada à equipe, mas falha na auto-resposta ao cliente:",
-        autoReplyError,
-      );
+    if (data.email) {
+      try {
+        await transporter.sendMail({
+          from: `"${fromName}" <${fromEmail}>`,
+          to: data.email,
+          subject: clientSubject,
+          html: clientHtml,
+          text: clientText,
+        });
+        autoReplySent = true;
+      } catch (autoReplyError) {
+        console.error(
+          "⚠️ Mensagem enviada à equipe, mas falha na auto-resposta ao cliente:",
+          autoReplyError,
+        );
+      }
     }
 
     return NextResponse.json(

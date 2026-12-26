@@ -1,5 +1,4 @@
 ﻿import { Metadata } from "next";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -7,7 +6,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   Shield,
   Clock,
@@ -16,8 +14,9 @@ import {
   CheckCircle,
   Scale,
 } from "lucide-react";
-import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { BotaoAgendar, BotaoWhatsApp } from "@/components/ui/BotoesContato";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = {
   title: "Habeas Corpus - Dra. Karine Paulino",
@@ -38,44 +37,33 @@ export default function HabeasCorpusPage() {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-white">
       <Breadcrumbs items={breadcrumbItems} />
       {/* Hero Section */}
-      <section className="relative py-20 bg-gradient-to-r from-indigo-600 via-indigo-700 to-indigo-800 text-white overflow-hidden">
+      <section className="relative py-20 bg-gradient-to-r from-primary via-primary to-primary-dark text-white overflow-hidden">
         <div className="absolute inset-0 bg-white/5"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div>
-              <Badge className="mb-4 bg-white/20 !text-white border-white/30 hover:bg-white/30">
+              <span className="mb-4 inline-flex rounded-full border border-neutral-white/40 bg-black/10 px-3 py-1 text-sm text-neutral-white">
                 Direito Penal/Criminal
-              </Badge>
+              </span>
               <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
                 Habeas Corpus
               </h1>
-              <p className="text-xl text-indigo-100 mb-8 leading-relaxed">
+              <p className="text-xl text-neutral-white/90 mb-8 leading-relaxed">
                 Remédio constitucional para proteção da liberdade de locomoção
                 em casos de prisão ilegal ou ameaça de prisão. Orientação
                 jurídica sobre o cabimento do pedido.
               </p>
-              <div className="flex flex-col sm:flex-row gap-4">
-                <Link href="/agendamento">
-                  <Button
-                    size="lg"
-                    className="bg-primary text-white hover:bg-primary-dark font-semibold"
-                  >
-                    Agendar atendimento
-                  </Button>
-                </Link>
-                <Link
-                  href="https://wa.me/5554992143922"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    className="border-white text-white hover:bg-white hover:text-indigo-700"
-                  >
-                    Falar pelo WhatsApp
-                  </Button>
-                </Link>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <BotaoWhatsApp
+                  tom="sobre-escuro"
+                  peso="principal"
+                  location="service_hero_penal"
+                />
+                <BotaoAgendar
+                  tom="sobre-escuro"
+                  peso="secundario"
+                  location="service_hero_penal"
+                />
               </div>
             </div>
             <div className="relative">
@@ -86,10 +74,10 @@ export default function HabeasCorpusPage() {
                       <Shield className="w-8 h-8 text-white" />
                     </div>
                     <h3 className="font-semibold text-white mb-2">
-                      Proteção Imediata
+                      Atuação Ágil
                     </h3>
-                    <p className="text-sm text-indigo-100">
-                      Liberdade garantida
+                    <p className="text-sm text-neutral-white/90">
+                      Em defesa da liberdade
                     </p>
                   </div>
                   <div className="text-center">
@@ -99,7 +87,7 @@ export default function HabeasCorpusPage() {
                     <h3 className="font-semibold text-white mb-2">
                       Atendimento Ágil
                     </h3>
-                    <p className="text-sm text-indigo-100">
+                    <p className="text-sm text-neutral-white/90">
                       Em horário comercial
                     </p>
                   </div>
@@ -126,8 +114,8 @@ export default function HabeasCorpusPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center mb-4">
-                  <Shield className="w-6 h-6 text-indigo-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Shield className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Proteção da Liberdade
@@ -143,8 +131,8 @@ export default function HabeasCorpusPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                  <Scale className="w-6 h-6 text-blue-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Scale className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Remédio Constitucional
@@ -160,8 +148,8 @@ export default function HabeasCorpusPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                  <Clock className="w-6 h-6 text-green-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Clock className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Processo Rápido
@@ -208,19 +196,19 @@ export default function HabeasCorpusPage() {
                   </CardDescription>
                   <div className="space-y-2">
                     <div className="flex items-center space-x-2">
-                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <CheckCircle className="w-4 h-4 text-primary" />
                       <span className="text-sm text-gray-600">
                         Prisão em flagrante ilegal
                       </span>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <CheckCircle className="w-4 h-4 text-primary" />
                       <span className="text-sm text-gray-600">
                         Prisão preventiva abusiva
                       </span>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <CheckCircle className="w-4 h-4 text-primary" />
                       <span className="text-sm text-gray-600">
                         Prisão temporária irregular
                       </span>
@@ -231,8 +219,8 @@ export default function HabeasCorpusPage() {
 
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                    <FileText className="w-6 h-6 text-blue-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <FileText className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl text-gray-900">
                     Habeas Corpus Preventivo
@@ -245,19 +233,19 @@ export default function HabeasCorpusPage() {
                   </CardDescription>
                   <div className="space-y-2">
                     <div className="flex items-center space-x-2">
-                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <CheckCircle className="w-4 h-4 text-primary" />
                       <span className="text-sm text-gray-600">
                         Ameaça de prisão ilegal
                       </span>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <CheckCircle className="w-4 h-4 text-primary" />
                       <span className="text-sm text-gray-600">
                         Constrangimento ilegal
                       </span>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <CheckCircle className="w-4 h-4 text-primary" />
                       <span className="text-sm text-gray-600">
                         Violação de domicílio
                       </span>
@@ -270,8 +258,8 @@ export default function HabeasCorpusPage() {
             <div className="space-y-8">
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                    <Clock className="w-6 h-6 text-green-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <Clock className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl text-gray-900">
                     Habeas Corpus de Ofício
@@ -284,19 +272,19 @@ export default function HabeasCorpusPage() {
                   </CardDescription>
                   <div className="space-y-2">
                     <div className="flex items-center space-x-2">
-                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <CheckCircle className="w-4 h-4 text-primary" />
                       <span className="text-sm text-gray-600">
                         Prisão flagrantemente ilegal
                       </span>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <CheckCircle className="w-4 h-4 text-primary" />
                       <span className="text-sm text-gray-600">
                         Vício formal evidente
                       </span>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <CheckCircle className="w-4 h-4 text-primary" />
                       <span className="text-sm text-gray-600">
                         Violação de direito fundamental
                       </span>
@@ -307,8 +295,8 @@ export default function HabeasCorpusPage() {
 
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
-                    <Shield className="w-6 h-6 text-purple-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <Shield className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl text-gray-900">
                     Habeas Corpus Traslado
@@ -321,19 +309,19 @@ export default function HabeasCorpusPage() {
                   </CardDescription>
                   <div className="space-y-2">
                     <div className="flex items-center space-x-2">
-                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <CheckCircle className="w-4 h-4 text-primary" />
                       <span className="text-sm text-gray-600">
                         Suspeição do juiz
                       </span>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <CheckCircle className="w-4 h-4 text-primary" />
                       <span className="text-sm text-gray-600">
                         Imparcialidade comprometida
                       </span>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <CheckCircle className="w-4 h-4 text-green-600" />
+                      <CheckCircle className="w-4 h-4 text-primary" />
                       <span className="text-sm text-gray-600">
                         Conveniência processual
                       </span>
@@ -360,7 +348,7 @@ export default function HabeasCorpusPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             <div className="text-center">
-              <div className="w-16 h-16 bg-indigo-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 1
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -373,7 +361,7 @@ export default function HabeasCorpusPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-indigo-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 2
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -386,7 +374,7 @@ export default function HabeasCorpusPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-indigo-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 3
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -399,7 +387,7 @@ export default function HabeasCorpusPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-indigo-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 4
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -413,43 +401,10 @@ export default function HabeasCorpusPage() {
           </div>
         </div>
       </section>
-
-      {/* Emergency CTA */}
-      <section className="py-20 bg-indigo-600">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">
-            Precisa de Habeas Corpus urgente?
-          </h2>
-          <p className="text-xl text-indigo-100 mb-8">
-            Em casos de prisão ilegal ou ameaça de violação da liberdade, buscar
-            orientação cedo faz diferença. Entre em contato pelos canais do
-            escritório.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/agendamento">
-              <Button
-                size="lg"
-                className="bg-primary text-white hover:bg-primary-dark font-semibold px-8 py-4"
-              >
-                Agendar atendimento
-              </Button>
-            </Link>
-            <Link
-              href="https://wa.me/5554992143922"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Button
-                variant="secondary"
-                size="lg"
-                className="border-white text-white hover:bg-white hover:text-indigo-700 px-8 py-4"
-              >
-                Falar pelo WhatsApp
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </section>
+      <RodapeServico
+        area="penal"
+        titulo="Quer orientação sobre habeas corpus?"
+      />
     </div>
   );
 }

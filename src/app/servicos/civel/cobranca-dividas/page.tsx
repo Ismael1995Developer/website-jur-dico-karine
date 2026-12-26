@@ -7,7 +7,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
   DollarSign,
   FileText,
@@ -19,6 +18,7 @@ import {
 import Link from "next/link";
 import { ROTULO_AGENDAR } from "@/config/cta";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = {
   title: "Cobrança de Dívidas - Dra. Karine Paulino",
@@ -39,27 +39,27 @@ export default function CobrancaDividasPage() {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-white">
       <Breadcrumbs items={breadcrumbItems} />
       {/* Hero Section */}
-      <section className="relative py-20 bg-gradient-to-r from-emerald-600 via-emerald-700 to-emerald-800 text-white overflow-hidden">
+      <section className="relative py-20 bg-gradient-to-r from-primary via-primary to-primary-dark text-white overflow-hidden">
         <div className="absolute inset-0 bg-white/5"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div>
-              <Badge className="mb-4 bg-white/20 text-white border-white/30 hover:bg-white/30">
+              <span className="mb-4 inline-flex rounded-full border border-neutral-white/40 bg-black/10 px-3 py-1 text-sm text-neutral-white">
                 Direito Civil
-              </Badge>
+              </span>
               <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
                 Cobrança de Dívidas
               </h1>
-              <p className="text-xl text-emerald-100 mb-8 leading-relaxed">
+              <p className="text-xl text-neutral-white/90 mb-8 leading-relaxed">
                 Atuação em ações judiciais ou extrajudiciais para recuperação de
-                valores devidos, com estratégias seguras e base contratual.
-                Recupere o que é seu de forma eficaz.
+                valores devidos, com base no contrato e nos documentos da
+                dívida.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
                 <Link href="/agendamento">
                   <Button
                     size="lg"
-                    className="bg-white text-green-500 hover:bg-green-100 font-semibold border-2 border-white shadow-lg"
+                    className="bg-white text-primary hover:bg-neutral-cream font-semibold border-2 border-white shadow-lg"
                   >
                     {ROTULO_AGENDAR}
                   </Button>
@@ -76,7 +76,9 @@ export default function CobrancaDividasPage() {
                     <h3 className="font-semibold text-white mb-2">
                       Recuperação
                     </h3>
-                    <p className="text-sm text-emerald-100">Valores devidos</p>
+                    <p className="text-sm text-neutral-white/90">
+                      Valores devidos
+                    </p>
                   </div>
                   <div className="text-center">
                     <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -85,8 +87,8 @@ export default function CobrancaDividasPage() {
                     <h3 className="font-semibold text-white mb-2">
                       Estratégias
                     </h3>
-                    <p className="text-sm text-emerald-100">
-                      Seguras e eficazes
+                    <p className="text-sm text-neutral-white/90">
+                      Com base documental
                     </p>
                   </div>
                 </div>
@@ -111,8 +113,8 @@ export default function CobrancaDividasPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                  <FileText className="w-6 h-6 text-blue-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <FileText className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Cobrança Extrajudicial
@@ -128,8 +130,8 @@ export default function CobrancaDividasPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                  <Scale className="w-6 h-6 text-green-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Scale className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Ação de Cobrança
@@ -180,8 +182,8 @@ export default function CobrancaDividasPage() {
             <div className="space-y-6">
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-emerald-100 rounded-lg flex items-center justify-center mb-4">
-                    <FileText className="w-6 h-6 text-emerald-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <FileText className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl text-gray-900">
                     Análise de Crédito
@@ -197,8 +199,8 @@ export default function CobrancaDividasPage() {
 
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                    <Clock className="w-6 h-6 text-blue-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <Clock className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl text-gray-900">
                     Negociação de Acordos
@@ -214,8 +216,8 @@ export default function CobrancaDividasPage() {
 
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mb-4">
-                    <Shield className="w-6 h-6 text-purple-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <Shield className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl text-gray-900">
                     Ações Cautelares
@@ -267,8 +269,8 @@ export default function CobrancaDividasPage() {
 
               <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader>
-                  <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                    <CheckCircle className="w-6 h-6 text-green-600" />
+                  <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                    <CheckCircle className="w-6 h-6 text-primary" />
                   </div>
                   <CardTitle className="text-xl text-gray-900">
                     Acompanhamento
@@ -300,7 +302,7 @@ export default function CobrancaDividasPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             <div className="text-center">
-              <div className="w-16 h-16 bg-emerald-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 1
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -312,7 +314,7 @@ export default function CobrancaDividasPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-emerald-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 2
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -324,7 +326,7 @@ export default function CobrancaDividasPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-emerald-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 3
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -337,7 +339,7 @@ export default function CobrancaDividasPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-emerald-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 4
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -350,27 +352,10 @@ export default function CobrancaDividasPage() {
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="py-20 bg-green-600">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">
-            Precisa recuperar valores devidos?
-          </h2>
-          <p className="text-xl text-white mb-8">
-            Não perca tempo! Quanto antes iniciarmos o processo de cobrança,
-            maiores serão as chances de sucesso na recuperação.
-          </p>
-          <Link href="/agendamento">
-            <Button
-              size="lg"
-              className="bg-white text-green-500 hover:bg-green-100 font-semibold px-8 py-4 border-2 border-white shadow-lg"
-            >
-              Agendar atendimento
-            </Button>
-          </Link>
-        </div>
-      </section>
+      <RodapeServico
+        area="civel"
+        titulo="Quer orientação sobre a cobrança de valores devidos?"
+      />
     </div>
   );
 }

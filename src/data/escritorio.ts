@@ -55,13 +55,19 @@ export const OFFICE_GEO = {
   longitude: -51.1797,
 } as const;
 
-/** Horário exibido no rodapé: seg. a sex., 9h às 18h. */
+/** Horário de atendimento (texto do site em config/horario.ts). */
 export const OPENING_HOURS = [
   {
     "@type": "OpeningHoursSpecification",
-    dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+    dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday"],
     opens: "09:00",
     closes: "18:00",
+  },
+  {
+    "@type": "OpeningHoursSpecification",
+    dayOfWeek: ["Friday"],
+    opens: "09:00",
+    closes: "17:00",
   },
 ] as const;
 
@@ -95,6 +101,16 @@ export const FOTO_KARINE = {
   width: 853,
   height: 1280,
 } as const;
+
+/** Segundo retrato profissional (seção "Sobre" da Home). */
+export const FOTO_KARINE_SOBRE = {
+  path: "/images/foto-aboout-hero.webp",
+  width: 853,
+  height: 1280,
+} as const;
+
+/** Ano de início do escritório (texto "desde 2022"). */
+export const ANO_FUNDACAO = 2022;
 
 export const absoluteUrl = (path: string) => `${SITE_URL}${path}`;
 

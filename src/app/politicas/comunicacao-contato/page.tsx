@@ -39,7 +39,8 @@ export default function CommunicationContactPolicy() {
           </h2>
           <p className="text-gray-600 mb-6">
             Comprometemo-nos a responder todas as comunicações em até 24 horas
-            úteis, de segunda a sexta-feira, das 9h às 18h.
+            úteis, de segunda a quinta-feira, das 9h às 18h, e na sexta-feira,
+            das 9h às 17h.
           </p>
 
           <h2 className="text-2xl font-bold text-gray-900 mb-4">

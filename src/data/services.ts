@@ -1,6 +1,10 @@
 export interface Service {
   id: string;
   title: string;
+  /** Nome da área como aparece nos cartões da Home ("Direito do Trabalho"). */
+  nome: string;
+  /** Resumo de 1–2 linhas para os cartões da Home (texto informativo). */
+  resumo: string;
   description: string;
   href: string;
   icon: string;
@@ -14,6 +18,9 @@ export const services: Service[] = [
   {
     id: "empresarial",
     title: "DIREITO EMPRESARIAL",
+    nome: "Direito Empresarial",
+    resumo:
+      "Contratos empresariais, questões societárias e orientação trabalhista preventiva para empresas.",
     description:
       "Direito Empresarial é a área que protege a sociedade garantindo justiça e segurança. Conte com profissionais experientes para defender seus direitos com ética e responsabilidade.",
     href: "/servicos/empresarial",
@@ -40,6 +47,9 @@ export const services: Service[] = [
   {
     id: "trabalho",
     title: "DIREITO TRABALHISTA",
+    nome: "Direito do Trabalho",
+    resumo:
+      "Rescisão e verbas rescisórias, horas extras, acidente de trabalho, assédio e orientação a empresas.",
     description:
       "Direito Trabalhista protege seus direitos no trabalho, garantindo justiça e segurança nas relações entre empregado e empregador. Conte com profissionais dedicados para defender seus interesses com ética e eficiência.",
     href: "/servicos/trabalho",
@@ -67,6 +77,9 @@ export const services: Service[] = [
   {
     id: "penal",
     title: "DIREITO PENAL",
+    nome: "Direito Penal",
+    resumo:
+      "Defesa criminal, habeas corpus, execução penal e medidas protetivas.",
     description:
       "Atuação em Direito Penal na defesa dos seus direitos, com ética e orientação clara em cada etapa do processo.",
     href: "/servicos/penal",
@@ -93,6 +106,9 @@ export const services: Service[] = [
   {
     id: "previdenciario",
     title: "DIREITO PREVIDENCIÁRIO",
+    nome: "Direito Previdenciário",
+    resumo:
+      "Aposentadorias, auxílio por incapacidade, BPC/LOAS e benefícios negados pelo INSS.",
     description:
       "Direito Previdenciário assegura seus benefícios sociais, como aposentadoria, auxílio-doença e pensão. Conte com advogados para garantir seus direitos com transparência, agilidade e confiança.",
     href: "/servicos/previdenciario",
@@ -119,6 +135,9 @@ export const services: Service[] = [
   {
     id: "civel",
     title: "DIREITO CIVIL",
+    nome: "Direito Cível",
+    resumo:
+      "Indenizações, negativação indevida, cobrança de dívidas e contratos.",
     description:
       "Direito Civil protege seus direitos em questões do dia a dia, como contratos, imóveis, família e obrigações. Conte com profissionais habilitados para garantir segurança, justiça e soluções eficazes para o seu caso.",
     href: "/servicos/civel",
@@ -145,6 +164,9 @@ export const services: Service[] = [
   {
     id: "familia",
     title: "DIREITO DE FAMÍLIA",
+    nome: "Direito de Família",
+    resumo:
+      "Divórcio, guarda e convivência dos filhos, pensão alimentícia e partilha de bens.",
     description:
       "Direito de Família cuida das relações pessoais e familiares, como divórcio, guarda, pensão e adoção. Conte com um advogado familiar dedicado para proteger seus direitos com ética, respeito e apoio em momentos importantes da sua vida.",
     href: "/servicos/familia",

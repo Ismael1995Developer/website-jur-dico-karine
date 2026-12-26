@@ -1,346 +1,193 @@
 import Link from "next/link";
-import Image from "next/image";
-import { MessageCircle, Instagram, Linkedin } from "lucide-react";
+import { Clock, Instagram, Linkedin, Mail, MapPin, Phone } from "lucide-react";
 import CookieManager from "./CookieManager";
 import DeveloperBanner from "./ui/DeveloperBanner";
-import ExperienceDisplay from "./ExperienceDisplay";
-import { ROTULO_AGENDAR } from "@/config/cta";
+import WhatsAppIcon from "./ui/WhatsAppIcon";
+import { ROTULO_AGENDAR, whatsappUrl } from "@/config/cta";
+import { HORARIO_TEXTO } from "@/config/horario";
+import { APPOINTMENT_LINK } from "@/config/lawyer";
+import { EMAIL, OAB, OFFICE_ADDRESS_TEXT } from "@/data/escritorio";
 
+const AREAS = [
+  { nome: "Direito do Trabalho", href: "/servicos/trabalho" },
+  { nome: "Direito de Família", href: "/servicos/familia" },
+  { nome: "Direito Previdenciário", href: "/servicos/previdenciario" },
+  { nome: "Direito Cível", href: "/servicos/civel" },
+  { nome: "Direito Penal", href: "/servicos/penal" },
+  { nome: "Direito Empresarial", href: "/servicos/empresarial" },
+];
+
+const POLITICAS = [
+  { nome: "Política de Privacidade", href: "/politicas/privacidade" },
+  { nome: "Política de Cookies", href: "/politicas/cookie" },
+  { nome: "Termos de Uso", href: "/politicas/termos" },
+  { nome: "Atendimento virtual", href: "/politicas/atendimento-virtual" },
+];
+
+// Cores do rodapé: `text-neutral-white`/`text-gray-300` em vez de
+// `text-white` (o globals.css força sombra preta em `.text-white`).
+const LINK =
+  "text-sm text-gray-300 no-underline transition-colors hover:text-neutral-white";
+
+/**
+ * Rodapé enxuto: quem é, contato (com horário real), áreas e políticas.
+ * Componente de servidor (exceto o gerenciador de cookies).
+ */
 export default function Footer() {
-  const currentYear = new Date().getFullYear();
-
-  const policies = [
-    { name: "Política de Cookie", href: "/politicas/cookie", icon: "🍪" },
-    { name: "Termos de Uso", href: "/politicas/termos", icon: "📄" },
-    {
-      name: "Política de Privacidade",
-      href: "/politicas/privacidade",
-      icon: "🔒",
-    },
-    {
-      name: "Advocacia Ética Conforme OAB",
-      href: "/politicas/etica-oab",
-      icon: "⚖️",
-    },
-    {
-      name: "Política de Atendimento Online",
-      href: "/politicas/atendimento-online",
-      icon: "💻",
-    },
-    {
-      name: "Política de Atendimento Virtual",
-      href: "/politicas/atendimento-virtual",
-      icon: "📱",
-    },
-    {
-      name: "Política de Comunicação e Contato",
-      href: "/politicas/comunicacao-contato",
-      icon: "💬",
-    },
-  ];
+  const anoAtual = new Date().getFullYear();
 
   return (
     <footer
-      className="bg-black text-white w-full"
+      className="w-full bg-black text-neutral-white [&_p]:mb-0"
       role="contentinfo"
       aria-label="Rodapé do site"
     >
-      <div className="w-full px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {/* Coluna 1: SOBRE */}
-          <div className="lg:col-span-1">
-            <h3 className="text-lg font-bold mb-4 text-white">
-              Dra. Karine Paulino
-            </h3>
-            <p className="text-white mb-4 leading-relaxed text-sm">
-              Advogada atuante há mais de{" "}
-              <ExperienceDisplay
-                variant="inline"
-                key="experience"
-                showLabel={false}
-                className="text-white font-semibold"
-              />{" "}
-              anos de experiência em Direito do Trabalho, Família e Penal.
-              Defendendo seus direitos com ética e dedicação.
+      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_1fr_1fr]">
+          {/* Sobre */}
+          <div>
+            <p className="text-lg font-bold">Dra. Karine Paulino</p>
+            <p className="mt-1 text-sm text-gray-300">Advogada · {OAB}</p>
+            <p className="mt-4 text-sm leading-relaxed text-gray-300">
+              Escritório em Caxias do Sul/RS, com atuação principal em Direito
+              do Trabalho e atendimento em Família, Previdenciário, Cível e
+              Penal.
             </p>
-            <div className="bg-gray-800 rounded-lg p-3">
-              <div className="flex items-center space-x-3">
-                <div>
-                  <p className="text-white font-semibold text-sm">
-                    OAB/RS 137.760
-                  </p>
-                  <p className="text-gray-100 text-xs">Registro Ativo</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Coluna 2: CONTATO */}
-          <div>
-            <h3 className="text-lg font-bold mb-4 text-white">Contato</h3>
-            <div className="space-y-3">
-              <div className="flex items-start space-x-3">
-                <div className="w-4 h-4 text-secondary flex-shrink-0 mt-1">
-                  <svg fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" />
-                    <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" />
-                  </svg>
-                </div>
-                <div>
-                  <p className="text-white text-sm">
-                    advkarinecorreia@gmail.com
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start space-x-3">
-                <div className="w-4 h-4 text-secondary flex-shrink-0 mt-1">
-                  <svg fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.01 1.01l-1.5 2.5a1 1 0 01-.8.4H2a1 1 0 01-1-1V3z" />
-                    <path d="M4 1a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.01 1.01l-1.5 2.5a1 1 0 01-.8.4H4a1 1 0 01-1-1V1z" />
-                  </svg>
-                </div>
-                <div>
-                  <p className="text-white text-sm">+55 (54) 99214-3922</p>
-                  <p className="text-white text-xs">WhatsApp</p>
-                </div>
-              </div>
-              <div className="flex items-start space-x-3">
-                <div className="w-4 h-4 text-secondary flex-shrink-0 mt-1">
-                  <svg fill="currentColor" viewBox="0 0 20 20">
-                    <path
-                      fillRule="evenodd"
-                      d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                </div>
-                <div>
-                  <p className="text-white text-sm">Caxias do Sul - RS</p>
-                </div>
-              </div>
-              <div className="flex items-start space-x-3">
-                <div className="w-4 h-4 text-secondary flex-shrink-0 mt-1">
-                  <svg fill="currentColor" viewBox="0 0 20 20">
-                    <path
-                      fillRule="evenodd"
-                      d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                </div>
-                <div className="flex-1">
-                  <p className="text-white text-sm">Seg. a Sex., 9h às 18h</p>
-                  <a
-                    href="/agendamento"
-                    className="text-secondary hover:text-white transition-colors duration-200 text-sm font-semibold mt-1 inline-block"
-                  >
-                    📅 {ROTULO_AGENDAR}
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Coluna 3: SERVIÇOS */}
-          <div>
-            <h3 className="text-lg font-bold mb-4 text-white">Serviços</h3>
-            <ul className="space-y-2">
-              <li>
-                <Link
-                  href="/servicos/trabalho"
-                  className="text-white hover:text-secondary transition-colors duration-200 text-sm"
-                >
-                  Direito do Trabalho
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/servicos/familia"
-                  className="text-white hover:text-secondary transition-colors duration-200 text-sm"
-                >
-                  Direito de Família
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/servicos/penal"
-                  className="text-white hover:text-secondary transition-colors duration-200 text-sm"
-                >
-                  Direito Penal
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/servicos/civel"
-                  className="text-white hover:text-secondary transition-colors duration-200 text-sm"
-                >
-                  Direito Civil
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/servicos/previdenciario"
-                  className="text-white hover:text-secondary transition-colors duration-200 text-sm"
-                >
-                  Direito Previdenciário
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/servicos/empresarial"
-                  className="text-white hover:text-secondary transition-colors duration-200 text-sm"
-                >
-                  Direito Empresarial
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Coluna 4: REDES SOCIAIS E POLÍTICAS */}
-          <div>
-            <h3 className="text-lg font-bold mb-4 text-white">Siga-nos</h3>
-            <div className="flex space-x-3 mb-6">
-              <a
-                href="https://wa.me/5554992143922"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-8 h-8 bg-gray-800 rounded-full flex items-center justify-center hover:bg-secondary hover:scale-110 transition-all duration-200"
-                aria-label="WhatsApp"
-              >
-                <MessageCircle className="h-4 w-4" />
-              </a>
+            <div className="mt-4 flex gap-3">
               <a
                 href="https://www.instagram.com/advkarinepaulino/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-8 h-8 bg-gray-800 rounded-full flex items-center justify-center hover:bg-secondary hover:scale-110 transition-all duration-200"
-                aria-label="Instagram"
+                aria-label="Instagram (abre em nova aba)"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-800 text-gray-200 hover:bg-gray-700"
               >
-                <Instagram className="h-4 w-4" />
+                <Instagram className="h-5 w-5" aria-hidden="true" />
               </a>
               <a
-                href="https://www.linkedin.com/in/karine-alves-paulino-6062121b6/?originalSubdomain=br"
+                href="https://www.linkedin.com/in/karine-alves-paulino-6062121b6/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-8 h-8 bg-gray-800 rounded-full flex items-center justify-center hover:bg-secondary hover:scale-110 transition-all duration-200"
-                aria-label="LinkedIn"
+                aria-label="LinkedIn (abre em nova aba)"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-800 text-gray-200 hover:bg-gray-700"
               >
-                <Linkedin className="h-4 w-4" />
+                <Linkedin className="h-5 w-5" aria-hidden="true" />
               </a>
             </div>
+          </div>
 
-            <h4 className="text-base font-semibold mb-3 text-white">
-              Políticas
-            </h4>
-            <ul className="space-y-1">
-              {policies.slice(0, 3).map((policy) => (
-                <li key={policy.name}>
-                  <Link
-                    href={policy.href}
-                    className="text-white hover:text-secondary text-xs transition-colors duration-200"
-                  >
-                    {policy.name}
+          {/* Contato */}
+          <div>
+            <p className="text-base font-bold">Contato</p>
+            <ul className="mt-4 space-y-3 text-sm">
+              <li className="flex gap-3">
+                <WhatsAppIcon className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
+                <a
+                  href={whatsappUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-track-location="footer"
+                  className={LINK}
+                >
+                  (54) 99214-3922 · WhatsApp
+                </a>
+              </li>
+              <li className="flex gap-3">
+                <Phone
+                  className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+                  aria-hidden="true"
+                />
+                <a href="tel:+5554992143922" className={LINK}>
+                  (54) 99214-3922
+                </a>
+              </li>
+              <li className="flex gap-3">
+                <Mail
+                  className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+                  aria-hidden="true"
+                />
+                <a href={`mailto:${EMAIL}`} className={`${LINK} break-all`}>
+                  {EMAIL}
+                </a>
+              </li>
+              <li className="flex gap-3 text-gray-300">
+                <MapPin
+                  className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+                  aria-hidden="true"
+                />
+                <span>{OFFICE_ADDRESS_TEXT}</span>
+              </li>
+              <li className="flex gap-3 text-gray-300">
+                <Clock
+                  className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+                  aria-hidden="true"
+                />
+                <span>{HORARIO_TEXTO}</span>
+              </li>
+            </ul>
+            <Link
+              href={APPOINTMENT_LINK}
+              data-track-location="footer"
+              className="mt-4 inline-block text-sm font-semibold text-secondary no-underline hover:underline"
+            >
+              {ROTULO_AGENDAR} →
+            </Link>
+          </div>
+
+          {/* Áreas */}
+          <nav aria-label="Áreas de atuação">
+            <p className="text-base font-bold">Áreas de atuação</p>
+            <ul className="mt-4 space-y-2">
+              {AREAS.map((a) => (
+                <li key={a.href}>
+                  <Link href={a.href} className={LINK}>
+                    {a.nome}
                   </Link>
                 </li>
               ))}
+            </ul>
+          </nav>
+
+          {/* Institucional */}
+          <nav aria-label="Institucional">
+            <p className="text-base font-bold">Institucional</p>
+            <ul className="mt-4 space-y-2">
               <li>
-                <Link
-                  href="/politicas/atendimento-virtual"
-                  className="text-white hover:text-secondary text-xs transition-colors duration-200"
-                >
-                  Política de Atendimento Virtual
+                <Link href="/quem-somos" className={LINK}>
+                  Quem somos
                 </Link>
               </li>
+              <li>
+                <Link href="/blog" className={LINK}>
+                  Blog
+                </Link>
+              </li>
+              <li>
+                <Link href="/contato" className={LINK}>
+                  Contato
+                </Link>
+              </li>
+              {POLITICAS.map((p) => (
+                <li key={p.href}>
+                  <Link href={p.href} className={LINK}>
+                    {p.nome}
+                  </Link>
+                </li>
+              ))}
             </ul>
-          </div>
-        </div>
-
-        {/* Badges e Certificações */}
-        <div className="border-t border-gray-700 mt-8 pt-8">
-          <div className="text-center mb-6">
-            <h3 className="text-lg font-bold text-white mb-2">
-              Certificações e Segurança
-            </h3>
-            <p className="text-white text-sm">
-              Profissional credenciada e site seguro
-            </p>
-          </div>
-
-          <div className="flex flex-wrap justify-center items-center gap-4 mb-8">
-            {/* Badge OAB */}
-            <div className="flex items-center space-x-3 bg-gray-800 px-4 py-3 rounded-lg hover:bg-gray-700 transition-all duration-200">
-              <div className="flex-shrink-0">
-                <Image
-                  src="/images/Selo-da-OAB.webp"
-                  alt="Selo OAB"
-                  width={48}
-                  height={48}
-                  className="w-12 h-12 object-contain"
-                />
-              </div>
-              <div className="text-left">
-                <p className="text-white font-bold text-sm">OAB/RS 137.760</p>
-                <p className="text-white text-xs">Registro Ativo</p>
-              </div>
-            </div>
-
-            {/* Badge LGPD */}
-            <div className="flex items-center space-x-3 bg-gray-800 px-4 py-3 rounded-lg hover:bg-gray-700 transition-all duration-200">
-              <div className="flex-shrink-0">
-                <Image
-                  src="/images/Selo-Logo-lgpd.webp"
-                  alt="Selo LGPD"
-                  width={48}
-                  height={48}
-                  className="w-12 h-12 object-contain"
-                />
-              </div>
-              <div className="text-left">
-                <p className="text-white font-bold text-sm">LGPD</p>
-                <p className="text-white text-xs">Dados Protegidos</p>
-              </div>
-            </div>
-
-            {/* Badge SSL */}
-            <div className="flex items-center space-x-3 bg-gray-800 px-4 py-3 rounded-lg hover:bg-gray-700 transition-all duration-200">
-              <div className="flex-shrink-0">
-                <Image
-                  src="/images/selo-ssl.webp"
-                  alt="Selo SSL"
-                  width={48}
-                  height={48}
-                  className="w-12 h-12 object-contain"
-                />
-              </div>
-              <div className="text-left">
-                <p className="text-white font-bold text-sm">SSL</p>
-                <p className="text-white text-xs">Site Seguro</p>
-              </div>
-            </div>
-          </div>
+          </nav>
         </div>
       </div>
 
-      {/* Bottom Bar */}
-      <div className="bg-black border-t border-gray-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-          <div className="flex flex-col lg:flex-row justify-between items-center space-y-3 lg:space-y-0">
-            <div className="text-center lg:text-left">
-              <p className="text-xs text-white">
-                © {currentYear} Dra. Karine Paulino - Advogada. Todos os
-                direitos reservados.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-              <p className="text-white text-xs font-semibold">OAB/RS 137.760</p>
-              <p className="text-white text-xs">CNPJ 67.112.211/0001-97</p>
-              <p className="text-white text-xs">Caxias do Sul - RS</p>
-            </div>
-            <CookieManager />
-          </div>
+      {/* Barra inferior */}
+      <div className="border-t border-gray-800">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-4 text-xs text-gray-300 sm:px-6 lg:flex-row lg:px-8">
+          <p>
+            © {anoAtual} Dra. Karine Paulino – Advogada · {OAB} · CNPJ
+            67.112.211/0001-97
+          </p>
+          <CookieManager />
         </div>
       </div>
-      {/* Developer Banner */}
       <DeveloperBanner />
     </footer>
   );

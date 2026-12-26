@@ -7,10 +7,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Heart, Shield, Users, CheckCircle, FileText } from "lucide-react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = {
   title: "BPC/LOAS - Benefício de Prestação Continuada - Dra. Karine Paulino",
@@ -31,27 +31,27 @@ export default function BPCLOASPage() {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-white">
       <Breadcrumbs items={breadcrumbItems} />
       {/* Hero Section */}
-      <section className="relative py-20 bg-gradient-to-r from-pink-600 via-pink-700 to-pink-800 text-white overflow-hidden">
+      <section className="relative py-20 bg-gradient-to-r from-primary via-primary to-primary-dark text-white overflow-hidden">
         <div className="absolute inset-0 bg-white/5"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div>
-              <Badge className="mb-4 bg-white/20 text-white border-white/30 hover:bg-white/30">
+              <span className="mb-4 inline-flex rounded-full border border-neutral-white/40 bg-black/10 px-3 py-1 text-sm text-neutral-white">
                 Direito Previdenciário
-              </Badge>
+              </span>
               <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
                 BPC/LOAS - Benefício de Prestação Continuada
               </h1>
-              <p className="text-xl text-pink-100 mb-8 leading-relaxed">
+              <p className="text-xl text-neutral-white/90 mb-8 leading-relaxed">
                 Assessoria para acesso ao benefício assistencial destinado a
                 idosos e pessoas com deficiência em situação de vulnerabilidade
-                social. Garanta seus direitos.
+                social. Entenda seus direitos.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
                 <Link href="/agendamento">
                   <Button
                     size="lg"
-                    className="bg-white text-pink-700 hover:bg-pink-50 font-semibold"
+                    className="bg-white text-primary hover:bg-neutral-cream font-semibold"
                   >
                     Agendar atendimento
                   </Button>
@@ -66,7 +66,7 @@ export default function BPCLOASPage() {
                       <Heart className="w-8 h-8 text-white" />
                     </div>
                     <h3 className="font-semibold text-white mb-2">Idosos</h3>
-                    <p className="text-sm text-pink-100">65+ anos</p>
+                    <p className="text-sm text-neutral-white/90">65+ anos</p>
                   </div>
                   <div className="text-center">
                     <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -75,7 +75,9 @@ export default function BPCLOASPage() {
                     <h3 className="font-semibold text-white mb-2">
                       Deficientes
                     </h3>
-                    <p className="text-sm text-pink-100">Qualquer idade</p>
+                    <p className="text-sm text-neutral-white/90">
+                      Qualquer idade
+                    </p>
                   </div>
                 </div>
               </div>
@@ -117,8 +119,8 @@ export default function BPCLOASPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                  <Shield className="w-6 h-6 text-blue-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Shield className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Para Deficientes
@@ -134,8 +136,8 @@ export default function BPCLOASPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                  <CheckCircle className="w-6 h-6 text-green-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <CheckCircle className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Sem Carência
@@ -171,8 +173,8 @@ export default function BPCLOASPage() {
               </h3>
               <div className="space-y-6">
                 <div className="flex items-start space-x-4">
-                  <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
-                    <CheckCircle className="w-5 h-5 text-green-600" />
+                  <div className="w-8 h-8 bg-neutral-cream rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                    <CheckCircle className="w-5 h-5 text-primary" />
                   </div>
                   <div>
                     <h4 className="text-lg font-semibold text-gray-900 mb-2">
@@ -185,8 +187,8 @@ export default function BPCLOASPage() {
                 </div>
 
                 <div className="flex items-start space-x-4">
-                  <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
-                    <CheckCircle className="w-5 h-5 text-green-600" />
+                  <div className="w-8 h-8 bg-neutral-cream rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                    <CheckCircle className="w-5 h-5 text-primary" />
                   </div>
                   <div>
                     <h4 className="text-lg font-semibold text-gray-900 mb-2">
@@ -200,8 +202,8 @@ export default function BPCLOASPage() {
                 </div>
 
                 <div className="flex items-start space-x-4">
-                  <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
-                    <CheckCircle className="w-5 h-5 text-green-600" />
+                  <div className="w-8 h-8 bg-neutral-cream rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                    <CheckCircle className="w-5 h-5 text-primary" />
                   </div>
                   <div>
                     <h4 className="text-lg font-semibold text-gray-900 mb-2">
@@ -285,7 +287,7 @@ export default function BPCLOASPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             <div className="text-center">
-              <div className="w-16 h-16 bg-pink-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 1
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -298,7 +300,7 @@ export default function BPCLOASPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-pink-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 2
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -310,7 +312,7 @@ export default function BPCLOASPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-pink-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 3
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -322,7 +324,7 @@ export default function BPCLOASPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-pink-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 4
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -335,27 +337,10 @@ export default function BPCLOASPage() {
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="py-20 bg-pink-600">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">
-            Precisa de ajuda com o BPC/LOAS?
-          </h2>
-          <p className="text-xl text-pink-100 mb-8">
-            Orientamos sobre os documentos necessários e acompanhamos o pedido
-            em cada etapa, com informação clara sobre o andamento.
-          </p>
-          <Link href="/agendamento">
-            <Button
-              size="lg"
-              className="bg-white text-pink-700 hover:bg-pink-50 font-semibold px-8 py-4"
-            >
-              Agendar atendimento
-            </Button>
-          </Link>
-        </div>
-      </section>
+      <RodapeServico
+        area="previdenciario"
+        titulo="Quer orientação sobre o BPC/LOAS?"
+      />
     </div>
   );
 }

@@ -7,10 +7,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { CheckCircle, Clock, Shield, Users } from "lucide-react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import RodapeServico from "@/components/sections/RodapeServico";
 
 export const metadata: Metadata = {
   title: "Acidente de Trabalho e Doença Ocupacional - Dra. Karine Paulino",
@@ -34,18 +34,18 @@ export default function AcidenteTrabalhoPage() {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-white">
       <Breadcrumbs items={breadcrumbItems} />
       {/* Hero Section */}
-      <section className="relative py-20 bg-gradient-to-r from-blue-600 via-blue-700 to-blue-800 text-white overflow-hidden">
+      <section className="relative py-20 bg-gradient-to-r from-primary via-primary to-primary-dark text-white overflow-hidden">
         <div className="absolute inset-0 bg-white/5"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div>
-              <Badge className="mb-4 bg-white/20 !text-white border-white/30 hover:bg-white/30">
+              <span className="mb-4 inline-flex rounded-full border border-neutral-white/40 bg-black/10 px-3 py-1 text-sm text-neutral-white">
                 Direito Trabalhista
-              </Badge>
+              </span>
               <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
                 Acidente de Trabalho e Doença Ocupacional
               </h1>
-              <p className="text-xl text-blue-100 mb-8 leading-relaxed">
+              <p className="text-xl text-neutral-white/90 mb-8 leading-relaxed">
                 Reparação completa de danos físicos, psicológicos e financeiros
                 decorrentes de acidentes de trabalho e doenças ocupacionais.
                 Orientação sobre seus direitos e benefícios.
@@ -54,7 +54,7 @@ export default function AcidenteTrabalhoPage() {
                 <Link href="/agendamento">
                   <Button
                     size="lg"
-                    className="bg-white text-blue-800 hover:bg-blue-50 font-semibold"
+                    className="bg-white text-primary hover:bg-neutral-cream font-semibold"
                   >
                     Agendar atendimento
                   </Button>
@@ -69,9 +69,11 @@ export default function AcidenteTrabalhoPage() {
                       <Shield className="w-8 h-8 text-white" />
                     </div>
                     <h3 className="font-semibold text-white mb-2">
-                      Proteção Total
+                      Orientação Clara
                     </h3>
-                    <p className="text-sm text-blue-100">Direitos garantidos</p>
+                    <p className="text-sm text-neutral-white/90">
+                      Direitos previstos em lei
+                    </p>
                   </div>
                   <div className="text-center">
                     <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -80,7 +82,7 @@ export default function AcidenteTrabalhoPage() {
                     <h3 className="font-semibold text-white mb-2">
                       Atendimento Rápido
                     </h3>
-                    <p className="text-sm text-blue-100">
+                    <p className="text-sm text-neutral-white/90">
                       Em horário comercial
                     </p>
                   </div>
@@ -124,8 +126,8 @@ export default function AcidenteTrabalhoPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
-                  <Users className="w-6 h-6 text-blue-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <Users className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Doenças Ocupacionais
@@ -141,8 +143,8 @@ export default function AcidenteTrabalhoPage() {
 
             <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader>
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                  <CheckCircle className="w-6 h-6 text-green-600" />
+                <div className="w-12 h-12 bg-neutral-cream rounded-lg flex items-center justify-center mb-4">
+                  <CheckCircle className="w-6 h-6 text-primary" />
                 </div>
                 <CardTitle className="text-xl text-gray-900">
                   Benefícios Previdenciários
@@ -173,7 +175,7 @@ export default function AcidenteTrabalhoPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             <div className="text-center">
-              <div className="w-16 h-16 bg-blue-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 1
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -186,7 +188,7 @@ export default function AcidenteTrabalhoPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-blue-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 2
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -199,7 +201,7 @@ export default function AcidenteTrabalhoPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-blue-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 3
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
@@ -212,40 +214,24 @@ export default function AcidenteTrabalhoPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-blue-600 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
+              <div className="w-16 h-16 bg-primary text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl font-bold">
                 4
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
                 Acompanhamento
               </h3>
               <p className="text-gray-600 leading-relaxed">
-                Monitoramento do processo até a obtenção do resultado favorável.
+                Acompanhamento do processo e informação sobre cada etapa até a
+                decisão final.
               </p>
             </div>
           </div>
         </div>
       </section>
-
-      {/* CTA Section */}
-      <section className="py-20 bg-blue-600">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">
-            Precisa de ajuda com acidente de trabalho?
-          </h2>
-          <p className="text-xl text-blue-100 mb-8">
-            Não perca tempo! Quanto antes buscarmos seus direitos, melhor será o
-            resultado.
-          </p>
-          <Link href="/agendamento">
-            <Button
-              size="lg"
-              className="bg-white text-blue-800 hover:bg-blue-50 font-semibold px-8 py-4"
-            >
-              Agendar atendimento
-            </Button>
-          </Link>
-        </div>
-      </section>
+      <RodapeServico
+        area="trabalho"
+        titulo="Quer orientação sobre acidente de trabalho?"
+      />
     </div>
   );
 }
