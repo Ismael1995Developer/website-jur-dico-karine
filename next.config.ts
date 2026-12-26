@@ -143,6 +143,11 @@ const nextConfig: NextConfig = {
         destination: "/servicos/trabalho/assedio-moral-sexual",
         permanent: true,
       },
+      {
+        source: "/direito-trabalhista",
+        destination: "/servicos/trabalho",
+        permanent: true,
+      },
     ];
   },
 
