@@ -3,52 +3,20 @@ import dynamic from "next/dynamic";
 import Hero from "@/components/Hero";
 import StructuredData from "@/components/StructuredData";
 import WebPageSchema from "@/components/structured-data/WebPageSchema";
-import {
-  ServicesSection,
-  SpecificServicesSection,
-  AboutSection,
-  StatsSection,
-} from "@/components/sections";
-import MostVisitedServicesSectionClient from "@/components/sections/MostVisitedServicesSectionClient";
-import RecommendedServicesSectionClient from "@/components/sections/RecommendedServicesSectionClient";
+import { ServicesSection, AboutSection } from "@/components/sections";
+import ArtigosRecentes from "@/components/sections/ArtigosRecentes";
 import { generalFAQs } from "@/data/faqs";
 
-// Code splitting: Componentes abaixo da dobra com lazy loading
-// Mantém SSR para SEO, mas reduz bundle inicial
-const CidadesAtuacao = dynamic(
-  () => import("@/components/sections/CidadesAtuacao"),
-  {
-    ssr: true,
-  },
-);
-
-// CalculadoraVerbas - Componente interativo, pode ser lazy loaded
-// Usar ssr: true para manter SEO, mas carregar apenas quando necessário
-const CalculadoraVerbas = dynamic(
-  () => import("@/components/CalculadoraVerbas"),
-  {
-    ssr: true, // Manter SSR para SEO
-  },
-);
-
+// Code splitting: componentes abaixo da dobra (mantêm SSR para SEO).
 const EtapasAtendimento = dynamic(
   () => import("@/components/sections/EtapasAtendimento"),
-  {
-    ssr: true,
-  },
+  { ssr: true },
 );
-
-const AtendimentoDigital = dynamic(
-  () => import("@/components/sections/AtendimentoDigital"),
-  {
-    ssr: true,
-  },
+const CidadesAtuacao = dynamic(
+  () => import("@/components/sections/CidadesAtuacao"),
+  { ssr: true },
 );
-
-const FAQ = dynamic(() => import("@/components/FAQ"), {
-  ssr: true,
-});
-
+const FAQ = dynamic(() => import("@/components/FAQ"), { ssr: true });
 const CTASection = dynamic(() => import("@/components/sections/CTASection"), {
   ssr: true,
 });
@@ -142,43 +110,17 @@ export default function Home() {
       <StructuredData type="person" data={{}} />
       <StructuredData type="faq" data={{ faqs: generalFAQs }} />
 
-      {/* Hero Section - Agora dinâmico com localização */}
+      {/* Home enxuta (mobile = 80% do tráfego): o essencial, na ordem em
+          que o visitante decide. Seções removidas: serviços mais vistos e
+          recomendados, números, serviços específicos, calculadora (continua
+          em /servicos/trabalho/verbas-rescisorias) e atendimento digital. */}
       <Hero />
-
-      {/* Services Section */}
       <ServicesSection />
-
-      {/* Most Visited Services - Baseado em comportamento */}
-      <MostVisitedServicesSectionClient />
-
-      {/* About Section */}
       <AboutSection />
-
-      {/* Stats Section */}
-      <StatsSection />
-
-      {/* Specific Services Section */}
-      <SpecificServicesSection />
-
-      {/* Recommended Services - Baseado em comportamento */}
-      <RecommendedServicesSectionClient />
-
-      {/* Cidades de Atuação */}
-      <CidadesAtuacao />
-
-      {/* Calculadora de Verbas */}
-      <CalculadoraVerbas />
-
-      {/* Etapas de Atendimento */}
       <EtapasAtendimento />
-
-      {/* Atendimento Digital */}
-      <AtendimentoDigital />
-
-      {/* FAQ Section */}
+      <CidadesAtuacao />
+      <ArtigosRecentes fundo="cinza" />
       <FAQ faqs={generalFAQs} />
-
-      {/* CTA Section */}
       <CTASection />
     </>
   );

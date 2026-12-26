@@ -22,7 +22,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 export const metadata: Metadata = {
   title: "Habeas Corpus - Dra. Karine Paulino",
   description:
-    "Remédio constitucional para proteção da liberdade de locomoção em casos de prisão ilegal ou ameaça de prisão. Atendimento urgente 24h.",
+    "Remédio constitucional para proteção da liberdade de locomoção em casos de prisão ilegal ou ameaça de prisão. Orientação sobre o cabimento do pedido.",
   keywords:
     "habeas corpus, liberdade locomoção, prisão ilegal, remédio constitucional, defesa criminal",
 };
@@ -51,20 +51,16 @@ export default function HabeasCorpusPage() {
               </h1>
               <p className="text-xl text-indigo-100 mb-8 leading-relaxed">
                 Remédio constitucional para proteção da liberdade de locomoção
-                em casos de prisão ilegal ou ameaça de prisão. Atendimento
-                urgente e especializado.
+                em casos de prisão ilegal ou ameaça de prisão. Orientação
+                jurídica sobre o cabimento do pedido.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
-                  href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href="/agendamento">
                   <Button
                     size="lg"
                     className="bg-primary text-white hover:bg-primary-dark font-semibold"
                   >
-                    Agendar Consulta
+                    Agendar atendimento
                   </Button>
                 </Link>
                 <Link
@@ -77,7 +73,7 @@ export default function HabeasCorpusPage() {
                     size="lg"
                     className="border-white text-white hover:bg-white hover:text-indigo-700"
                   >
-                    WhatsApp Urgente 24h
+                    Falar pelo WhatsApp
                   </Button>
                 </Link>
               </div>
@@ -101,9 +97,11 @@ export default function HabeasCorpusPage() {
                       <Clock className="w-8 h-8 text-white" />
                     </div>
                     <h3 className="font-semibold text-white mb-2">
-                      Atendimento Urgente
+                      Atendimento Ágil
                     </h3>
-                    <p className="text-sm text-indigo-100">24 horas</p>
+                    <p className="text-sm text-indigo-100">
+                      Em horário comercial
+                    </p>
                   </div>
                 </div>
               </div>
@@ -366,7 +364,7 @@ export default function HabeasCorpusPage() {
                 1
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-4">
-                Contato Urgente
+                Primeiro Contato
               </h3>
               <p className="text-gray-600 leading-relaxed">
                 Primeiro contato via WhatsApp ou telefone para avaliação
@@ -423,17 +421,17 @@ export default function HabeasCorpusPage() {
             Precisa de Habeas Corpus urgente?
           </h2>
           <p className="text-xl text-indigo-100 mb-8">
-            Em casos de prisão ilegal ou ameaça de violação da liberdade, cada
-            minuto conta. Nossa equipe está disponível 24 horas para atendimento
-            de emergência.
+            Em casos de prisão ilegal ou ameaça de violação da liberdade, buscar
+            orientação cedo faz diferença. Entre em contato pelos canais do
+            escritório.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
+            <Link href="/agendamento">
               <Button
                 size="lg"
                 className="bg-primary text-white hover:bg-primary-dark font-semibold px-8 py-4"
               >
-                Consulta Imediata
+                Agendar atendimento
               </Button>
             </Link>
             <Link
@@ -446,7 +444,7 @@ export default function HabeasCorpusPage() {
                 size="lg"
                 className="border-white text-white hover:bg-white hover:text-indigo-700 px-8 py-4"
               >
-                WhatsApp Urgente 24h
+                Falar pelo WhatsApp
               </Button>
             </Link>
           </div>

@@ -6,6 +6,7 @@ import BookingForm from "@/components/booking/BookingForm";
 import { Lawyer, LawyerSpecialization, BookingRequest } from "@/types/lawyers";
 import { LAWYER_CONFIG } from "@/config/lawyer";
 import { getOrCreateUserId } from "@/lib/behavior-tracker/uuid-manager";
+import { trackEvent } from "@/lib/analytics";
 
 interface BookingResult {
   id: number;
@@ -68,6 +69,9 @@ export default function AgendamentoComponent() {
       const result = await res.json().catch(() => ({}));
 
       if (res.ok && result.success && result.data) {
+        trackEvent("booking_form_submit", {
+          location: "booking_page",
+        });
         setBookingResult({
           id: result.data.id,
           status: result.data.status,
@@ -275,7 +279,7 @@ export default function AgendamentoComponent() {
                 rel="noopener noreferrer"
                 className="px-4 sm:px-6 py-2.5 sm:py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors text-sm sm:text-base"
               >
-                Contatar via WhatsApp
+                Falar pelo WhatsApp
               </a>
             </div>
           </div>

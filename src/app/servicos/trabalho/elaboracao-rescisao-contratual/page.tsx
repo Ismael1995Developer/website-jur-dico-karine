@@ -17,7 +17,7 @@ import {
   Shield,
 } from "lucide-react";
 import Link from "next/link";
-import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
+import { ROTULO_AGENDAR } from "@/config/cta";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
 export const metadata: Metadata = {
@@ -59,16 +59,12 @@ export default function ElaboracaoRescisaoContratualPage() {
                 direitos de empregadores e empregados.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
-                  href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href="/agendamento">
                   <Button
                     size="lg"
                     className="bg-white text-cyan-800 hover:bg-cyan-50 font-semibold"
                   >
-                    {getAppointmentButtonText("service", "elaboracao-rescisao")}
+                    {ROTULO_AGENDAR}
                   </Button>
                 </Link>
               </div>
@@ -472,12 +468,12 @@ export default function ElaboracaoRescisaoContratualPage() {
             adequadas, nossa experiência garante proteção jurídica completa para
             sua empresa ou seus direitos trabalhistas.
           </p>
-          <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
+          <Link href="/agendamento">
             <Button
               size="lg"
               className="bg-white text-cyan-800 hover:bg-cyan-50 font-semibold px-8 py-4"
             >
-              Consultar um advogado
+              Agendar atendimento
             </Button>
           </Link>
         </div>

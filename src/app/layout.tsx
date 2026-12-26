@@ -9,6 +9,7 @@ import ConditionalScripts from "@/components/ConditionalScripts";
 import CriticalCSS from "@/components/CriticalCSS";
 import ResourcePreloader from "@/components/ResourcePreloader";
 import GoogleAnalyticsClient from "@/components/GoogleAnalyticsClient";
+import MicrosoftClarity from "@/components/MicrosoftClarity";
 import VirtualSecretaryClient from "@/components/VirtualSecretaryClient";
 import PageViewTrackerClient from "@/components/PageViewTrackerClient";
 import BehaviorTrackerClient from "@/components/BehaviorTrackerClient";
@@ -182,7 +183,18 @@ export default function RootLayout({
             __html: `
               window.dataLayer = window.dataLayer || [];
               function gtag(){dataLayer.push(arguments);}
-              // Script será carregado dinamicamente após consentimento
+              // Consent Mode v2: tudo negado até o aceite no banner de cookies.
+              // O gtag.js só é carregado depois do aceite (GoogleAnalytics.tsx).
+              gtag('consent', 'default', {
+                ad_storage: 'denied',
+                ad_user_data: 'denied',
+                ad_personalization: 'denied',
+                analytics_storage: 'denied',
+                functionality_storage: 'denied',
+                personalization_storage: 'denied',
+                security_storage: 'granted',
+                wait_for_update: 500
+              });
             `,
           }}
         />
@@ -259,6 +271,7 @@ export default function RootLayout({
           <PerformanceOptimizer />
           <PerformanceMonitor />
           <GoogleAnalyticsClient />
+          <MicrosoftClarity />
           <OrganizationSchema />
           <ConditionalScripts />
           <ConditionalLayout>{children}</ConditionalLayout>

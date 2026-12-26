@@ -12,7 +12,7 @@ export const metadata: Metadata = generateSEOMetadata({
   title:
     "Serviços Jurídicos - Direito do Trabalho, Família e Criminal | Dra. Karine Paulino",
   description:
-    "Conheça nossos serviços jurídicos especializados: Direito do Trabalho, Família, Criminal, Cível e Previdenciário. Atendimento personalizado.",
+    "Conheça as áreas de atuação do escritório: Direito do Trabalho, Família, Criminal, Cível e Previdenciário. Atendimento personalizado.",
   keywords: [
     "serviços jurídicos",
     "direito trabalhista",

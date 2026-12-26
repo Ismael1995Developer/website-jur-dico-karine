@@ -1,4 +1,5 @@
 import {
+  FORMACAO,
   EMAIL,
   FOTO_KARINE,
   LOGO,
@@ -137,6 +138,16 @@ export const personData = {
         name: "Ordem dos Advogados do Brasil - Seção RS",
       },
     },
+    {
+      "@type": "EducationalOccupationalCredential",
+      credentialCategory: "degree",
+      name: `Graduação em ${FORMACAO.graduacao}`,
+    },
+    ...FORMACAO.posGraduacoes.map((curso) => ({
+      "@type": "EducationalOccupationalCredential",
+      credentialCategory: "Pós-graduação",
+      name: `Pós-graduação em ${curso}`,
+    })),
   ],
   knowsAbout: [
     "Direito do Trabalho",
@@ -146,10 +157,10 @@ export const personData = {
     "Direito Civil",
     "Direito Empresarial",
   ],
-  // Mesmo dado exibido na Home (seção Sobre): formada pela FSG.
+  // Mesmo dado exibido na Home e em /quem-somos (FORMACAO).
   alumniOf: {
     "@type": "CollegeOrUniversity",
-    name: "Faculdade da Serra Gaúcha (FSG)",
+    name: FORMACAO.instituicaoGraduacao,
   },
   sameAs: SAME_AS,
   gender: "Female",

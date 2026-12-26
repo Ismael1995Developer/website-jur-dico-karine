@@ -90,7 +90,7 @@ Cada situação familiar é única e requer uma abordagem sensível e personaliz
 • Revisão de processos
 • Execução penal adequada
 
-É fundamental ter uma defesa técnica especializada desde o início do processo.`,
+É fundamental ter uma defesa técnica desde o início do processo.`,
 
   penal: `Em questões penais, você tem direito a:
 
@@ -100,7 +100,7 @@ Cada situação familiar é única e requer uma abordagem sensível e personaliz
 • Revisão de processos
 • Execução penal adequada
 
-É fundamental ter uma defesa técnica especializada desde o início do processo.`,
+É fundamental ter uma defesa técnica desde o início do processo.`,
 
   // Direito Previdenciário
   previdenciario: `Em questões previdenciárias, você pode ter direito a:

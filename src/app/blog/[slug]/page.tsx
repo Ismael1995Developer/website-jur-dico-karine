@@ -8,6 +8,19 @@ import { getPublishedPostBySlug, getRelatedPosts } from "@/lib/blog";
 import BlogSidebar from "@/components/BlogSidebar";
 import { generateSEOMetadata } from "@/components/SEO";
 import { formatInstantDateBR } from "@/lib/datas";
+import { descricaoSeoPost, tituloSeoPost } from "@/lib/blog-seo";
+import BlogPostingSchema from "@/components/blog/BlogPostingSchema";
+import BlogPostCTA from "@/components/blog/BlogPostCTA";
+import { LINHA_CREDENCIAIS } from "@/data/escritorio";
+import type { Components } from "react-markdown";
+
+/**
+ * A página já tem o <h1> (título do post). Títulos "# " gravados no corpo do
+ * artigo saem como <h2>, para haver um único <h1> por página.
+ */
+const markdownComponents: Components = {
+  h1: ({ node: _node, ...props }) => <h2 {...props} />,
+};
 
 // Posts são criados em runtime (banco) — renderização dinâmica.
 export const dynamic = "force-dynamic";
@@ -27,8 +40,8 @@ export async function generateMetadata({
   }
 
   return generateSEOMetadata({
-    title: `${post.title} | Blog Jurídico - Dra. Karine Paulino`,
-    description: post.excerpt,
+    title: tituloSeoPost(post.title),
+    description: descricaoSeoPost(post.excerpt),
     keywords: post.tags || [],
     canonical: `/blog/${slug}`,
     ogType: "article",
@@ -51,6 +64,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      <BlogPostingSchema post={post} />
       {/* Hero Section */}
       <section className="bg-gradient-to-r from-primary-dark via-primary to-primary-light text-white py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -111,12 +125,17 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                 </div>
                 <div className="p-8 md:p-12">
                   <div className="prose prose-lg max-w-none">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      components={markdownComponents}
+                    >
                       {post.content}
                     </ReactMarkdown>
                   </div>
                 </div>
               </div>
+
+              <BlogPostCTA category={post.category} />
 
               {/* Tags */}
               {post.tags.length > 0 && (
@@ -147,10 +166,12 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                     <h3 className="text-lg font-semibold text-gray-900 mb-2">
                       {post.author}
                     </h3>
-                    <p className="text-gray-600 text-sm mb-2">OAB/RS 137.760</p>
+                    <p className="text-gray-600 text-sm mb-2">
+                      {LINHA_CREDENCIAIS}
+                    </p>
                     <p className="text-gray-600 text-sm">
-                      Advogada atuante em Direito do Trabalho, Família e Penal.
-                      Defesa dos direitos dos clientes com ética e dedicação.
+                      Atuação em Direito do Trabalho e demais áreas, em Caxias
+                      do Sul/RS, com atendimento presencial e online.
                     </p>
                   </div>
                 </div>

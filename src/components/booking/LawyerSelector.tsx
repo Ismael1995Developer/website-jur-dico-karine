@@ -34,7 +34,7 @@ function mapApiLawyerToLocal(apiLawyer: ApiLawyer): Lawyer {
               id: 1,
               name: apiLawyer.specialization,
               slug: apiLawyer.specialization.toLowerCase().replace(/\s+/g, "-"),
-              description: `Especialista em ${apiLawyer.specialization}`,
+              description: `Atuação em ${apiLawyer.specialization}`,
               color: "#8B0000",
               is_active: true,
             },

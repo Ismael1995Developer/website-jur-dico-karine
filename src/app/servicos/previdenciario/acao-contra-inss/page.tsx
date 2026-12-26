@@ -39,18 +39,16 @@ export default function AcaoContraInssPage() {
               Ação Judicial Contra o INSS
             </h1>
             <p className="text-xl text-neutral-light max-w-3xl mx-auto">
-              Atuação especializada em processos judiciais contra o INSS para
-              garantir direitos previdenciários negados ou em atraso. Defesa
-              completa dos seus direitos previdenciários.
+              Atuação em processos judiciais contra o INSS para garantir
+              direitos previdenciários negados ou em atraso. Defesa completa dos
+              seus direitos previdenciários.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
               <Link
                 href="/agendamento"
-                target="_blank"
-                rel="noopener noreferrer"
                 className="bg-white text-primary px-8 py-4 rounded-lg font-bold hover:bg-neutral-light transition-all duration-200 text-center"
               >
-                Agendar Consulta
+                Agendar atendimento
               </Link>
             </div>
           </div>
@@ -254,11 +252,9 @@ export default function AcaoContraInssPage() {
                 <div className="space-y-4">
                   <Link
                     href="/agendamento"
-                    target="_blank"
-                    rel="noopener noreferrer"
                     className="block bg-primary text-white px-6 py-3 rounded-lg font-bold hover:bg-primary-dark transition-all duration-200 text-center"
                   >
-                    Consulta
+                    Agendar atendimento
                   </Link>
                   <Link
                     href="https://wa.me/5551999999999"
@@ -266,7 +262,7 @@ export default function AcaoContraInssPage() {
                     rel="noopener noreferrer"
                     className="block bg-primary text-white px-6 py-3 rounded-lg font-bold hover:bg-primary-dark transition-all duration-200 text-center"
                   >
-                    Falar no WhatsApp
+                    Falar pelo WhatsApp
                   </Link>
                 </div>
                 <div className="mt-6 pt-6 border-t border-gray-200">
@@ -293,11 +289,9 @@ export default function AcaoContraInssPage() {
           </p>
           <Link
             href="/agendamento"
-            target="_blank"
-            rel="noopener noreferrer"
             className="bg-white text-primary px-8 py-4 rounded-lg font-bold hover:bg-neutral-light transition-all duration-200 inline-block"
           >
-            Consultar Possibilidades
+            Agendar atendimento
           </Link>
         </div>
       </section>

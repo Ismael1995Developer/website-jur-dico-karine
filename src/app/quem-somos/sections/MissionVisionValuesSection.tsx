@@ -60,7 +60,7 @@ export default function MissionVisionValuesSection() {
             </div>
             <h3 className="text-2xl font-bold text-gray-900 mb-4">Visão</h3>
             <p className="text-gray-600">
-              Ser reconhecida como referência em advocacia especializada,
+              Ser reconhecida como referência em advocacia ética e técnica,
               contribuindo para uma sociedade mais justa através da defesa
               intransigente dos direitos fundamentais.
             </p>

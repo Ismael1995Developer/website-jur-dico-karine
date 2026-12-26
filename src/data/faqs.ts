@@ -71,13 +71,13 @@ export const trabalhoFAQs: FAQItem[] = [
   {
     question: "O que fazer em caso de assédio moral no trabalho?",
     answer:
-      "Em caso de assédio moral, é importante documentar todas as situações, testemunhas e provas. Procure imediatamente um advogado especializado. Você pode ter direito a indenização por danos morais, além de outras medidas protetivas. Não hesite em buscar ajuda jurídica.",
+      "Em caso de assédio moral, é importante documentar todas as situações, testemunhas e provas. Procure imediatamente um advogado. Você pode ter direito a indenização por danos morais, além de outras medidas protetivas. Não hesite em buscar ajuda jurídica.",
     category: "trabalho",
   },
   {
     question: "Posso processar por acidente de trabalho?",
     answer:
-      "Sim, vítimas de acidente de trabalho têm direito a indenização por danos morais e materiais, além dos benefícios previdenciários. É importante buscar assistência jurídica especializada para garantir todos os seus direitos e uma indenização justa.",
+      "Sim, vítimas de acidente de trabalho têm direito a indenização por danos morais e materiais, além dos benefícios previdenciários. É importante buscar orientação jurídica para entender os seus direitos.",
     category: "trabalho",
   },
   {
@@ -152,7 +152,7 @@ export const familiaFAQs: FAQItem[] = [
   {
     question: "O que fazer em caso de alienação parental?",
     answer:
-      "A alienação parental é crime previsto na Lei 12.318/2010. A vítima pode solicitar medidas protetivas, alteração de guarda e até suspensão da autoridade parental. É importante documentar todas as situações e buscar ajuda jurídica especializada.",
+      "A alienação parental é crime previsto na Lei 12.318/2010. A vítima pode solicitar medidas protetivas, alteração de guarda e até suspensão da autoridade parental. É importante documentar todas as situações e buscar orientação jurídica.",
     category: "familia",
   },
 ];
@@ -161,7 +161,7 @@ export const criminalFAQs: FAQItem[] = [
   {
     question: "Quando devo contratar um advogado criminal?",
     answer:
-      "Você deve contratar um advogado criminal imediatamente ao ser investigado, preso ou acusado de qualquer crime. Quanto antes buscar assistência jurídica, melhor será a defesa e maiores as chances de sucesso no seu caso.",
+      "Você deve contratar um advogado criminal imediatamente ao ser investigado, preso ou acusado de qualquer crime. Quanto antes buscar assistência jurídica, mais cedo é possível acompanhar o caso desde o início.",
     category: "penal",
   },
   {
@@ -273,7 +273,7 @@ export const empresarialFAQs: FAQItem[] = [
   {
     question: "O que fazer em caso de problemas trabalhistas na empresa?",
     answer:
-      "Em caso de problemas trabalhistas, é importante documentar todas as situações, cumprir a legislação trabalhista e buscar assessoria jurídica especializada. A prevenção é sempre melhor que a correção, evitando multas e processos.",
+      "Em caso de problemas trabalhistas, é importante documentar todas as situações, cumprir a legislação trabalhista e buscar assessoria jurídica. A prevenção é sempre melhor que a correção, evitando multas e processos.",
     category: "empresarial",
   },
 ];

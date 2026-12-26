@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
+import { User } from "lucide-react";
+import { LEGISPRO_LOGIN_URL } from "@/config/lawyer";
+import { ROTULO_WHATSAPP, whatsappUrl } from "@/config/cta";
+import { ROTULO_AGENDAR } from "@/config/cta";
 
 interface NavigationItem {
   name: string;
@@ -104,12 +107,26 @@ export default function MobileMenu({
           <div className="p-3 sm:p-4 border-t border-gray-200 flex-shrink-0">
             <a
               href="/agendamento"
-              target="_blank"
-              rel="noopener noreferrer"
               className="bg-primary text-white px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg text-sm sm:text-base font-semibold hover:bg-primary-dark shadow-md text-center transition-colors min-h-[44px] flex items-center justify-center"
               onClick={onClose}
             >
-              {getAppointmentButtonText("header", "mobile-menu")}
+              {ROTULO_AGENDAR}
+            </a>
+            <a
+              href={whatsappUrl()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 border border-gray-300 text-gray-800 px-3 sm:px-4 py-2.5 rounded-lg text-sm sm:text-base font-semibold hover:bg-gray-50 text-center transition-colors min-h-[44px] flex items-center justify-center"
+              onClick={onClose}
+            >
+              {ROTULO_WHATSAPP}
+            </a>
+            <a
+              href={LEGISPRO_LOGIN_URL}
+              className="mt-3 inline-flex items-center justify-center gap-1.5 w-full text-xs text-gray-500 hover:text-gray-700 min-h-[36px]"
+            >
+              <User className="h-3.5 w-3.5" aria-hidden="true" />
+              Acesso ao sistema
             </a>
           </div>
         </div>

@@ -1,6 +1,6 @@
 ﻿import { Metadata } from "next";
 import { Button } from "@/components/ui/button";
-import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
+import { ROTULO_AGENDAR } from "@/config/cta";
 import {
   Card,
   CardContent,
@@ -21,6 +21,7 @@ import Link from "next/link";
 
 import { env } from "@/config/env";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import CalculadoraVerbas from "@/components/CalculadoraVerbas";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -66,16 +67,12 @@ export default function VerbasRescisoriasPage() {
                 aviso-prévio. Receba o que é seu!
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
-                  href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href="/agendamento">
                   <Button
                     size="lg"
                     className="bg-white text-indigo-800 hover:bg-indigo-50 font-semibold"
                   >
-                    {getAppointmentButtonText("service", "verbas-rescisorias")}
+                    {ROTULO_AGENDAR}
                   </Button>
                 </Link>
               </div>
@@ -418,6 +415,11 @@ export default function VerbasRescisoriasPage() {
         </div>
       </section>
 
+      {/* Calculadora (antes ficava na Home) */}
+      <div id="calculadora">
+        <CalculadoraVerbas />
+      </div>
+
       {/* CTA Section */}
       <section className="py-20 bg-indigo-600">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
@@ -425,16 +427,16 @@ export default function VerbasRescisoriasPage() {
             Não recebeu suas verbas rescisórias?
           </h2>
           <p className="text-xl text-indigo-100 mb-8">
-            Você tem até 2 anos para reclamar seus direitos trabalhistas! Nossa
-            experiência garante o cálculo correto e o recebimento de todas as
-            verbas devidas.
+            O prazo para reclamar direitos trabalhistas é de até 2 anos após o
+            fim do contrato. Em um atendimento, avaliamos os documentos da sua
+            rescisão e explicamos os caminhos possíveis.
           </p>
-          <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
+          <Link href="/agendamento">
             <Button
               size="lg"
               className="bg-white text-indigo-800 hover:bg-indigo-50 font-semibold px-8 py-4"
             >
-              Calcular Minhas Verbas
+              Agendar atendimento
             </Button>
           </Link>
         </div>

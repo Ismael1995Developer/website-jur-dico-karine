@@ -3,11 +3,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { APPOINTMENT_LINK } from "@/config/lawyer";
-import {
-  trackAppointmentClick,
-  type AppointmentButtonContext,
-} from "@/lib/analytics";
-import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
+import { ROTULO_AGENDAR } from "@/config/cta";
 import { useBehaviorTracking } from "@/components/BehaviorIntelligenceProvider";
 import { usePathname } from "next/navigation";
 
@@ -18,10 +14,11 @@ interface AgendarConsultaButtonProps {
   variant?: "primary" | "secondary" | "outline";
   size?: "sm" | "md" | "lg";
   onClick?: () => void;
-  trackingContext?: AppointmentButtonContext;
+  /** Vira o `location` do evento `schedule_click` no GA4. */
+  trackingContext?: string;
   trackingPosition?: string;
   trackingLabel?: string;
-  // Novo: permite desabilitar texto automático
+  /** Mantido por compatibilidade: o rótulo é sempre o padrão. */
   useDefaultText?: boolean;
 }
 
@@ -32,10 +29,8 @@ export default function AgendarConsultaButton({
   variant = "primary",
   size = "lg",
   onClick,
-  trackingContext = "other",
-  trackingPosition,
+  trackingContext,
   trackingLabel,
-  useDefaultText = false,
 }: AgendarConsultaButtonProps) {
   const { trackAppointment } = useBehaviorTracking();
   const pathname = usePathname();
@@ -65,27 +60,11 @@ export default function AgendarConsultaButton({
     className,
   );
 
-  // Selecionar texto persuasivo se children não foi fornecido
-  const buttonText =
-    children ||
-    (useDefaultText
-      ? "Agendar Consulta"
-      : getAppointmentButtonText(trackingContext, trackingPosition));
+  const buttonText = children || ROTULO_AGENDAR;
 
-  // Função para rastrear clique
+  // O GA4 (schedule_click) é registrado pelo listener delegado de
+  // lib/analytics.ts; aqui só o CRM do site (behavior intelligence).
   const handleClick = () => {
-    // Rastrear no Google Analytics
-    trackAppointmentClick({
-      context: trackingContext,
-      variant,
-      size,
-      position: trackingPosition,
-      customLabel:
-        trackingLabel ||
-        (typeof buttonText === "string" ? buttonText : undefined),
-    });
-
-    // Rastrear no sistema de behavior intelligence
     trackAppointment({
       origin: pathname || window.location.pathname,
       label:
@@ -102,7 +81,11 @@ export default function AgendarConsultaButton({
 
   if (onClick) {
     return (
-      <button onClick={handleClick} className={buttonClasses}>
+      <button
+        onClick={handleClick}
+        className={buttonClasses}
+        data-track-location={trackingContext}
+      >
         {buttonText}
       </button>
     );
@@ -117,6 +100,7 @@ export default function AgendarConsultaButton({
         rel="noopener noreferrer"
         onClick={handleClick}
         className={buttonClasses}
+        data-track-location={trackingContext}
       >
         {buttonText}
       </a>
@@ -124,7 +108,12 @@ export default function AgendarConsultaButton({
   }
 
   return (
-    <Link href={href} onClick={handleClick} className={buttonClasses}>
+    <Link
+      href={href}
+      onClick={handleClick}
+      className={buttonClasses}
+      data-track-location={trackingContext}
+    >
       {buttonText}
     </Link>
   );

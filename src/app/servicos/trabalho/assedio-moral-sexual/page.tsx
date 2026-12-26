@@ -58,16 +58,12 @@ export default function AssedioMoralSexualPage() {
                 por danos morais. Você não está sozinho!
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
-                  href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href="/agendamento">
                   <Button
                     size="lg"
                     className="bg-white text-pink-800 hover:bg-pink-50 font-semibold"
                   >
-                    Agendar Consulta
+                    Agendar atendimento
                   </Button>
                 </Link>
               </div>
@@ -453,12 +449,12 @@ export default function AssedioMoralSexualPage() {
             de assédio e estamos aqui para proteger seus direitos e garantir a
             indenização que você merece.
           </p>
-          <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
+          <Link href="/agendamento">
             <Button
               size="lg"
               className="bg-white text-pink-800 hover:bg-pink-50 font-semibold px-8 py-4"
             >
-              Buscar Proteção
+              Agendar atendimento
             </Button>
           </Link>
         </div>

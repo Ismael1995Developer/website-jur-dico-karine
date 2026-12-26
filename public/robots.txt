@@ -20,3 +20,4 @@ Disallow: /blog/*.html
 
 # Sitemaps
 Sitemap: https://karinepaulinoadvocacia.com.br/sitemap.xml
+Sitemap: https://karinepaulinoadvocacia.com.br/sitemap-blog.xml

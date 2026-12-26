@@ -5,7 +5,9 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import { getServiceById } from "@/data/services";
 import { getFAQsByCategory } from "@/data/faqs";
 import { generateSEOMetadata } from "@/components/SEO";
-import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
+import { ROTULO_AGENDAR } from "@/config/cta";
+import ArtigosRecentes from "@/components/sections/ArtigosRecentes";
+import { CATEGORIAS_POR_AREA } from "@/lib/blog";
 
 export const metadata: Metadata = generateSEOMetadata({
   title: "Direito do Trabalho - Advogado atuante | Dra. Karine Paulino",
@@ -60,11 +62,9 @@ export default function TrabalhoPage() {
               <div className="flex flex-col sm:flex-row gap-4">
                 <a
                   href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className="bg-white text-primary-dark px-8 py-4 rounded-lg text-lg font-semibold hover:bg-gray-100 transition-colors duration-200 text-center border-2 border-white shadow-lg"
                 >
-                  {getAppointmentButtonText("service", "trabalho-hero")}
+                  {ROTULO_AGENDAR}
                 </a>
               </div>
             </div>
@@ -288,6 +288,12 @@ export default function TrabalhoPage() {
         description="Encontre respostas para as principais dúvidas sobre direitos trabalhistas"
       />
 
+      {/* Links contextuais para o blog */}
+      <ArtigosRecentes
+        titulo="Artigos sobre Direito do Trabalho"
+        categorias={CATEGORIAS_POR_AREA.trabalho}
+      />
+
       {/* CTA Section */}
       <section className="py-20 bg-gradient-to-r from-primary-dark to-primary text-white">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
@@ -301,11 +307,9 @@ export default function TrabalhoPage() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a
               href="/agendamento"
-              target="_blank"
-              rel="noopener noreferrer"
               className="bg-white text-primary-dark px-8 py-4 rounded-lg text-lg font-semibold hover:bg-gray-100 transition-colors duration-200 border-2 border-white shadow-lg"
             >
-              Agendar Consulta
+              Agendar atendimento
             </a>
           </div>
         </div>

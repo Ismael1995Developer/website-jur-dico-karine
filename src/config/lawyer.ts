@@ -37,7 +37,8 @@ export const LAWYER_CONFIG = {
   ],
 
   // Formação
-  education: "Universidade da FSG (Centro Universitário da Serra Gaúcha)",
+  education:
+    "Graduação em Direito pela Faculdade da Serra Gaúcha (FSG); pós-graduada em Direito e Processo do Trabalho e em Segurança do Trabalho",
 
   // Redes sociais
   socialMedia: {

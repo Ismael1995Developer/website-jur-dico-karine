@@ -39,8 +39,8 @@ export default function ServicesSection() {
             }}
             viewport={{ once: true, margin: "-100px" }}
           >
-            Oferecemos serviços jurídicos especializados com foco em resultados
-            e atendimento personalizado para cada cliente.
+            Atuação em Direito do Trabalho e demais áreas, com atendimento
+            personalizado e orientação clara em cada etapa.
           </motion.p>
         </motion.div>
 

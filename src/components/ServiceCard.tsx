@@ -20,6 +20,7 @@ export default function ServiceCard({
 }: ServiceCardProps) {
   return (
     <div
+      data-track="service-card"
       className={`relative bg-white rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-3 h-full flex flex-col w-full max-w-sm mx-auto ${
         isHighlighted ? "ring-2 ring-primary scale-105" : ""
       }`}

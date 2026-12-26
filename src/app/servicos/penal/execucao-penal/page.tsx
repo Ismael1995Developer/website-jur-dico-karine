@@ -36,18 +36,16 @@ export default function ExecucaoPenalPage() {
               Execução Penal
             </h1>
             <p className="text-xl text-neutral-light max-w-3xl mx-auto">
-              Acompanhamento e defesa especializada em todas as fases da
-              execução da pena, garantindo os direitos do preso e o cumprimento
-              correto da legislação penal vigente.
+              Acompanhamento e defesa técnica em todas as fases da execução da
+              pena, garantindo os direitos do preso e o cumprimento correto da
+              legislação penal vigente.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
               <Link
                 href="/agendamento"
-                target="_blank"
-                rel="noopener noreferrer"
                 className="bg-primary text-white px-8 py-4 rounded-lg font-bold hover:bg-primary-dark transition-all duration-200 text-center"
               >
-                Agendar Consulta
+                Agendar atendimento
               </Link>
             </div>
           </div>
@@ -67,7 +65,7 @@ export default function ExecucaoPenalPage() {
                 <p className="text-gray-700 mb-6 leading-relaxed">
                   A execução penal é uma fase crucial do processo criminal, onde
                   os direitos fundamentais do preso devem ser respeitados.
-                  Oferecemos defesa especializada para garantir que a pena seja
+                  Oferecemos defesa técnica para garantir que a pena seja
                   cumprida de acordo com a lei e que todos os direitos do
                   condenado sejam preservados.
                 </p>
@@ -261,17 +259,15 @@ export default function ExecucaoPenalPage() {
                   Precisa de Defesa na Execução?
                 </h3>
                 <p className="text-gray-700 mb-6">
-                  Entre em contato para assessoria especializada em execução
-                  penal e garantia dos direitos do preso.
+                  Entre em contato para assessoria jurídica em execução penal e
+                  garantia dos direitos do preso.
                 </p>
                 <div className="space-y-4">
                   <Link
                     href="/agendamento"
-                    target="_blank"
-                    rel="noopener noreferrer"
                     className="block bg-primary text-white px-6 py-3 rounded-lg font-bold hover:bg-primary-dark transition-all duration-200 text-center"
                   >
-                    Consulta
+                    Agendar atendimento
                   </Link>
                   <Link
                     href="https://wa.me/5551999999999"
@@ -279,7 +275,7 @@ export default function ExecucaoPenalPage() {
                     rel="noopener noreferrer"
                     className="block bg-primary text-white px-6 py-3 rounded-lg font-bold hover:bg-primary-dark transition-all duration-200 text-center"
                   >
-                    Falar no WhatsApp
+                    Falar pelo WhatsApp
                   </Link>
                 </div>
                 <div className="mt-6 pt-6 border-t border-gray-200">
@@ -302,15 +298,13 @@ export default function ExecucaoPenalPage() {
           </h2>
           <p className="text-xl text-neutral-light mb-8 max-w-2xl mx-auto">
             A execução penal deve respeitar os direitos fundamentais do preso.
-            Tenha defesa especializada ao seu lado.
+            Tenha defesa técnica ao seu lado.
           </p>
           <Link
             href="/agendamento"
-            target="_blank"
-            rel="noopener noreferrer"
             className="bg-primary text-white px-8 py-4 rounded-lg font-bold hover:bg-primary-dark transition-all duration-200 inline-block"
           >
-            Consultar Direitos
+            Agendar atendimento
           </Link>
         </div>
       </section>

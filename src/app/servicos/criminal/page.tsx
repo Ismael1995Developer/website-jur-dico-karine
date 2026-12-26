@@ -4,8 +4,10 @@ import FAQ from "@/components/FAQ";
 import { getServiceById } from "@/data/services";
 import { getFAQsByCategory } from "@/data/faqs";
 import { generateSEOMetadata } from "@/components/SEO";
-import { getAppointmentButtonText } from "@/lib/appointment-button-texts";
+import { ROTULO_AGENDAR } from "@/config/cta";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import ArtigosRecentes from "@/components/sections/ArtigosRecentes";
+import { CATEGORIAS_POR_AREA } from "@/lib/blog";
 
 export const metadata: Metadata = generateSEOMetadata({
   title: "Direito Penal - Advogado atuante | Dra. Karine Paulino",
@@ -54,11 +56,9 @@ export default function CriminalPage() {
               <div className="flex flex-col sm:flex-row gap-4">
                 <a
                   href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className="bg-primary text-white px-8 py-4 rounded-lg text-lg font-semibold hover:bg-primary-dark transition-colors duration-200 text-center shadow-lg"
                 >
-                  {getAppointmentButtonText("service", "criminal-hero")}
+                  {ROTULO_AGENDAR}
                 </a>
               </div>
             </div>
@@ -121,10 +121,10 @@ export default function CriminalPage() {
                   </div>
                   <div>
                     <h4 className="font-semibold text-gray-900">
-                      Defesa Imediata
+                      Defesa Técnica
                     </h4>
                     <p className="text-gray-600">
-                      Atendimento 24/7 para emergências
+                      Acompanhamento em todas as fases do processo
                     </p>
                   </div>
                 </li>
@@ -180,8 +180,8 @@ export default function CriminalPage() {
             Emergência Criminal?
           </h2>
           <p className="text-xl text-gray-600 mb-8">
-            Em caso de prisão ou emergência criminal, entre em contato
-            imediatamente. Estamos disponíveis 24 horas por dia.
+            Em caso de prisão ou investigação criminal, entre em contato pelos
+            canais do escritório para orientação sobre os próximos passos.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a
@@ -196,7 +196,7 @@ export default function CriminalPage() {
               rel="noopener noreferrer"
               className="bg-green-600 text-white px-8 py-4 rounded-lg text-lg font-semibold hover:bg-green-700 transition-colors duration-200"
             >
-              💬 WhatsApp Urgente
+              Falar pelo WhatsApp
             </a>
           </div>
         </div>
@@ -273,6 +273,12 @@ export default function CriminalPage() {
         description="Encontre respostas para as principais dúvidas sobre defesa criminal"
       />
 
+      {/* Links contextuais para o blog */}
+      <ArtigosRecentes
+        titulo="Artigos sobre Direito Criminal"
+        categorias={CATEGORIAS_POR_AREA.criminal}
+      />
+
       {/* CTA Section */}
       <section className="py-20 bg-gradient-to-r from-primary-dark to-primary text-white">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
@@ -286,11 +292,9 @@ export default function CriminalPage() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a
               href="/agendamento"
-              target="_blank"
-              rel="noopener noreferrer"
               className="bg-primary text-white px-8 py-4 rounded-lg text-lg font-semibold hover:bg-primary-dark transition-colors duration-200 shadow-lg"
             >
-              Agendar Consulta
+              Agendar atendimento
             </a>
           </div>
         </div>

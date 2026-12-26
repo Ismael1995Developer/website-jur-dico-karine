@@ -4,6 +4,8 @@ import { type ReactElement } from "react";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import ExperienceDisplay from "./ExperienceDisplay";
+import { Star } from "lucide-react";
+import { AVALIACOES_GOOGLE, formatarNota } from "@/data/avaliacoes-google";
 import {
   AgendarConsultaButton,
   NossosServicosButton,
@@ -181,6 +183,23 @@ export default function Hero() {
                 />
               </motion.div>
             </div>
+
+            {/* Nota pública no Google (mesma fonte de /quem-somos) */}
+            <a
+              href={AVALIACOES_GOOGLE.perfilUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-track-location="hero_google_rating"
+              className="mt-4 inline-flex items-center gap-1.5 text-sm text-white/90 hover:text-white hover:underline"
+            >
+              <Star
+                className="h-4 w-4 fill-yellow-400 text-yellow-400"
+                aria-hidden="true"
+              />
+              {formatarNota(AVALIACOES_GOOGLE.nota)} no Google ·{" "}
+              {AVALIACOES_GOOGLE.total} avaliações públicas
+              <span className="sr-only">(abre em nova aba)</span>
+            </a>
           </div>
 
           {/* Imagem da Dra. Karine */}

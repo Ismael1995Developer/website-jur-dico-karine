@@ -51,16 +51,12 @@ export default function GuardaConvivenciaPage() {
                 Priorizamos sempre o melhor interesse do menor.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link
-                  href="/agendamento"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href="/agendamento">
                   <Button
                     size="lg"
                     className="bg-white text-pink-800 hover:bg-pink-50 font-semibold border-2 border-white shadow-lg"
                   >
-                    Agendar Consulta
+                    Agendar atendimento
                   </Button>
                 </Link>
               </div>
@@ -417,16 +413,15 @@ export default function GuardaConvivenciaPage() {
             Precisa de ajuda com guarda dos filhos?
           </h2>
           <p className="text-xl text-pink-100 mb-8">
-            Nossa experiência em direito de família garante que seus filhos
-            tenham o melhor cuidado possível, sempre priorizando o bem-estar e
-            desenvolvimento da criança.
+            Orientação jurídica sobre guarda e convivência, sempre priorizando o
+            bem-estar e o desenvolvimento da criança.
           </p>
-          <Link href="/agendamento" target="_blank" rel="noopener noreferrer">
+          <Link href="/agendamento">
             <Button
               size="lg"
               className="bg-white text-pink-800 hover:bg-pink-50 font-semibold px-8 py-4"
             >
-              Agendar Consulta
+              Agendar atendimento
             </Button>
           </Link>
         </div>

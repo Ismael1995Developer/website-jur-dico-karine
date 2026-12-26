@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = generateSEOMetadata({
   title: "Blog - Artigos e Notícias | Dra. Karine Paulino",
   description:
-    "Acompanhe artigos jurídicos, notícias e atualizações sobre Direito do Trabalho, Família e Criminal. Conteúdo especializado e atualizado pela Dra. Karine Paulino.",
+    "Acompanhe artigos jurídicos, notícias e atualizações sobre Direito do Trabalho, Família e Criminal. Conteúdo informativo e atualizado pela Dra. Karine Paulino.",
   keywords: [
     "blog jurídico",
     "artigos direito",

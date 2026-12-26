@@ -1,6 +1,7 @@
 import Image from "next/image";
 import ExperienceDisplay from "@/components/ExperienceDisplay";
 import ExperienceCalculator from "@/components/ExperienceCalculator";
+import { FORMACAO, FORMACAO_POS_TEXTO } from "@/data/escritorio";
 import {
   AgendarConsultaButton,
   NossosServicosButton,
@@ -24,9 +25,9 @@ export default function AboutSection() {
                 className="text-red-500"
               />{" "}
               anos de experiência na advocacia, a Dra. Karine Paulino é atuante
-              em Direito do Trabalho, Cível e Previdenciário. Formada pela
-              Faculdade da Serra Gaúcha (FSG), possui vasta experiência em casos
-              complexos e sempre busca a melhor solução para seus clientes.
+              em Direito do Trabalho, Cível e Previdenciário. Graduada em{" "}
+              {FORMACAO.graduacao} pela {FORMACAO.instituicaoGraduacao}.{" "}
+              {FORMACAO_POS_TEXTO}.
             </p>
             <p className="text-lg text-gray-600 mb-6">
               Sua trajetória profissional é pautada pelo comprometimento com a

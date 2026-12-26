@@ -36,7 +36,7 @@ export function generatePageMetadata({
     familia:
       "Advogada atuante em Direito de Família em Caxias do Sul. Divórcio, pensão alimentícia e guarda de filhos.",
     criminal:
-      "Advogada atuante em Direito Criminal em Caxias do Sul. Defesa criminal e consultoria jurídica especializada.",
+      "Advogada atuante em Direito Criminal em Caxias do Sul. Defesa criminal e consultoria jurídica.",
     default:
       "Advogada atuante em Direito do Trabalho, Família e Criminal em Caxias do Sul. Consulta jurídica personalizada.",
   };

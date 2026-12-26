@@ -202,7 +202,7 @@ export default function CalculadoraVerbas() {
             <p className="text-lg sm:text-xl text-gray-600 max-w-3xl mx-auto leading-relaxed">
               Calcule suas verbas rescisórias de forma rápida. Esta ferramenta é
               apenas para estimativa. Para um cálculo preciso, consulte um
-              advogado especializado.
+              advogado.
             </p>
           </div>
 
@@ -468,7 +468,7 @@ export default function CalculadoraVerbas() {
               <div className="mt-8 p-4 bg-white/10 rounded-lg">
                 <p className="text-sm text-white text-center">
                   ⚠️ Este cálculo é apenas uma estimativa. Para um cálculo
-                  preciso e personalizado, consulte um advogado especializado.
+                  preciso e personalizado, consulte um advogado.
                 </p>
               </div>
             </div>

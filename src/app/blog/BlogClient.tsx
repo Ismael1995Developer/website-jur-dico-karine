@@ -5,7 +5,11 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, CalendarDays, Clock, User } from "lucide-react";
 import BlogSidebar from "@/components/BlogSidebar";
-import { blogCategories, type BlogCategory } from "@/data/blogCategories";
+import {
+  blogCategories,
+  categoriaDoPost,
+  type BlogCategory,
+} from "@/data/blogCategories";
 import type { PublicPost } from "@/lib/blog";
 import { formatInstantDateBR } from "@/lib/datas";
 
@@ -16,25 +20,6 @@ interface BlogClientProps {
 
 function formatDate(iso: string): string {
   return formatInstantDateBR(iso, iso);
-}
-
-// Mapeia as categorias antigas (texto livre vindo do banco) para os ids dos filtros.
-function mapOldToNewCategory(oldCategory: string): string {
-  switch (oldCategory) {
-    case "Direito do Trabalho":
-    case "Direitos Do Trabalhador":
-      return "direitos-trabalhador";
-    case "Direito de Família":
-    case "Direitos Das Mulheres":
-      return "direitos-mulheres";
-    case "Crimes E Defesa":
-      return "crimes-defesa";
-    case "Direitos Do Cidadão":
-      return "direitos-cidadao";
-    case "Atendimento Jurídico E Consultas":
-    default:
-      return "atendimento-juridico";
-  }
 }
 
 /** Card padrão usado na grade de artigos. */
@@ -141,7 +126,7 @@ export default function BlogClient({ posts }: BlogClientProps) {
 
   const filteredPosts = posts.filter((post) => {
     if (selectedCategory === "todos") return true;
-    return mapOldToNewCategory(post.category) === selectedCategory;
+    return categoriaDoPost(post.category) === selectedCategory;
   });
 
   // Magazine: 1 lead em destaque (primeiro featured, ou o primeiro da lista) + grade com o resto.
@@ -164,8 +149,8 @@ export default function BlogClient({ posts }: BlogClientProps) {
             Entenda Seus Direitos
           </h1>
           <p className="text-lg md:text-xl text-neutral-light max-w-3xl mx-auto">
-            Artigos especializados, notícias jurídicas e dicas para você se
-            manter informado sobre seus direitos e deveres.
+            Artigos informativos, notícias jurídicas e dicas para você se manter
+            informado sobre seus direitos e deveres.
           </p>
         </div>
       </section>

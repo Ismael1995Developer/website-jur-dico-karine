@@ -196,7 +196,7 @@ export default function ContratosPage() {
                 <div className="mt-6 pt-6 border-t border-gray-200">
                   <div className="flex items-center text-sm text-gray-600">
                     <Clock className="mr-2" />
-                    <span>Resposta em até 24h</span>
+                    <span>Retorno em horário comercial</span>
                   </div>
                 </div>
               </div>
@@ -213,7 +213,7 @@ export default function ContratosPage() {
           </h2>
           <p className="text-xl text-neutral-light mb-8 max-w-2xl mx-auto">
             Não deixe problemas contratuais se tornarem grandes disputas. Tenha
-            assessoria jurídica especializada ao seu lado.
+            assessoria jurídica ao seu lado.
           </p>
           <AgendarConsultaButton variant="secondary" />
         </div>
