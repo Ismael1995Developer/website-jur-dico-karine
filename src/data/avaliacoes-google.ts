@@ -15,14 +15,8 @@ export const AVALIACOES_GOOGLE = {
   nota: 4.9,
   /** Total de avaliações públicas no Google. */
   total: 18,
-  /**
-   * Link para o Perfil da Empresa no Google.
-   * PROVISÓRIO: busca no Google Maps. Troque pelo link de compartilhamento do
-   * perfil (Google Maps > perfil > Compartilhar) assim que ele for conferido.
-   */
-  perfilUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    "Advogado Trabalhista Caxias do Sul – Karine Paulino",
-  )}`,
+  /** Link de compartilhamento do Perfil da Empresa no Google. */
+  perfilUrl: "https://share.google/VsKQZzd21Jnb7WeFj",
 } as const;
 
 /** Nota no formato brasileiro, com uma casa decimal (ex.: "4,9"). */
